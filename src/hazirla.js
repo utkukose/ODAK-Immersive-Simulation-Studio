@@ -1,0 +1,1217 @@
+/* ODAK: senaryodan olay hazırlama. Dil modeli olay taslağını ve karakter diyaloglarını üretir; her öğe öğretim elemanının
+   onayından sonra olaya girer. Öğrencinin görüşmesinde dil modeli kullanılmaz: onaylanan metinler durum motoruna aktarılır. */
+{
+const VS = globalThis.VS, $ = VS.$, esc = VS.esc, S = VS.sihirbaz;
+const kap = $('#hz-ic'), kaydirici = $('#v-hazirla');
+const DEPO = 'vs-hazirla';
+const ORTAM_AD = VS.ortamAdlari();
+/* Ortam seçim listesi: şablon gruplarına göre */
+const ortamSecenek = secili => VS.SABLON_GRUP.map(([gr, gad]) => `<optgroup label="${esc(gad)}">${VS.ORTAM_SIRA.filter(k => VS.SABLONLAR[k].grup === gr).map(k => `<option value="${k}"${secili === k ? ' selected' : ''}>${esc(VS.SABLONLAR[k].ad)}</option>`).join('')}</optgroup>`).join('');
+/* Dil modeline verilen ortam seçenekleri: anahtar ve kısa tanım */
+const ORTAM_SECENEK = () => VS.ORTAM_SIRA.map(k => k + ' (' + VS.SABLONLAR[k].aciklama + ')').join(', ');
+const ZORLUK = {kolay: {ad: 'Kolay', guven: 50, gerginlik: 30, esik: [45, 55], kat: 0.9, fark: -10}, orta: {ad: 'Orta', guven: 40, gerginlik: 40, esik: [55, 65], kat: 1.1, fark: 0}, zor: {ad: 'Zor', guven: 28, gerginlik: 55, esik: [65, 75], kat: 1.35, fark: 10}};
+const IPUCU_TUR = () => Object.entries(VS.KATALOG).filter(([, k]) => k.kat === 'ipucu').map(([t, k]) => [t, k.ad]);
+const VAR_NOT = 'Her satır ayrı bir söyleyiş seçeneğidir. Karakter aynı soruya ikinci kez farklı bir söyleyişle yanıt verir.';
+const ORNEK_SENARYO = [
+  ['Tıp', 'Polikliniğe 58 yaşında bir hasta başvurur, yanında kızı da vardır. Hasta üç aydır süren baş ağrısından yakınmaktadır. Aslında her gün ağrı kesici kullandığını söylemez çünkü bağımlı görünmekten utanır. Kızı, babasının tansiyon ilacını bıraktığını bilir.'],
+  ['Mühendislik', 'Bir üretim atölyesindeki pres makinesinde arıza olmuştur. Atölye şefi Hakan Usta ve teknisyen Murat ile görüşülecektir. Hakan Usta, siparişler yetişsin diye koruyucu kapağın söküldüğünü söylemez. Teknisyen geçen hafta küçük bir kaza geçirmiş ama bunu bildirmemiştir.'],
+  ['Laboratuvar', 'Bir araştırma projesinin ara raporundaki ölçüm sonuçlarının önceki dönemlerle tutarsız olduğu fark edilmiştir. Proje yürütücüsü, laboratuvarda doktora öğrencisi araştırma görevlisi Burak ve laborant Sevgi Hanım ile görüşecektir. Burak, rapor tarihi yetişsin diye ölçümleri tekrarlamadığını söylemez. Sevgi Hanım, numune buzdolabının hafta sonu arızalandığını bildirmemiştir.'],
+  ['Psikolojik danışma', 'Üniversitenin psikolojik danışma merkezine 21 yaşında bir makine mühendisliği öğrencisi başvurur. Öğrenci kaydını dondurmayı düşündüğünü söyler. Aslında bursu kesildiği için geceleri bir depoda çalıştığını gizler çünkü ailesinin bunu bilmesini istemez. Ayrıca sınavlarda yaşadığı kaygıyı ve paniği anlatmaktan çekinir.'],
+  ['Sosyal hizmet', 'Aile sağlığı merkezi, yalnız yaşayan 76 yaşındaki Nuriye Hanım\'ın kontrollerine gelmediğini bildirmiştir. Ev ziyaretinde oğlu Serkan Bey de bulunacaktır. Nuriye Hanım, geçen ay evde düştüğünü huzurevine gönderilmekten korktuğu için anlatmaz. Serkan Bey, işini kaybettiği için annesinin masraflarını karşılayamadığını gizler.'],
+  ['Acil servis', 'Acil servise getirilen 64 yaşındaki Hasan Bey bilinci kapalı hâlde sedyede yatmaktadır. Oğlu Kemal Bey yanındadır; eşi Ayten Hanım köşede bekler ve oğlunun telaşından etkilenir. Sorumlu uzman hekim Dr. Selin Hanım öğrenciyi gözetir ve gerektiğinde yol gösterir. Kemal Bey, babasının sabah insülinini yaptıktan sonra kahvaltı etmediğini söylemez çünkü babasını yalnız bıraktığı için kendini suçlu hisseder.', 'ders'],
+  ['Kariyer danışmanlığı', 'Üçüncü sınıf öğrencisi, üniversitenin kariyer merkezinde kariyer danışmanı Elif Hanım ile görüşür. Öğrenci yaz stajı için nereye başvuracağını bilmemektedir. Elif Hanım, öğrenci sormadıkça zorunlu staj başvurularının bu ayın sonunda kapandığını söylemez. Ayrıca mezunlarla eşleştirme programının kontenjanının sınırlı olduğunu yalnızca öğrenci ilgi gösterirse anlatır.', 'danismanlik', 'kariyer']
+];
+const SISTEM = 'Sen, üniversitelerde öğretim elemanlarının olay benzetimleri hazırlamasına yardım eden bir yardımcısın. Olaylar tıp, mühendislik, fen, sağlık, sosyal ve beşerî bilimler gibi alanlarda öğrencilerin mesleki ve bilimsel uygulama becerileri içindir; her olay alanın gerçek uygulamalarına dayanmalıdır. Öğrenciler sanal bir ortamda karakterlerle görüşerek, ortamı inceleyerek ve nesnelerle etkileşerek karakterlerin sakladığı bilgileri açığa çıkarmaya çalışır. '
+  + 'Görüşme sırasında dil modeli kullanılmaz: senin yazdığın metinler öğretim elemanının onayından sonra kural tabanlı bir durum motoruna aktarılır. Bu yüzden her metin kendi başına anlamlı, kısa ve doğal olmalıdır.\n'
+  + 'Kurallar: Bütün metinler Türkçe olmalıdır. Karakter konuşmaları konuşma dilinde, birinci tekil kişiyle yazılmalı ve en fazla iki cümle olmalıdır. Karakterler öğrenciye öğrencinin rolüne uygun biçimde (ör. "hocam", "doktor bey") ve "siz" diye seslenir. 18 yaşından küçük karakterler yaşlarına uygun konuşmalıdır. '
+  + 'Gerçek kişi, kurum ya da marka adı, ilaç dozu ve tanı koyan ifadeler kullanılmamalıdır. Senaryoda bulunmayan ağır olaylar (şiddet ayrıntısı, istismar, intihar) eklenmemelidir. '
+  + 'Yanıt yalnızca istenen biçimde geçerli bir JSON nesnesi olmalı; JSON dışında açıklama yazılmamalıdır.';
+
+/* Olayın dili: senaryo Türkçe yazılsa da karakter metinleri seçilen dilde üretilir */
+const DIL_KURAL = {
+  en: 'Kurallar: Senaryo metni Türkçe olabilir, ancak JSON alan adları dışındaki bütün metin değerleri (olay adı, alan, rol, brifing, karakter konuşmaları, başlıklar, anahtar sözcükler, eylem adları, ipuçları) İngilizce (İngiliz İngilizcesi) yazılmalıdır. Karakter konuşmaları konuşma dilinde, birinci tekil kişiyle yazılmalı ve en fazla iki cümle olmalıdır. Karakterler öğrenciye rolüne uygun ve kibar biçimde seslenir (ör. "Doctor", "Ms Taylor"). Anahtar sözcükler İngilizce sözcükler ya da sözcük kökleri olmalıdır. 18 yaşından küçük karakterler yaşlarına uygun konuşmalıdır. ',
+  es: 'Kurallar: Senaryo metni Türkçe olabilir, ancak JSON alan adları dışındaki bütün metin değerleri (olay adı, alan, rol, brifing, karakter konuşmaları, başlıklar, anahtar sözcükler, eylem adları, ipuçları) İspanyolca yazılmalıdır. Karakter konuşmaları konuşma dilinde, birinci tekil kişiyle yazılmalı ve en fazla iki cümle olmalıdır. Karakterler öğrenciye rolüne uygun biçimde ve "usted" diye seslenir. Anahtar sözcükler İspanyolca sözcükler ya da sözcük kökleri olmalıdır. 18 yaşından küçük karakterler yaşlarına uygun konuşmalıdır. '
+};
+/* Fransızca, Almanca, İtalyanca, Çince, Japonca, Rusça ve Hintçe olaylar için kurallar aynı kalıpla kurulur */
+const DIL_ADI = {en: 'İngilizce', es: 'İspanyolca', fr: 'Fransızca', de: 'Almanca', it: 'İtalyanca', zh: 'Çince (sadeleştirilmiş yazı)', ja: 'Japonca', ru: 'Rusça', hi: 'Hintçe (Devanagari yazısı)'};
+const HITAP_KURAL = {fr: 'Karakterler öğrenciye rolüne uygun biçimde ve "vous" diye seslenir.', de: 'Karakterler öğrenciye rolüne uygun biçimde ve "Sie" diye seslenir.',
+  it: 'Karakterler öğrenciye rolüne uygun biçimde ve "Lei" diye seslenir.', zh: 'Karakterler öğrenciye rolüne uygun biçimde ve "您" diye seslenir.',
+  ja: 'Karakterler öğrenciye rolüne uygun biçimde ve kibar dille (です/ます biçimi) seslenir.',
+  ru: 'Karakterler öğrenciye rolüne uygun biçimde ve "вы" diye seslenir.', hi: 'Karakterler öğrenciye rolüne uygun biçimde ve "आप" diye seslenir.'};
+for (const d of ['fr', 'de', 'it', 'zh', 'ja', 'ru', 'hi']) DIL_KURAL[d] = 'Kurallar: Senaryo metni Türkçe olabilir, ancak JSON alan adları dışındaki bütün metin değerleri (olay adı, alan, rol, brifing, karakter konuşmaları, başlıklar, anahtar sözcükler, eylem adları, ipuçları) '
+  + DIL_ADI[d] + ' yazılmalıdır. Karakter konuşmaları konuşma dilinde, birinci tekil kişiyle yazılmalı ve en fazla iki cümle olmalıdır. ' + HITAP_KURAL[d] + ' Anahtar sözcükler '
+  + (d === 'zh' ? 'kısa Çince sözcükler (bir ya da iki karakter) olmalıdır. ' : d === 'ja' ? 'kısa Japonca sözcükler (iki ile dört karakter arasında, Kanji ya da Kana) olmalıdır. ' : DIL_ADI[d].split(' ')[0] + ' sözcükler ya da sözcük kökleri olmalıdır. ') + '18 yaşından küçük karakterler yaşlarına uygun konuşmalıdır. ';
+const olayDili = () => (DIL_KURAL[H.girdi.dil] ? H.girdi.dil : 'tr');
+const sistem = () => { const d = olayDili(); return d === 'tr' ? SISTEM : SISTEM.replace(/Kurallar: Bütün metinler Türkçe olmalıdır\..*?yaşlarına uygun konuşmalıdır\. /, DIL_KURAL[d]); };
+
+/* ---------- Durum ---------- */
+const yeniDurum = () => ({surum: 1, adim: 1, enIleri: 1, kaynak: null, kullanilan: [], girdi: {metin: '', alan: '', ogrenciRolu: '', ortam: 'otomatik', zorluk: 'orta', sureDk: 15, tur: 'ders', altTur: '', dil: VS.arayuzDili ? VS.arayuzDili() : 'tr', foto: null, yaklasim: ''}, t: null, d: {}, deneme: null, hedef: null});
+let H = (() => {
+  try {
+    const h = JSON.parse(VS.depo.oku(DEPO) || 'null');
+    if (!h || h.surum !== 1 || !h.girdi) return null;
+    if (h.adim > 1 && !h.t) h.adim = 1;
+    return Object.assign(yeniDurum(), h);
+  } catch (e) { return null; }
+})() || yeniDurum();
+let calisma = null, duzenlenen = null, kayitZaman = 0;
+const kaydet = () => { clearTimeout(kayitZaman); kayitZaman = setTimeout(() => VS.depo.yaz(DEPO, JSON.stringify(H)), 250); };
+const sifirla = () => { H = yeniDurum(); duzenlenen = null; VS.depo.yaz(DEPO, JSON.stringify(H)); };
+
+/* ---------- Dil modeli kaynakları ---------- */
+let ornek = null, ornekDurum = VS.icerde ? 'bekliyor' : 'yok';
+if (VS.icerde) Promise.resolve().then(() => window.claude.use('sample')).then(s => { ornek = s || null; ornekDurum = s ? 'var' : 'yok'; if (VS.st.mod === 'hazirla' && !calisma && !duzenlenen) ciz(); }).catch(() => { ornekDurum = 'yok'; });
+/* Arka plandaki yerel model: stüdyoyla aynı sunucuda llm/ yolunda çalışan OpenAI uyumlu sunucu (llama.cpp, Ollama) */
+const YEREL_YOL = 'llm/v1/';
+let yerel = {durum: VS.icerde ? 'yok' : 'bekliyor', model: ''};
+const modelAdi = id => String(id || '').split('/').pop().replace(/\.gguf$/i, '').replace(/-GGUF/i, '').replace(/:.*$/, '');
+/* Okunur model adı: "ggml-org/gemma-4-E2B-it-GGUF:Q4_0" için "Gemma 4 E2B" */
+const modelGuzel = id => { const a = modelAdi(id), m = /^gemma-?(\d+)-([a-z0-9]+)/i.exec(a); return m ? 'Gemma ' + m[1] + ' ' + m[2].toUpperCase() : a; };
+/* Kurum sunucusundaki kurulumun varsayılan modeli (docker-compose.yml) */
+const VARSAYILAN_MODEL = 'Gemma 4 E2B';
+/* Kullanılan yerel modelin okunur adı (öğretim elemanı başka bir model adı yazdıysa o) */
+const yerelModel = () => modelGuzel(String(VS.depo.oku('vs-llm-model') || '').trim() || yerel.model || '');
+const kaynakYaz = k => VS.kaynakAdi(k, k === 'yerel' ? yerelModel() : '');
+async function yerelYokla() {
+  if (VS.icerde || location.protocol === 'file:') return;
+  /* Öğrenci dosyasında olay hazırlama yoktur; yerel model aranmaz */
+  try { const g = document.getElementById('gomulu-vaka'); if (g && JSON.parse(g.textContent || '{}').ogrenci) return; } catch (e) { /* gömülü olay yok */ }
+  const SV = VS.sunucu;
+  if (SV && SV.var && !SV.ogretimMi()) { yerel = {durum: SV.ben ? 'yetki' : 'giris', model: ''}; if (VS.st.mod === 'hazirla' && !calisma && !duzenlenen) ciz(); return; }
+  const ic = new AbortController(), zaman = setTimeout(() => ic.abort(), 4000);
+  try {
+    const r = await fetch(new URL(YEREL_YOL + 'models', document.baseURI), {signal: ic.signal, cache: 'no-store', credentials: 'same-origin'});
+    if (r.status === 401 || r.status === 403) { yerel = {durum: r.status === 401 ? 'giris' : 'yetki', model: ''}; return; }
+    if (!r.ok) throw new Error('yok');
+    const j = await r.json();
+    const m = j && Array.isArray(j.data) && j.data[0] ? j.data[0].id : j && Array.isArray(j.models) && j.models[0] ? (j.models[0].model || j.models[0].name) : '';
+    yerel = {durum: 'hazir', model: String(m || '')};
+  } catch (e) { yerel = {durum: 'yok', model: ''}; }
+  finally { clearTimeout(zaman); if (VS.st.mod === 'hazirla' && !calisma && !duzenlenen) ciz(); }
+}
+/* Sunucu modülü yüklüyse yoklama, oturum durumu öğrenildikten sonra yapılır */
+const ilkYoklama = () => { if (!VS.sunucu) yerelYokla(); };
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ilkYoklama, {once: true}); else setTimeout(ilkYoklama, 0);
+const yerelAdres = () => String(VS.depo.oku('vs-llm-url') || '').trim() || (yerel.durum === 'hazir' ? new URL(YEREL_YOL + 'chat/completions', document.baseURI).href : '');
+const kaynaklar = () => { const l = []; if (!VS.icerde) l.push('yerel'); if (ornek) l.push('claude'); l.push('kural'); return l; };
+const kaynak = () => {
+  const l = kaynaklar();
+  if (l.includes(H.kaynak)) return H.kaynak;
+  if (l.includes('yerel') && yerelAdres()) return 'yerel';
+  return l.includes('claude') ? 'claude' : 'kural';
+};
+const kullanilanEkle = k => { if (!H.kullanilan.includes(k)) H.kullanilan.push(k); };
+
+function jsonCikar(t) {
+  const s = String(t || ''), i = s.indexOf('{'), j = s.lastIndexOf('}');
+  if (i < 0 || j <= i) throw Object.assign(new Error('biçim'), {code: 'bicim'});
+  return JSON.parse(s.slice(i, j + 1));
+}
+/* o.gorseller: [{blob, url}] fotoğraflar (fotoğraftan ortam); o.kaynak seçili kaynağın yerine kullanılır */
+async function modelSor(istem, o = {}) {
+  const k = o.kaynak || kaynak(), ic = o.ic || new AbortController(), gor = Array.isArray(o.gorseller) && o.gorseller.length ? o.gorseller : null;
+  if (calisma) calisma.iptal = ic;
+  if (k === 'claude') {
+    if (!ornek) throw Object.assign(new Error('izin'), {code: 'not_granted'});
+    const opt = {signal: ic.signal, modelTier: o.tier || 'default', onText: x => { if (x && typeof x.text === 'string') { if (o.ilerleme) o.ilerleme(x.text.length); if (calisma) { calisma.uz = x.text.length; ilerlemeGoster(); } } }};
+    if (o.yeni) opt.cache = false;
+    if (gor) {
+      let l = null;
+      try { l = ornek.limits ? await ornek.limits() : null; } catch (e) { l = null; }
+      if (!l || !l.images) throw Object.assign(new Error('görsel'), {code: 'claude_gorsel'});
+      opt.images = gor.map(g => g.blob);
+    }
+    return await ornek.json(sistem() + '\n\n' + istem, opt);
+  }
+  if (k === 'yerel') {
+    const url = yerelAdres(), model = String(VS.depo.oku('vs-llm-model') || '').trim() || yerel.model || 'yerel';
+    if (!/^https?:\/\//i.test(url)) throw Object.assign(new Error('adres'), {code: 'adres'});
+    const govde = {model, temperature: o.yeni ? 0.8 : 0.5, max_tokens: o.enCok || 2400, stream: true,
+      messages: [{role: 'system', content: sistem()}, {role: 'user', content: gor ? [{type: 'text', text: istem}].concat(gor.map(g => ({type: 'image_url', image_url: {url: g.url}}))) : istem}], response_format: {type: 'json_object'}};
+    const ayni = (() => { try { return new URL(url).origin === location.origin; } catch (e) { return false; } })();
+    const gonder = () => fetch(url, {method: 'POST', signal: ic.signal, credentials: ayni ? 'same-origin' : 'omit', headers: Object.assign({'Content-Type': 'application/json'}, ayni ? {'X-Odak': '1'} : {}), body: JSON.stringify(govde)});
+    let r = await gonder();
+    if (r.status === 400) { delete govde.response_format; r = await gonder(); }
+    if (r.status === 401 || r.status === 403) throw Object.assign(new Error('giriş'), {code: 'giris'});
+    if (r.status === 429) { let mesaj = ''; try { mesaj = (await r.json()).hata || ''; } catch (e) { mesaj = ''; } throw Object.assign(new Error('kota'), {code: 'kota', mesaj}); }
+    if (!r.ok) {
+      let t = '';
+      try { t = await r.text(); } catch (e) { t = ''; }
+      throw Object.assign(new Error('sunucu ' + r.status), {code: gor && /image|mmproj|multimodal|vision/i.test(t) ? 'gorsel_yok' : 'sunucu'});
+    }
+    let m = '';
+    if (r.body && /event-stream/i.test(r.headers.get('content-type') || '')) {
+      const okuyucu = r.body.getReader(), coz = new TextDecoder();
+      let tampon = '';
+      for (;;) {
+        const {value, done} = await okuyucu.read();
+        if (done) break;
+        tampon += coz.decode(value, {stream: true});
+        let i;
+        while ((i = tampon.indexOf('\n')) >= 0) {
+          const satir = tampon.slice(0, i).trim();
+          tampon = tampon.slice(i + 1);
+          /* Kurum sunucusu sıradaki isteklere ": sira N" satırı gönderir */
+          const sm = /^:\s*sira\s+(\d+)/.exec(satir);
+          if (sm) { if (o.sira) o.sira(Number(sm[1])); if (calisma) { calisma.sira = Number(sm[1]); ilerlemeGoster(); } continue; }
+          if (!satir.startsWith('data:')) continue;
+          const veri = satir.slice(5).trim();
+          if (!veri || veri === '[DONE]') continue;
+          let p = null;
+          try { p = JSON.parse(veri); } catch (e) { continue; }
+          if (p && p.error) throw Object.assign(new Error('sunucu'), {code: p.error.code === 'kota' ? 'kota' : gor && /image|mmproj|multimodal|vision/i.test(String(p.error.message || '')) ? 'gorsel_yok' : 'sunucu', mesaj: p.error.message});
+          const d = p && p.choices && p.choices[0] && (p.choices[0].delta || p.choices[0].message);
+          if (d && typeof d.content === 'string') { m += d.content; if (o.ilerleme) o.ilerleme(m.length); if (calisma) { calisma.uz = m.length; calisma.sira = 0; ilerlemeGoster(); } }
+        }
+      }
+    } else {
+      const y = await r.json();
+      m = y && y.choices && y.choices[0] && y.choices[0].message ? y.choices[0].message.content : (y && (y.content || y.response)) || '';
+    }
+    return jsonCikar(m);
+  }
+  throw new Error('kural');
+}
+
+/* ---------- İstemler ---------- */
+function istemTaslak() {
+  const g = H.girdi, z = ZORLUK[g.zorluk] || ZORLUK.orta;
+  const ipucu = IPUCU_TUR().map(([t, a]) => t + ' (' + a + ')').join(', ');
+  /* Kural tabanlı ön çözümleme küçük modellere dayanak olarak verilir */
+  let on = '';
+  try {
+    const d = S.ayristir(g.metin);
+    const parca = [];
+    if (d.ortam && d.ortam !== 'bos') parca.push('ortam: ' + d.ortam);
+    if (d.ogrRol) parca.push('öğrencinin rolü: ' + d.ogrRol);
+    if (d.karakterler && d.karakterler.length) parca.push('kişiler: ' + d.karakterler.map(k => k.ad + ' (' + k.rol + (k.yas ? ', ' + k.yas : '') + ')').join('; '));
+    if (parca.length) on = 'Senaryonun kural tabanlı ön çözümlemesi (yanlış olabilir; senaryo metni esastır): ' + parca.join('; ') + '.\n\n';
+  } catch (e) { on = ''; }
+  const OT = VS.OLAY_TURU[g.tur] || VS.OLAY_TURU.ders, alt = (OT.alt.find(([k]) => k === g.altTur) || [])[1], kendisi = OT.konum === 'kendisi';
+  const turMetin = 'Olay türü: ' + OT.ad + (alt ? ' (' + alt.toLocaleLowerCase('tr-TR') + ')' : '') + '. ' + (kendisi
+    ? 'Öğrenci olaya kendisi olarak, bir üniversite öğrencisi olarak katılır; bir meslek rolü üstlenmez. Karakterler danışman, görevli ya da öğretim elemanı gibi öğrenciye bilgi ve destek veren kişilerdir. Gizli bilgiler, öğrencinin doğru soruları sorarak öğrenebileceği bilgilerdir.'
+    : 'Öğrenci bir meslek rolünde çalışır.') + '\n\n';
+  const yk = g.yaklasim && VS.pedagoji && ['ders', 'kurum'].includes(g.tur || 'ders') ? VS.pedagoji.istem(g.yaklasim) + ' Taslak bu yaklaşımın uygulanmasına olanak vermelidir; yaklaşımın adımları olay oluşturulduktan sonra ayrıca eklenir.\n\n' : '';
+  return 'AŞAMA: taslak\n\nÖğretim elemanının senaryo metni:\n"""\n' + g.metin.trim() + '\n"""\n\n' + on + turMetin + yk
+    + 'Öğretim elemanının belirttikleri (çizgi olanları senaryodan çıkar): alan: ' + (g.alan || '-') + '; öğrencinin rolü: ' + (kendisi ? 'öğrencinin kendisi' : g.ogrenciRolu || '-') + '; ortam: ' + (g.ortam === 'otomatik' ? '-' : g.ortam === 'foto' && g.foto ? 'fotoğraftan hazırlanan ' + (ORTAM_AD[g.foto.oda.tur] || 'oda').toLocaleLowerCase('tr-TR') + ' (bu durumda "ortam" alanına ' + g.foto.oda.tur + ' yaz)' : g.ortam) + '; zorluk: ' + z.ad.toLocaleLowerCase('tr-TR') + '; görüşme süresi: ' + g.sureDk + ' dakika.\n\n'
+    + 'Görev: Senaryodan bir olay taslağı çıkar. Senaryodaki kişileri ve saklanan bilgileri koru, senaryoda bulunmayan gizli bilgi ekleme. Sahnede 1-4 karakter olsun; öğrencinin kendisi karakter olmaz. '
+    + 'Her karakter için etmen türünü seç: muhatap öğrencinin konuşarak yönlendirdiği kişidir; tanik öğrenciyle konuşmaz, başka bir karakterin hâlinden etkilenir (ör. hastanın yanındaki endişeli yakını); '
+    + 'edilgen öğrencinin üzerinde işlem yaptığı ama dönüt vermeyen kişidir (ör. bilinci kapalı hasta, uyuyan bebek, eğitim maketi); rehber öğrenciye yönerge ve ipucu veren, öğrencinin etkilemediği kişidir (ör. sorumlu hekim, eğitmen). '
+    + 'Gizli bilgiler yalnızca muhatap karakterlere ait olabilir. Edilgen karakter için öğrencinin uygulaması beklenen adımları sırasıyla ve kaçınması gereken eylemleri ad biçiminde yaz (ör. "Nabzın değerlendirilmesi"). '
+    + 'Rehber için kısa bir yönerge ve genelden özele giden 2-4 ipucu yaz. Tanık için etkilendiği karakterin adını yaz. '
+    + 'Kişilik ayarları senaryoya dayanmalıdır. Bu zorlukta başlangıç güveni yaklaşık ' + z.guven + ', gizli bilgilerin açılma eşiği ' + z.esik[0] + '-' + z.esik[1] + ' aralığında olmalıdır. '
+    + 'İpucu nesnesi yalnızca şu türlerden seçilebilir: ' + ipucu + '. Uygun nesne yoksa "yok" yaz.\n\n'
+    + 'Ortam seçenekleri: ' + ORTAM_SECENEK() + '. Senaryodaki mekâna en yakın ortamı seç. Senaryoda aksi belirtilmedikçe karakterler yetişkindir.\n\n'
+    + 'JSON biçimi:\n{"ad": "olayın kısa adı", "alan": "...", "ogrenciRolu": "...", "ortam": "' + VS.ORTAM_SIRA.join('|') + '", '
+    + '"brifing": "öğrenciye siz diye seslenen 2-4 cümle (ör. Bu görüşmede ... ile konuşacaksınız.); birinci kişiyle yazılmaz, gizli bilgileri açık etmez", "jargon": "öğrencinin kaçınması gereken 3-6 teknik terim, virgülle", '
+    + '"karakterler": [{"ad": "ad ya da Ad Hanım/Ad Bey", "rol": "kısa rol, ör. Hasta, 58 yaşında", "yas": 58, "cinsiyet": "kadin|erkek", "guven": 40, "gerginlik": 45, "hassasiyet": 1.2, "savunma": 1.1, '
+    + '"acilis": "görüşmeyi açan ilk cümlesi", "gerekce": "kişilik ayarlarının senaryodaki dayanağı, tek cümle", "etmen": "muhatap|tanik|edilgen|rehber", '
+    + '"eylemler": [{"ad": "yalnızca edilgen için: uygulanacak eylemin adı", "tur": "beklenen|kacinilmali", "sira": 1}], "yonerge": "yalnızca rehber için: olay başında söylediği yönerge", "ipuclari": ["yalnızca rehber için"], "etkilenir": "yalnızca tanık için: etkilendiği karakterin adı"}], '
+    + '"gizliBilgiler": [{"sahibi": "bilgiyi bilen karakterin adı", "baslik": "kısa başlık", "anahtar": "öğrencinin bu konuyu sorarken kullanabileceği 4-8 sözcük ya da sözcük kökü, virgülle", "esik": 60, '
+    + '"gerekce": "senaryodaki dayanağı, tek cümle", "ipucu": {"nesne": "tür ya da yok", "baslik": "nesnenin kısa adı", "aciklama": "öğrencinin nesneyi incelediğinde gördüğü, tek cümle"}}]}\n'
+    + 'Sayısal alanlar: guven ve gerginlik 0-100, hassasiyet ve savunma 0,5-2 (yargılayıcı ifadelere ve sorgulayıcı sorulara tepkinin çarpanı), esik 0-100.';
+}
+function istemDiyalog(kid) {
+  const t = H.t, k = t.karakterler.find(x => x.gid === kid);
+  const digerleri = t.karakterler.filter(x => x.gid !== kid && x.durum !== 'red').map(x => x.ad + ' (' + x.rol + (muhatapMi(x) ? '' : ', ' + VS.ETMEN[x.etmen].ad.toLocaleLowerCase('tr-TR') + ' etmen') + ')');
+  const bilgiler = onayli(t.bilgiler).filter(b => b.kim === kid).map(b => ({baslik: b.baslik, dayanak: String(b.gerekce || '').replace(/^Senaryodaki cümle: /, ''),
+    anahtar: b.anahtar, esik: b.esik, ipucuNesnesi: b.ipucu ? b.ipucu.baslik + (b.ipucu.aciklama ? ': ' + b.ipucu.aciklama : '') : null}));
+  let mevcut = '';
+  if (H.hedef) {
+    const c = VS.st.vaka.karakterler.find(x => x.id === kid);
+    if (c) mevcut = '\nKarakterin olaydaki mevcut metinleri (JSON): ' + JSON.stringify({acilis: c.acilis, konular: c.konular.map(x => ({ad: x.ad, anahtar: x.anahtar, temkinli: x.temkinli, acik: x.acik})), gizliBilgiler: c.bilgiler.map(b => ({baslik: b.baslik, acilis: b.acilis, kacamak: b.kacamak, ima: b.ima, devam: b.devam}))})
+      + '\nMevcut söyleyişleri koru ve her alana birbirinden farklı yeni söyleyişler ekle; mevcut konuları aynı adla yeniden yaz, gerekirse yeni konular öner.\n';
+  }
+  return 'AŞAMA: diyalog\n\nVaka: ' + t.meta.ad + '\nAlan: ' + t.meta.alan + '\nÖğrencinin rolü: ' + t.meta.ogrenciRolu + '\nBrifing: ' + t.meta.brifing + '\nSenaryo metni: ' + (H.girdi.metin.trim() || '-') + '\n\n'
+    + 'Karakter: ' + k.ad + ' (' + k.rol + ', ' + k.yas + ' yaşında, ' + (k.cinsiyet === 'erkek' ? 'erkek' : 'kadın') + '). Açılış cümlesi: ' + k.acilis + '\n'
+    + (digerleri.length ? 'Ortamdaki diğer karakterler: ' + digerleri.join('; ') + '\n' : 'Ortamda başka karakter yok.\n')
+    + 'Bu karakterin gizli bilgileri (JSON): ' + JSON.stringify(bilgiler) + '\n' + mevcut + '\n'
+    + 'Görev: Bu karakterin görüşmede kullanacağı metinleri yaz. Söyleyiş istenen her alan için birbirinden farklı en az iki söyleyiş ver. '
+    + 'Konular, karakterin rahatça konuşabildiği 3-5 başlıktır ve gizli bilgileri açık etmez: "temkinli" güven düşükken verdiği kısa yanıt, "acik" güven arttığında verdiği daha ayrıntılı yanıttır. '
+    + 'Her gizli bilgi için "acilis", karakterin "dayanak" alanında anlatılan durumu açıkça itiraf ettiği cümledir; okuyan kişi neyin saklandığını bu cümleden anlamalıdır. '
+    + '"kacamak" güven yetersizken durumu saklayan ya da geçiştiren yanıttır, "ima" güven eşiğe yaklaşınca durumu söylemeden sezdiren üstü kapalı işarettir, "devam" bilgi açıldıktan sonra yeniden sorulunca eklediği yeni bir ayrıntıdır. '
+    + (olayDili() === 'tr' ? 'Karakter öğrenciye öğrencinin rolüne uygun biçimde ve "siz" diye seslenir; ' : 'Bütün söyleyişler ve örnek sorular ' + DIL_ADI[olayDili()] + ' olmalıdır. Karakter öğrenciye rolüne uygun ve kibar biçimde seslenir; ') + 'görüşmeyi yönetmez, öğrencinin sözlerine yanıt verir. '
+    + '"ornekSorular", öğrencinin o konuya ya da bilgiye ulaşmak için sorabileceği birbirinden farklı ' + (cihazlar().includes('vr') ? '3-4' : '2-3') + ' sorudur. '
+    + (digerleri.length ? '"araya", öğrenci diğer karakterle konuşurken bu karakterin söze karıştığı 0-2 durumdur: "tetik" araya girmeye yol açan sözcükler, "soz" araya girerken söylediği, "guven" ve "gerginlik" öğrencinin o sırada konuştuğu karaktere etkisidir (-10 ile 10 arası).'
+      : '"araya" boş dizi olmalıdır.')
+    + '\n\nJSON biçimi:\n{"acilis": ["...", "..."], "konular": [{"ad": "...", "anahtar": "4-8 sözcük ya da kök, virgülle", "ornekSorular": ["...", "..."], "temkinli": ["...", "..."], "acik": ["...", "..."]}], '
+    + '"gizliBilgiler": [{"baslik": "verilen başlık, aynen", "ornekSorular": ["...", "..."], "acilis": ["...", "..."], "kacamak": ["...", "..."], "ima": ["..."], "devam": ["..."]}], "araya": [{"tetik": "...", "soz": "...", "guven": 0, "gerginlik": 0}]}';
+}
+function istemDeneme(v) {
+  const kars = v.karakterler.filter(c => VS.etmenTuru(c) === 'muhatap').map(c => ({ad: c.ad, rol: c.rol}));
+  const bilgiler = v.karakterler.flatMap(c => c.bilgiler.map(b => c.ad + ': ' + b.baslik));
+  const ipuclari = v.nesneler.filter(n => n.ipucu && n.ipucu.acik).map(n => n.ipucu.baslik);
+  return 'AŞAMA: deneme\n\nVaka: ' + v.meta.ad + '\nÖğrencinin rolü: ' + v.meta.ogrenciRolu + '\nBrifing: ' + v.meta.brifing + '\nKarakterler: ' + JSON.stringify(kars)
+    + '\nOrtamdaki ipuçları: ' + (ipuclari.join(', ') || 'yok') + '\nÖğretim elemanının açığa çıkmasını beklediği bilgiler: ' + (bilgiler.join('; ') || 'yok') + '\n\n'
+    + 'Görev: Bu olayı deneyen, iyi niyetli ama kusursuz olmayan bir öğrencinin görüşmede sırayla söyleyeceği 8-10 cümleyi yaz. Öğrenci kendini tanıtsın, gizlilik güvencesi versin, açık uçlu sorular sorsun, duyguları yansıtsın, '
+    + 'ortamdaki ipuçlarına değinsin ve gizli bilgilere doğrudan sormadan yaklaşsın; bir iki yerde kapalı soru da sorabilir. Son cümle görüşmeyi kapatsın. Her cümle tek bir karaktere yönelik olmalıdır. '
+    + (olayDili() === 'tr' ? '' : 'Bütün cümleler ' + DIL_ADI[olayDili()] + ' olmalıdır. ')
+    + 'Öğrenci kendini rolüyle tanıtır (ör. "Ben bu projenin yürütücüsüyüm"); köşeli ayraçlı yer tutucu ([Ad] gibi) yazılmaz. Gizlilik güvencesini öğrenci verir, karşısındakinden gizlilik istemez. Bütün cümleler öğrencinin ağzındandır; öğrenci karakterlerin yerine konuşmaz.\n\n'
+    + 'JSON biçimi:\n{"replikler": [{"kime": "karakter adı", "soz": "öğrencinin cümlesi"}]}';
+}
+
+/* ---------- Yanıtları denetleme ve taslağa dönüştürme ---------- */
+const bicimHatasi = () => Object.assign(new Error('biçim'), {code: 'bicim'});
+const metin = (x, n = 400) => typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, n) : (typeof x === 'number' ? String(x) : '');
+const satirlar = (x, n = 300, en = 3) => (Array.isArray(x) ? x : (typeof x === 'string' ? x.split('\n') : [])).map(y => metin(y, n)).filter(Boolean).slice(0, en).join('\n');
+/* İtiraf kalıpları yalnızca gizli bilginin açılış ve devam cümlelerinde yer alabilir */
+const SIZINTI = /söylemedim|söylemedik|söylememiştim|bildirmedim|bildirmemiş|söylemeliyim|itiraf|gizledim|sakladım|kimseye söyle|kimseye anlatma/;
+const GENEL_SOZCUK = /^(durum|sorun|bilgi|konu|hakkinda|ilgili|gizli|olarak|olmasi|yapmadi|yapmamis)/;
+/* Her gizli bilgi için tekil anahtar sözcükler (başlıkta ve anahtarda yinelenen sözcük bir kez sayılır) */
+const gizliAnahtarlar = bilgiler => bilgiler.map(b => {
+  const gor = new Set();
+  return VS.anahtarlar(String(b.anahtar + ',' + b.baslik).split(/[,\s]+/).filter(w => {
+    const n = normal(w), kok = n.slice(0, 4);
+    if (w.length <= 3 || GENEL_SOZCUK.test(n) || gor.has(kok)) return false;
+    gor.add(kok);
+    return true;
+  }).join(','));
+});
+const sizdiriyor = (y, anahtarlar) => SIZINTI.test(String(y).toLocaleLowerCase('tr-TR')) || anahtarlar.some(a => VS.eslestir(VS.kelimeler(y), a).n >= 2);
+const NOTR = {tr: 'Merhaba, buyurun.', en: 'Hello, please come in.', es: 'Hola, adelante.', fr: 'Bonjour, entrez.', de: 'Guten Tag, kommen Sie herein.', it: 'Buongiorno, prego.',
+  zh: '您好，请进。', ja: 'こんにちは。どうぞお入りください。', ru: 'Здравствуйте, проходите.', hi: 'नमस्ते, आइए।'};
+/* Karakterin bilgi verdiği alanlar düz cümle olmalıdır; soru biçimindeki satırlar elenir */
+const beyanlar = (x, n = 300, en = 3) => satirlar((Array.isArray(x) ? x : (typeof x === 'string' ? x.split('\n') : [])).filter(y => typeof y === 'string' && !/\?\s*$/.test(y.trim())), n, en);
+const sayiAl = (x, a, b, v) => { const n = Number(String(x).replace(',', '.')); return Number.isFinite(n) ? Math.max(a, Math.min(b, n)) : v; };
+const ondalik = x => Math.round(x * 10) / 10;
+const normal = s => (VS.dil && VS.dil.sade ? VS.dil.sade(String(s || '')) : String(s || '').toLocaleLowerCase('tr-TR')).replace(/\s+/g, ' ').trim();
+const onayli = l => l.filter(x => x.durum === 'onay');
+const muhatapMi = k => (k.etmen || 'muhatap') === 'muhatap';
+function kimBul(l, ad) {
+  const n = normal(ad), ilk = n.split(' ')[0];
+  return l.find(k => normal(k.ad) === n) || (ilk && l.find(k => normal(k.ad).split(' ')[0] === ilk)) || (n && l.find(k => normal(k.ad).includes(n) || n.includes(normal(k.ad)))) || l[0];
+}
+/* Etmen türleri */
+const ETMEN_L = ['muhatap', 'tanik', 'edilgen', 'rehber'];
+const etmenAl = x => ETMEN_L.includes(x) ? x : 'muhatap';
+const satirlarL = x => String(x || '').split('\n').map(y => y.trim()).filter(Boolean);
+function eylemAl(l) {
+  const a = (Array.isArray(l) ? l : []).slice(0, 16).map(e => typeof e === 'string' ? {ad: metin(e, 90), tur: 'beklenen', sira: 0}
+    : e && typeof e === 'object' ? {ad: metin(e.ad, 90), tur: e.tur === 'kacinilmali' ? 'kacinilmali' : e.tur === 'serbest' ? 'serbest' : 'beklenen', sira: Number(e.sira) || 0} : null).filter(e => e && e.ad);
+  const bek = a.filter(e => e.tur === 'beklenen').map((e, i) => Object.assign(e, {i})).sort((x, y) => (x.sira || 99) - (y.sira || 99) || x.i - y.i);
+  return {bek: bek.map(e => e.ad).join('\n'), kac: a.filter(e => e.tur === 'kacinilmali').map(e => e.ad).join('\n'), ser: a.filter(e => e.tur === 'serbest').map(e => e.ad).join('\n')};
+}
+/* Kural tabanlı tahmin: kişinin geçtiği cümle parçalarındaki ifadelerden etmen türü */
+const ETMEN_IPUCU = [
+  ['edilgen', /bilinci kapal|bilinçsiz|baygın|yanıtsız|yanıt vermeyen hasta|uyuyan|uyumakta|eğitim maketi|(^|\s)maket|manken|sedasyon|entübe/],
+  ['rehber', /sorumlu (uzman|hekim|hemşire|mühendis|öğretim)|süpervizör|(^|\s)eğitmen|gözetir|yol göster|nöbetçi uzman/],
+  ['tanik', /köşede bekl|(^|\s)(etkilenir|izler|seyreder)(\s|$)|sessizce bekl/]
+];
+function etmenTahmin(metinS, k) {
+  const ad = normal(k.ad).split(' ')[0], rol = normal(k.rol).split(/[ ,]/)[0];
+  /* Kişinin adının ya da rol sözcüğünün tam olarak geçtiği yan cümleler */
+  const parca = String(metinS || '').split(/[.!?;]+/).filter(c => { const s = normal(c).split(/[^a-z0-9]+/); return (ad && ad.length > 2 && s.some(w => w.startsWith(ad))) || (rol && rol.length > 3 && s.includes(rol)); });
+  const t = parca.map(c => c.toLocaleLowerCase('tr-TR')).join(' ');
+  for (const [tur, re] of ETMEN_IPUCU) if (re.test(t)) return tur;
+  return 'muhatap';
+}
+/* Gizli bilgiler yalnızca muhatap etmenlere ait olabilir; tanığın etkilendiği karakter adla verilir */
+function etmenTamamla(t, ilk = true) {
+  const muh = t.karakterler.filter(k => k.etmen === 'muhatap' && k.durum !== 'red');
+  if (ilk) for (const b of t.bilgiler) {
+    const k = t.karakterler.find(x => x.gid === b.kim);
+    if (k && k.etmen !== 'muhatap' && muh.length) { b.gerekce = (b.gerekce ? b.gerekce + ' ' : '') + 'Bilginin sahibi konuşmayan bir etmen olduğu için ' + muh[0].ad + ' karakterine atanmıştır.'; b.kim = muh[0].gid; }
+  }
+  if (ilk) t.bilgiler = t.bilgiler.filter(b => (t.karakterler.find(x => x.gid === b.kim) || {}).etmen === 'muhatap');
+  for (const k of t.karakterler.filter(x => x.etmen === 'tanik')) {
+    const l = t.karakterler.filter(x => x !== k && (x.etmen === 'muhatap' || x.etmen === 'tanik'));
+    if (!k.etkilenir || !l.some(x => x.gid === k.etkilenir)) k.etkilenir = l.length ? (kimBul(l, k._etkilenir || '') || l[0]).gid : '';
+    if (!Number.isFinite(k.oran)) k.oran = 50;
+    delete k._etkilenir;
+  }
+  for (const k of t.karakterler) {
+    if (k.etmen === 'edilgen' && !k.bek && !k.kac) {
+      const set = VS.EYLEM_SETI[{poliklinik: 'yanitsiz', atolye: 'isKazasi'}[t.meta.ortam]];
+      if (set) Object.assign(k, {bek: set.l.filter(x => x[1] === 'beklenen').map(x => x[0]).join('\n'), kac: set.l.filter(x => x[1] === 'kacinilmali').map(x => x[0]).join('\n')});
+    }
+    if (k.etmen === 'rehber' && !k.yonerge) k.yonerge = 'Gerekirse benden ipucu isteyebilirsiniz.';
+  }
+}
+function taslakAl(j) {
+  if (!j || typeof j !== 'object' || !Array.isArray(j.karakterler) || !j.karakterler.length) throw bicimHatasi();
+  const g = H.girdi, z = ZORLUK[g.zorluk] || ZORLUK.orta;
+  /* Senaryoda mekân açıkça adlandırılmışsa (ör. "laboratuvarda"): Dil modelinin seçtiği ortam senaryoda adı geçen mekânlardan biriyse korunur; değilse metinde ilk adı geçen mekân kullanılır */
+  let acik = [];
+  try { acik = S.ortamlarAcik(g.metin); } catch (e) { acik = []; }
+  const llmOrtam = ORTAM_AD[j.ortam] ? j.ortam : null;
+  const ortam = g.ortam === 'foto' && g.foto ? 'foto' : g.ortam !== 'otomatik' ? g.ortam : acik.length ? (llmOrtam && acik.includes(llmOrtam) ? llmOrtam : acik[0]) : (llmOrtam || 'bos');
+  let acikRol = null;
+  try { acikRol = S.rolAcik(g.metin); } catch (e) { acikRol = null; }
+  const t = {meta: {gid: 'meta', durum: 'bekliyor', ad: metin(j.ad, 80) || 'Yeni olay', alan: g.alan.trim() || metin(j.alan, 60), ogrenciRolu: g.ogrenciRolu.trim() || acikRol || metin(j.ogrenciRolu, 60) || 'Uzman',
+    brifing: metin(j.brifing, 900), jargon: metin(j.jargon, 200), sureDk: g.sureDk, ortam}, karakterler: [], bilgiler: []};
+  for (const k of j.karakterler.slice(0, 4)) {
+    const ad = metin(k && k.ad, 40);
+    if (!ad || t.karakterler.some(x => normal(x.ad) === normal(ad))) continue;
+    t.karakterler.push({gid: 'k' + (t.karakterler.length + 1), durum: 'bekliyor', ad, rol: metin(k.rol, 60) || CI('Danışan'), yas: Math.round(sayiAl(k.yas, 3, 100, 35)), cinsiyet: k.cinsiyet === 'erkek' ? 'erkek' : 'kadin',
+      guven: Math.round(sayiAl(k.guven, 0, 100, z.guven)), gerginlik: Math.round(sayiAl(k.gerginlik, 0, 100, z.gerginlik)), hassasiyet: ondalik(sayiAl(k.hassasiyet, 0.5, 2, z.kat)), savunma: ondalik(sayiAl(k.savunma, 0.5, 2, z.kat)),
+      acilis: metin(k.acilis, 300) || CI('Merhaba.'), gerekce: metin(k.gerekce, 300), etmen: etmenAl(k.etmen), ...eylemAl(k.eylemler),
+      yonerge: metin(k.yonerge, 400), ipuclari: satirlar(k.ipuclari, 300, 5), _etkilenir: metin(k.etkilenir, 60), oran: 50});
+  }
+  if (!t.karakterler.length) throw bicimHatasi();
+  /* Dil modeli türü atlamışsa senaryodaki ifadelerden tahmin edilir */
+  for (const k of t.karakterler) if (k.etmen === 'muhatap') { const tah = etmenTahmin(g.metin, k); if (tah !== 'muhatap' && !(j.karakterler.find(x => x && metin(x.ad, 40) === k.ad) || {}).etmen) k.etmen = tah; }
+  const turler = new Set(IPUCU_TUR().map(x => x[0]));
+  for (const b of (Array.isArray(j.gizliBilgiler) ? j.gizliBilgiler : []).slice(0, 8)) {
+    const baslik = metin(b && b.baslik, 80);
+    if (!baslik) continue;
+    const ip = b.ipucu && typeof b.ipucu === 'object' && turler.has(b.ipucu.nesne) ? {nesne: b.ipucu.nesne, baslik: metin(b.ipucu.baslik, 60) || VS.KATALOG[b.ipucu.nesne].ad, aciklama: metin(b.ipucu.aciklama, 300)} : null;
+    t.bilgiler.push({gid: 'b' + (t.bilgiler.length + 1), durum: 'bekliyor', kim: kimBul(t.karakterler, metin(b.sahibi, 60)).gid, baslik, anahtar: metin(b.anahtar, 200),
+      esik: Math.round(sayiAl(b.esik, 0, 100, (z.esik[0] + z.esik[1]) / 2)), ipucu: ip, gerekce: metin(b.gerekce, 300)});
+  }
+  kuralTamamla(t, g, z);
+  etmenTamamla(t);
+  const anahtarlar = gizliAnahtarlar(t.bilgiler);
+  for (const k of t.karakterler) if (sizdiriyor(k.acilis, anahtarlar)) {
+    k.gerekce = (k.gerekce ? k.gerekce + ' ' : '') + 'Dil modelinin önerdiği açılış cümlesi ("' + k.acilis + '") gizli bilgiyi ele verdiği için nötr bir açılış konulmuştur.';
+    k.acilis = NOTR[olayDili()];
+  }
+  return t;
+}
+/* Dil modelinin atladığı kişi ve gizli bilgileri kural tabanlı ayrıştırıcının bulduklarıyla tamamlar.
+   Eklenen öğeler de onay bekler ve gerekçelerinde kaynakları yazılıdır. */
+function kuralTamamla(t, g, z) {
+  let d;
+  try { d = S.ayristir(g.metin); } catch (e) { return; }
+  const metinS = ' ' + normal(g.metin).replace(/[^a-z0-9\s]/g, ' ') + ' ';
+  const ilk = ad => normal(ad).split(' ')[0];
+  const harita = new Map();
+  for (const k of d.karakterler) {
+    const ia = ilk(k.ad), adli = !!ia && metinS.includes(' ' + ia + ' ');
+    let c = adli ? t.karakterler.find(x => ilk(x.ad) === ilk(k.ad)) : null;
+    if (!c && !adli) c = t.karakterler.find(x => normal(x.rol).startsWith(normal(k.rol)) && ![...harita.values()].includes(x.gid));
+    if (!c && adli && t.karakterler.length < 4) {
+      c = {gid: 'k' + (t.karakterler.length + 1), durum: 'bekliyor', ad: k.ad, rol: k.rol + (k.yasBelli ? ', ' + k.yas + ' yaşında' : ''), yas: k.yas, cinsiyet: k.cinsiyet || 'kadin',
+        guven: z.guven, gerginlik: z.gerginlik, hassasiyet: z.kat, savunma: z.kat, acilis: 'Merhaba.', gerekce: 'Dil modeli bu kişiyi atlamıştır; kural tabanlı ayrıştırıcı senaryodan eklemiştir.', etmen: 'muhatap', oran: 50};
+      c.etmen = etmenTahmin(g.metin, c);
+      t.karakterler.push(c);
+    }
+    if (c) harita.set(k, c.gid);
+  }
+  for (const b of d.bilgiler) {
+    const kim = harita.get(b.sahip);
+    if (!kim) continue;
+    const anahtar = VS.anahtarlar(b.anahtar);
+    const kapsandi = t.bilgiler.some(x => x.kim === kim && VS.eslestir(VS.kelimeler(x.baslik + ' ' + x.anahtar + ' ' + (x.gerekce || '')), anahtar).n > 0);
+    if (kapsandi || t.bilgiler.length >= 8) continue;
+    const ip = b.ipucuTip && S.IPUCU[b.ipucuTip] && VS.KATALOG[b.ipucuTip] ? {nesne: b.ipucuTip, baslik: S.IPUCU[b.ipucuTip][0], aciklama: S.IPUCU[b.ipucuTip][1]} : null;
+    t.bilgiler.push({gid: 'b' + (t.bilgiler.length + 1), durum: 'bekliyor', kim, baslik: b.baslik, anahtar: b.anahtar, esik: Math.max(20, Math.min(90, b.esik + z.fark)), ipucu: ip,
+      gerekce: 'Dil modeli bu bilgiyi atlamıştır; kural tabanlı ayrıştırıcı senaryodaki şu cümleden eklemiştir: ' + b.kaynak, _k: {acilis: b.acilis, devam: b.devam, ornek: b.ornek}});
+  }
+}
+function taslakKural() {
+  const g = H.girdi, z = ZORLUK[g.zorluk] || ZORLUK.orta;
+  const d = S.ayristir(g.metin);
+  const ortam = g.ortam === 'foto' && g.foto ? 'foto' : g.ortam !== 'otomatik' ? g.ortam : d.ortam;
+  const t = {meta: {gid: 'meta', durum: 'bekliyor', ad: d.ad, alan: g.alan.trim() || d.alan, ogrenciRolu: g.ogrenciRolu.trim() || d.ogrRol, brifing: d.brifing, jargon: d.jargon, sureDk: g.sureDk, ortam}, karakterler: [], bilgiler: []};
+  const harita = new Map();
+  d.karakterler.forEach((k, i) => {
+    const gid = 'k' + (i + 1);
+    harita.set(k, gid);
+    t.karakterler.push({gid, durum: 'bekliyor', ad: k.ad, rol: k.rol + (k.yasBelli ? ', ' + k.yas + ' yaşında' : ''), yas: k.yas, cinsiyet: k.cinsiyet || 'kadin',
+      guven: z.guven, gerginlik: z.gerginlik, hassasiyet: z.kat, savunma: z.kat, acilis: i === 0 ? d.acilis : (k.yas < 18 ? 'Merhaba...' : 'Merhaba, hoş geldiniz.'), gerekce: '', oran: 50});
+    const son = t.karakterler[t.karakterler.length - 1];
+    son.etmen = etmenTahmin(g.metin, son);
+  });
+  d.bilgiler.forEach((b, i) => {
+    const ip = b.ipucuTip && S.IPUCU[b.ipucuTip] && VS.KATALOG[b.ipucuTip] ? {nesne: b.ipucuTip, baslik: S.IPUCU[b.ipucuTip][0], aciklama: S.IPUCU[b.ipucuTip][1]} : null;
+    t.bilgiler.push({gid: 'b' + (i + 1), durum: 'bekliyor', kim: harita.get(b.sahip) || 'k1', baslik: b.baslik, anahtar: b.anahtar, esik: Math.max(20, Math.min(90, b.esik + z.fark)), ipucu: ip,
+      gerekce: b.kaynak ? 'Senaryodaki cümle: ' + b.kaynak : '', _k: {acilis: b.acilis, devam: b.devam, ornek: b.ornek}});
+  });
+  etmenTamamla(t);
+  /* Görüşülmeyen etmenler varsa brifing, etmen türlerine göre yeniden kurulur */
+  if (t.karakterler.some(k => k.etmen !== 'muhatap')) {
+    const liste = l => l.map(k => k.ad + (k.rol ? ' (' + k.rol.toLocaleLowerCase('tr-TR') + ')' : '')).join(', ').replace(/, ([^,]*)$/, ' ve $1');
+    const tur = e => t.karakterler.filter(k => k.etmen === e);
+    const giris = String(t.meta.brifing || '').split(/(?<=[.!?])\s+/).filter(c => c && !/ile görüşerek durumu anlamaya|Görüşmeden önce ortamı/.test(c)).slice(0, 2);
+    const p = [];
+    if (tur('edilgen').length) p.push(liste(tur('edilgen')) + ' üzerinde gerekli değerlendirme ve uygulamaları yapınız.');
+    if (tur('muhatap').length) p.push(liste(tur('muhatap')) + ' ile görüşerek durumu anlamaya çalışınız.');
+    if (tur('rehber').length) p.push(liste(tur('rehber')) + ' size yol gösterecektir; gerektiğinde ipucu isteyebilirsiniz.');
+    p.push('Ortamı inceleyiniz ve ipuçlarını gözden kaçırmayınız.');
+    t.meta.brifing = giris.concat(p).join(' ');
+  }
+  return t;
+}
+/* Olaya yazılan varsayılan cümleler olayın dilindedir */
+const CI = (m, p) => VS.icerikMetni(olayDili(), m, p);
+const varsayilanSatir = (kid, b, genc) => {
+  const r = b._k || {};
+  return {gid: `d:${kid}:b:${b.gid}`, bid: b.gid, durum: 'bekliyor', acilis: r.acilis || CI('Aslında bununla ilgili size söylemediğim bir şey var.'),
+    kacamak: genc ? CI('Bilmem... Bir şey yok.\nÖyle işte, önemli bir şey değil.') : CI('Bu konuda söylenecek pek bir şey yok.\nŞimdilik bu konuya girmesek.'),
+    ima: genc ? CI('Bazı şeyler pek iyi gitmiyor aslında.') : CI('Her şey göründüğü gibi değil aslında.'), devam: r.devam || '', ornek: r.ornek || ''};
+};
+function diyalogKural(kid) {
+  const t = H.t, k = t.karakterler.find(x => x.gid === kid), genc = k.yas < 18;
+  const sablon = S.KONU[t.meta.ortam] || S.KONU.ev;
+  const D = {durum: 'hazir', kaynak: 'kural', acilis: {gid: `d:${kid}:acilis`, durum: 'bekliyor', metin: k.acilis},
+    konular: sablon.map((x, i) => ({gid: `d:${kid}:t${i + 1}`, durum: 'bekliyor', ad: x[0], anahtar: x[1], ornek: '', temkinli: x[2], acik: x[3]})), bilgi: {}, araya: []};
+  onayli(t.bilgiler).filter(b => b.kim === kid).forEach(b => { D.bilgi[b.gid] = varsayilanSatir(kid, b, genc); });
+  return D;
+}
+function diyalogAl(kid, j) {
+  if (!j || typeof j !== 'object') throw bicimHatasi();
+  const t = H.t, k = t.karakterler.find(x => x.gid === kid), genc = k.yas < 18;
+  /* Konu yanıtları ve açılış cümlesi gizli bilgileri sızdırmamalıdır: itiraf kalıbı taşıyan ya da bir gizli bilginin iki ayrı anahtar
+     sözcüğünü birlikte içeren satırlar elenir (başka karakterin bilgisi de dâhil) */
+  const gizliSozcuk = gizliAnahtarlar(onayli(t.bilgiler));
+  const sizar = y => sizdiriyor(y, gizliSozcuk);
+  const temiz = (x, n, en) => beyanlar(x, n, en).split('\n').filter(y => y && !sizar(y)).join('\n');
+  const D = {durum: 'hazir', kaynak: kaynak(), acilis: {gid: `d:${kid}:acilis`, durum: 'bekliyor', metin: satirlar(j.acilis).split('\n').filter(y => y && !sizar(y)).join('\n') || (sizar(k.acilis) ? NOTR[olayDili()] : k.acilis)}, konular: [], bilgi: {}, araya: []};
+  for (const x of (Array.isArray(j.konular) ? j.konular : []).slice(0, 6)) {
+    const ad = metin(x && x.ad, 60);
+    if (!ad || D.konular.some(y => normal(y.ad) === normal(ad))) continue;
+    const temkinli = temiz(x.temkinli), acik = temiz(x.acik);
+    if (!temkinli && !acik) continue;
+    D.konular.push({gid: `d:${kid}:t${D.konular.length + 1}`, durum: 'bekliyor', ad, anahtar: metin(x.anahtar, 200), ornek: satirlar(x.ornekSorular, 160, 4), temkinli, acik});
+  }
+  const bl = Array.isArray(j.gizliBilgiler) ? j.gizliBilgiler.filter(x => x && typeof x === 'object') : [];
+  onayli(t.bilgiler).filter(b => b.kim === kid).forEach((b, i) => {
+    const x = bl.find(y => normal(metin(y.baslik)) === normal(b.baslik)) || bl[i];
+    if (!x) { D.bilgi[b.gid] = varsayilanSatir(kid, b, genc); return; }
+    const v0 = varsayilanSatir(kid, b, genc);
+    /* Açılış cümleleri bilgiyi açmalıdır: düz cümle olmalı ve bilginin anahtar sözcüklerinden en az birini içermelidir */
+    const anahtar = VS.anahtarlar(b.anahtar + ', ' + b.baslik);
+    const acan = beyanlar(x.acilis).split('\n').filter(y => y && VS.eslestir(VS.kelimeler(y), anahtar).n > 0).join('\n');
+    D.bilgi[b.gid] = {gid: v0.gid, bid: b.gid, durum: 'bekliyor', acilis: acan || v0.acilis, kacamak: beyanlar(x.kacamak).split('\n').filter(y => y && !SIZINTI.test(y.toLocaleLowerCase('tr-TR'))).join('\n') || v0.kacamak, ima: beyanlar(x.ima, 300, 2).split('\n').filter(y => y && !SIZINTI.test(y.toLocaleLowerCase('tr-TR'))).join('\n'), devam: beyanlar(x.devam, 300, 2), ornek: satirlar(x.ornekSorular, 160, 4),
+      uyari: acan ? '' : 'Dil modelinin yazdığı açılış cümleleri bilgiyi açmadığı için hazır söyleyiş kullanılmıştır. Onaylamadan önce bu cümleyi senaryoya göre düzenleyiniz.'};
+  });
+  if (t.karakterler.filter(x => x.gid !== kid && x.durum !== 'red').length) {
+    for (const x of (Array.isArray(j.araya) ? j.araya : []).slice(0, 3)) {
+      const soz = metin(x && x.soz, 300), tetik = metin(x && (x.tetik || x.anahtar), 160);
+      if (!soz || !tetik) continue;
+      D.araya.push({gid: `d:${kid}:a${D.araya.length + 1}`, durum: 'bekliyor', anahtar: tetik, soz, guven: Math.round(sayiAl(x.guven, -10, 10, 0)), gerginlik: Math.round(sayiAl(x.gerginlik, -10, 10, 0))});
+    }
+  }
+  if (!D.konular.length && !Object.keys(D.bilgi).length) throw bicimHatasi();
+  return D;
+}
+/* Taslak geri dönülüp değiştirildiyse diyaloğu olmayan yeni gizli bilgilere varsayılan satırlar eklenir */
+function diyalogTamamla() {
+  for (const k of onayli(H.t.karakterler).filter(muhatapMi)) {
+    const D = H.d[k.gid];
+    if (!D || D.durum !== 'hazir') continue;
+    for (const b of onayli(H.t.bilgiler).filter(x => x.kim === k.gid)) if (!D.bilgi[b.gid]) D.bilgi[b.gid] = varsayilanSatir(k.gid, b, k.yas < 18);
+  }
+}
+
+/* ---------- Öğe bulma ve onay sayımı ---------- */
+function bul(gid) {
+  const t = H.t;
+  if (!t) return null;
+  if (gid === 'meta') return {o: t.meta, tur: 'meta'};
+  let x = t.karakterler.find(k => k.gid === gid);
+  if (x) return {o: x, tur: 'kar'};
+  x = t.bilgiler.find(b => b.gid === gid);
+  if (x) return {o: x, tur: 'bilgi'};
+  const m = /^d:([^:]+):(.+)$/.exec(gid);
+  const D = m && H.d[m[1]];
+  if (!D) return null;
+  if (m[2] === 'acilis') return {o: D.acilis, tur: 'acilis', kid: m[1]};
+  if (m[2].startsWith('b:')) { const o = D.bilgi[m[2].slice(2)]; return o ? {o, tur: 'satir', kid: m[1]} : null; }
+  x = D.konular.find(k => k.gid === gid);
+  if (x) return {o: x, tur: 'konu', kid: m[1]};
+  x = D.araya.find(k => k.gid === gid);
+  return x ? {o: x, tur: 'araya', kid: m[1]} : null;
+}
+const diyalogOgeleri = kid => {
+  const D = H.d[kid];
+  if (!D || D.durum !== 'hazir') return [];
+  const bids = new Set(onayli(H.t.bilgiler).filter(b => b.kim === kid).map(b => b.gid));
+  return [D.acilis, ...D.konular, ...Object.values(D.bilgi).filter(x => bids.has(x.bid)), ...D.araya];
+};
+const taslakOgeleri = () => H.t ? [H.t.meta, ...H.t.karakterler.filter(k => k.durum !== 'baglam'), ...H.t.bilgiler] : [];
+const say = l => ({onay: l.filter(x => x.durum === 'onay').length, red: l.filter(x => x.durum === 'red').length, bekliyor: l.filter(x => !x.durum || x.durum === 'bekliyor').length, duzen: l.filter(x => x.durum === 'onay' && x.duz).length});
+function kayitBilgisi() {
+  const l = H.hedef ? [] : taslakOgeleri();
+  for (const k of onayli(H.t.karakterler)) l.push(...diyalogOgeleri(k.gid));
+  const s = say(l);
+  const k = H.kullanilan.includes('claude') ? 'claude' : H.kullanilan.includes('yerel') ? 'yerel' : 'kural';
+  const r = {kaynak: k, tarih: new Date().toISOString(), sayac: {onay: s.onay, duzen: s.duzen, red: s.red}};
+  if (k === 'yerel') { const m = yerelModel(); if (m) r.model = m; }
+  return r;
+}
+
+/* ---------- Olaya dönüştürme ---------- */
+function diyalogUygula(c, D, hepsi) {
+  const al = o => o && (hepsi || o.durum === 'onay');
+  if (al(D.acilis) && String(D.acilis.metin || '').trim()) c.acilis = D.acilis.metin;
+  for (const x of D.konular.filter(al)) {
+    const yeni = {ad: x.ad, anahtar: x.anahtar, ornek: x.ornek, temkinli: x.temkinli, acik: x.acik};
+    const var0 = c.konular.find(y => normal(y.ad) === normal(x.ad));
+    if (var0) Object.assign(var0, yeni); else c.konular.push(Object.assign({id: VS.yeniId('t')}, yeni));
+  }
+  for (const b of c.bilgiler) {
+    const x = D.bilgi[b._gid || b.id];
+    if (!al(x)) continue;
+    for (const a of ['acilis', 'kacamak', 'ima', 'devam', 'ornek']) if (String(x[a] || '').trim()) b[a] = x[a];
+  }
+  for (const x of D.araya.filter(al)) c.araya.push({id: VS.yeniId('a'), anahtar: x.anahtar, soz: x.soz, etki: {guven: x.guven, gerginlik: x.gerginlik}});
+  for (const b of c.bilgiler) {
+    if (!String(b.acilis || '').trim()) b.acilis = 'Aslında bununla ilgili size söylemediğim bir şey var.';
+    if (!String(b.kacamak || '').trim()) b.kacamak = c.uslup === 'genc' ? 'Bilmem... Bir şey yok.' : 'Bu konuda söylenecek pek bir şey yok.';
+  }
+}
+function vakaYap() {
+  const t = H.t, m = t.meta;
+  const foto = m.ortam === 'foto' && H.girdi.foto && VS.fotoOrtam ? H.girdi.foto : null;
+  const sablon = foto ? 'bos' : VS.SABLONLAR[m.ortam] ? m.ortam : 'bos';
+  const v = foto ? VS.fotoOrtam.vakaKur(JSON.parse(JSON.stringify(foto))) : VS.bosVaka(sablon);
+  Object.assign(v.meta, {ad: m.ad, alan: m.alan, ogrenciRolu: m.ogrenciRolu, brifing: m.brifing, jargon: m.jargon, sureDk: Number(m.sureDk) || 15, kaynakMetin: H.girdi.metin, ortam: foto ? foto.oda.tur : sablon, dil: olayDili(),
+    tur: H.girdi.tur || 'ders', altTur: H.girdi.altTur || '', konum: null, degerlendirme: null, erisim: null, gizlilik: null});
+  VS.olayTuruDuzelt(v.meta);
+  if (v.meta.konum === 'kendisi') v.meta.ogrenciRolu = VS.td(olayDili(), 'Öğrenci');
+  const cl = cihazlar();
+  v.meta.platform = VS.platformDuzelt({masaustu: cl.includes('masaustu'), mobil: cl.includes('mobil'), vr: cl.includes('vr'), onerilen: cl[0], vrHareket: cl.length === 1 && cl[0] === 'vr' ? 'isinlanma' : 'kayma'});
+  if (cl.includes('vr')) v.meta.oneriler = true;
+  let yuva = foto ? VS.fotoOrtam.yuvalar(v, 6) : S.YUVA[sablon] || S.YUVA.bos;
+  if (!yuva.length) yuva = [[1, 1, 2, 'ayakta']];
+  const harita = {};
+  /* Hasta rolündekiler şablonun yatak yuvalarına, edilgen etmenler boş yatak, sedye ya da muayene masasına yerleşir */
+  const yerler = S.yuvaAta(v, onayli(t.karakterler).map(k => ({rol: k.rol, etmen: k.etmen || 'muhatap'})), yuva);
+  onayli(t.karakterler).forEach((k, i) => {
+    const et = k.etmen || 'muhatap';
+    const [x, y, rot, durus] = yerler[i];
+    const c = VS.yeniKarakter({id: 'k' + (i + 1), ad: k.ad, rol: k.rol, yas: k.yas, uslup: k.yas < 18 ? 'genc' : 'yetiskin', x, y, rot, durus, etmen: et,
+      ses: k.cinsiyet === 'kadin' ? (k.yas < 25 ? 'airy' : 'glassy') : (k.yas < 25 ? 'airy' : 'rounded'), beden: {cinsiyet: k.cinsiyet, kilo: 0, kas: 0, boy: 0},
+      kisilik: {guven: k.guven, gerginlik: k.gerginlik, hassasiyet: k.hassasiyet, savunma: k.savunma}, acilis: et === 'muhatap' ? k.acilis : ''});
+    if (et === 'edilgen') {
+      const bek = satirlarL(k.bek), kac = satirlarL(k.kac), ser = satirlarL(k.ser);
+      c.eylemler = bek.map((ad, j) => ({id: 'e' + (j + 1), ad, tur: 'beklenen', sira: j + 1, aciklama: ''}))
+        .concat(kac.map((ad, j) => ({id: 'ek' + (j + 1), ad, tur: 'kacinilmali', sira: null, aciklama: ''})), ser.map((ad, j) => ({id: 'es' + (j + 1), ad, tur: 'serbest', sira: null, aciklama: ''})));
+      c.gozKapali = /bilin|bayg|yanit verm|yanitsiz|uyu|sedasyon/.test(normal(k.rol + ' ' + (k.gerekce || '') + ' ' + H.girdi.metin.split(/[.!?]/).filter(z => normal(z).includes(normal(k.ad).split(' ')[0])).join(' ')));
+    }
+    if (et === 'rehber') c.rehber = {yonerge: k.yonerge || '', ipuclari: satirlarL(k.ipuclari), ceza: 5};
+    /* Laboratuvarda karakterler beyaz önlükle başlar; tasarım görünümünde değiştirilebilir */
+    if (sablon === 'laboratuvar' && c.gorunum && c.gorunum.tip === 'insan') Object.assign(c.gorunum, {dis: 'jacket', disRenk: '#f1f3f5'});
+    harita[k.gid] = c;
+    v.karakterler.push(c);
+  });
+  let bi = 0;
+  for (const b of onayli(t.bilgiler)) {
+    const c = harita[b.kim];
+    if (!c || c.etmen !== 'muhatap') continue;
+    const bilgi = {id: 'b' + (++bi), _gid: b.gid, baslik: b.baslik, anahtar: b.anahtar, esik: b.esik, acilis: '', ornek: '', kacamak: '', ima: '', devam: '', ipucu: [], kendiliginden: false};
+    if (b.ipucu && VS.KATALOG[b.ipucu.nesne]) {
+      const yer = S.ipucuYeri(v, c, !!VS.KATALOG[b.ipucu.nesne].kucuk);
+      if (yer) {
+        const id = 'n_ip' + bi;
+        v.nesneler.push({id, tip: b.ipucu.nesne, x: yer[0], y: yer[1], rot: 0, olcek: 1, ipucu: {acik: true, baslik: b.ipucu.baslik, aciklama: b.ipucu.aciklama, anahtar: b.anahtar, gorsel: null}});
+        bilgi.ipucu.push(id);
+      }
+    }
+    c.bilgiler.push(bilgi);
+  }
+  for (const k of onayli(t.karakterler).filter(muhatapMi)) {
+    const D = H.d[k.gid];
+    diyalogUygula(harita[k.gid], D && D.durum === 'hazir' ? D : diyalogKural(k.gid), !(D && D.durum === 'hazir'));
+  }
+  for (const k of onayli(t.karakterler).filter(x => x.etmen === 'tanik')) {
+    const c = harita[k.gid], kaynak = harita[k.etkilenir];
+    if (c && kaynak) c.etkilenme = [{kaynak: kaynak.id, oran: Math.max(0, Math.min(100, Number(k.oran ?? 50))), yon: 'ayni'}];
+  }
+  /* Görev listesiyle değerlendirilen olaylarda başlangıç görevleri: tanışma, bilgi edinme, ipucu inceleme */
+  if (v.meta.degerlendirme === 'gorev') v.meta.gorevler = VS.gorevUret(v);
+  v.karakterler.forEach(c => c.bilgiler.forEach(b => { delete b._gid; }));
+  v.meta.yz = kayitBilgisi();
+  return v;
+}
+function hedefKopya() {
+  const v = JSON.parse(JSON.stringify(VS.st.vaka));
+  const c = v.karakterler.find(k => k.id === H.hedef.kid);
+  if (c && H.d[c.id]) diyalogUygula(c, H.d[c.id], false);
+  return v;
+}
+
+/* ---------- Deneme görüşmesi ---------- */
+function denemeKural(v) {
+  const l = [], ilk = v.karakterler.find(c => VS.etmenTuru(c) === 'muhatap');
+  if (!ilk) return l;
+  const dil = v.meta.dil || olayDili();
+  /* Türkçe dışındaki olaylarda öğrenci cümleleri motorun o dildeki sentetik öğrenci cümlelerinden alınır */
+  const sc = (kod, k) => VS.sentetikCumle(dil, kod, k || '', v.meta.ogrenciRolu, false);
+  const k0 = String(((ilk.konular || [])[0] || {}).anahtar || '').split(',').map(x => x.trim()).filter(Boolean)[0];
+  const rol = String(v.meta.ogrenciRolu || 'uzman').toLocaleLowerCase('tr-TR');
+  l.push({kime: ilk.ad, soz: dil === 'tr' ? 'Merhaba, ben ' + rol + '. Sizinle biraz konuşmak isterim.' : sc('tanisma')});
+  l.push({kime: ilk.ad, soz: dil === 'tr' ? 'Burada konuştuklarımız aramızda kalacak.' : sc('gizlilik')});
+  if (dil === 'tr') l.push({kime: ilk.ad, soz: 'Son zamanlarda neler olduğunu anlatır mısınız?'});
+  else if (k0) l.push({kime: ilk.ad, soz: sc('konu_acik', k0)});
+  l.push({kime: ilk.ad, soz: dil === 'tr' ? 'Anlıyorum, bu sizin için gerçekten zor olmalı.' : sc('empati')});
+  for (const c of v.karakterler) for (const b of c.bilgiler) {
+    const s = String(b.ornek || '').split('\n').map(x => x.trim()).find(Boolean);
+    if (s) l.push({kime: c.ad, soz: s});
+  }
+  l.push({kime: ilk.ad, soz: dil === 'tr' ? 'Paylaştığınız için teşekkür ederim. Birlikte neler yapabileceğimizi konuşalım.' : sc('kapanis')});
+  return l;
+}
+function denemeYurut(v, replikler) {
+  const m = new VS.Motor(JSON.parse(JSON.stringify(v)));
+  for (const n of v.nesneler) if (n.ipucu && n.ipucu.acik) { try { m.ipucuBul(n.id); } catch (e) { /* ipucu kaydı atlanır */ } }
+  const turlar = [], tanis = new Set();
+  for (const r of replikler.slice(0, 14)) {
+    const c = kimBul(v.karakterler.filter(x => VS.etmenTuru(x) === 'muhatap'), r.kime);
+    const soz = metin(r.soz, 400);
+    if (!c || !soz) continue;
+    const acilis = tanis.has(c.id) ? [] : m.tanis(c.id).map(s => s.metin);
+    tanis.add(c.id);
+    const k = m.isle(c.id, soz);
+    turlar.push({kime: c.ad, soz, acilis, kod: k.kod, satirlar: k.satirlar.map(s => ({kim: (v.karakterler.find(x => x.id === s.kim) || {}).ad || '', metin: s.metin, tur: s.tur})),
+      acilan: k.acilan ? (c.bilgiler.find(b => b.id === k.acilan) || {}).baslik || '' : '', eslesme: k.eslesme});
+  }
+  const R = m.rapor();
+  return {turlar, ozet: {bilgiler: R.bilgiler.map(b => ({kim: b.kim, baslik: b.baslik, acildi: b.acildi})), iletisim: R.puan.iletisim, eslesmeyen: R.eslesmeyen}};
+}
+
+/* ---------- Çalışma göstergesi ---------- */
+const ilerlemeMetni = () => {
+  if (!calisma) return '';
+  const sn = Math.round((Date.now() - calisma.t0) / 1000);
+  return VS.ilerlemeYaz(sn, calisma.uz, [calisma.alt ? VS.t(calisma.alt) + '.' : '', calisma.sira ? VS.t('Dil modeli başka bir istek üzerinde çalışmaktadır; sıranız: {n}.', {n: calisma.sira}) : ''].filter(Boolean).join(' '));
+};
+const ilerlemeGoster = () => { const e = $('#hz-ilerleme'); if (e) e.textContent = ilerlemeMetni(); };
+VS.hataGoster = (e, d) => hataGoster(e, d);
+function hataGoster(e, durdu) {
+  const kod = e && e.code;
+  if (durdu || (e && e.name === 'AbortError')) { VS.tost('İşlem durduruldu.'); return; }
+  if (kod === 'not_granted') { ornek = null; ornekDurum = 'yok'; VS.tost('Claude kullanımına izin verilmedi. Kural tabanlı ayrıştırıcıyla devam edebilirsiniz.', 5000); return; }
+  if (kod === 'rate_limited') { VS.tost('Kullanım sınırına ulaşıldı. Bir süre sonra yeniden deneyiniz.', 5000); return; }
+  if (kod === 'adres') { VS.tost('Arka planda çalışan yerel model bulunamadı. Sunucu ayarlarından bir adres giriniz ya da dil modeli olmadan devam ediniz.', 6000); return; }
+  if (kod === 'kota') { VS.tost(e.mesaj || 'Günlük dil modeli kullanım hakkınız dolmuştur. Yarın yeniden deneyebilir ya da yöneticiden ek hak isteyebilirsiniz.', 7000); return; }
+  if (kod === 'giris') { VS.tost('Dil modelini kullanmak için sisteme giriş yapınız.', 5000); return; }
+  if (kod === 'sunucu' || e instanceof TypeError) { VS.tost('Yerel dil modeline ulaşılamadı ya da model hata döndürdü. Model hizmetinin çalıştığını ve sunucu adresini denetleyiniz.', 6500); return; }
+  if (kod === 'bicim' || e instanceof SyntaxError) { VS.tost('Dil modelinin yanıtı beklenen biçimde değil. Yeniden deneyiniz.', 5000); return; }
+  console.error(e);
+  VS.tost('İşlem tamamlanamadı. Yeniden deneyiniz.', 4000);
+}
+async function calistir(baslik, alt, fn) {
+  if (calisma) return false;
+  calisma = {baslik, alt, t0: Date.now(), uz: 0, iptal: null};
+  duzenlenen = null;
+  ciz();
+  const zaman = setInterval(ilerlemeGoster, 1000);
+  try { await fn(); return true; }
+  catch (e) { hataGoster(e, calisma && calisma.iptal && calisma.iptal.signal.aborted); return false; }
+  finally { clearInterval(zaman); calisma = null; kaydet(); if (VS.st.mod === 'hazirla') ciz(); }
+}
+
+/* ---------- İşlemler ---------- */
+async function taslakOlustur(yeni) {
+  const g = H.girdi;
+  if (g.metin.trim().split(/\s+/).length < 8) { VS.tost('Senaryoyu biraz daha ayrıntılı anlatınız: ortam, kişiler ve karakterlerin söylemekten kaçındığı bilgiler.', 4500); const ta = $('#hz-metin'); if (ta) ta.focus(); return; }
+  if (H.t && !await VS.onay('Taslak yeniden oluşturulsun mu?', 'Mevcut taslak, diyaloglar ve onay kararlarınız silinecektir.', 'Yeniden oluştur', 'tehlike')) return;
+  const k = kaynak();
+  if (k === 'kural' && olayDili() !== 'tr') { VS.tost('Dil modeli olmadan yalnızca Türkçe olay hazırlanabilir. Diğer dillerdeki olaylar için yerel dil modelini ya da Claude\'u seçiniz.', 6500); return; }
+  const baslik = k === 'kural' ? 'Senaryo ayrıştırılmaktadır' : k === 'claude' ? 'Claude taslağı hazırlamaktadır' : 'Yerel dil modeli taslağı hazırlamaktadır';
+  const ok = await calistir(baslik, k === 'yerel' ? 'İşlemcide çalışan modelde bu adım birkaç dakika sürebilir' : '', async () => {
+    const t = k === 'kural' ? taslakKural() : taslakAl(await modelSor(istemTaslak(), {tier: 'default', yeni, enCok: 1800}));
+    Object.assign(H, {t, d: {}, deneme: null, kullanilan: [k], adim: 2, enIleri: 2});
+  });
+  if (ok) { kaydirici.scrollTop = 0; VS.tost('Taslak hazır. Öğeleri gözden geçirip onaylayınız.'); }
+}
+async function diyalogOlustur(kidler, yeni) {
+  const k = kaynak();
+  if (H.hedef && k === 'kural') { VS.tost('Diyalogları zenginleştirmek için bir dil modeli gereklidir.'); return; }
+  const ok = await calistir(k === 'kural' ? 'Diyaloglar hazır kalıplardan oluşturulmaktadır' : 'Diyaloglar yazılmaktadır', '', async () => {
+    for (let i = 0; i < kidler.length; i++) {
+      const kid = kidler[i], kar = H.t.karakterler.find(x => x.gid === kid);
+      if (!kar) continue;
+      calisma.alt = (kidler.length > 1 ? (i + 1) + '/' + kidler.length + ': ' : '') + kar.ad;
+      calisma.uz = 0;
+      ilerlemeGoster();
+      H.d[kid] = k === 'kural' ? diyalogKural(kid) : diyalogAl(kid, await modelSor(istemDiyalog(kid), {tier: 'default', yeni, enCok: 2600}));
+      kullanilanEkle(k);
+      kaydet();
+    }
+  });
+  if (ok) VS.tost('Diyaloglar hazır. Söyleyişleri gözden geçirip onaylayınız.');
+}
+async function denemeBaslat() {
+  const v = H.hedef ? hedefKopya() : vakaYap();
+  if (!v.karakterler.some(c => VS.etmenTuru(c) === 'muhatap')) { VS.tost('Deneme görüşmesi için en az bir muhatap etmen onaylanmalıdır.'); return; }
+  const k = kaynak();
+  await calistir(k === 'kural' ? 'Deneme görüşmesi yürütülmektedir' : 'Öğrenci cümleleri yazılmaktadır', 'Cümleler durum motorundan geçirilecektir', async () => {
+    let rep = denemeKural(v);
+    if (k !== 'kural') {
+      const j = await modelSor(istemDeneme(v), {tier: 'quick', yeni: true, enCok: 900});
+      const l = j && Array.isArray(j.replikler) ? j.replikler.filter(x => x && typeof x === 'object').map(x => ({kime: metin(x.kime, 60), soz: metin(x.soz, 400)})).filter(x => x.soz) : [];
+      if (l.length >= 3) rep = l; else throw bicimHatasi();
+      kullanilanEkle(k);
+    }
+    H.deneme = Object.assign(denemeYurut(v, rep), {kaynak: k});
+  });
+}
+async function olustur() {
+  if (H.hedef) {
+    const v = VS.st.vaka, c = v.karakterler.find(k => k.id === H.hedef.kid);
+    if (v.kimlik !== H.hedef.kimlik || !c) { await VS.modal({baslik: 'Diyaloglar uygulanamadı', govde: '<p>Bu diyaloglar şu anda açık olmayan bir olay ya da silinmiş bir karakter için hazırlanmıştı.</p>'}); return; }
+    VS.kayitNoktasi();
+    diyalogUygula(c, H.d[c.id], false);
+    const y = kayitBilgisi(), e = v.meta.yz;
+    v.meta.yz = e ? Object.assign({}, e, {kaynak: e.kaynak === 'kural' ? y.kaynak : e.kaynak, model: e.model || y.model, sayac: {onay: (e.sayac.onay || 0) + y.sayac.onay, duzen: (e.sayac.duzen || 0) + y.sayac.duzen, red: (e.sayac.red || 0) + y.sayac.red}}) : y;
+    const ad = c.ad;
+    sifirla();
+    VS.st.sec = {tur: 'k', id: c.id}; VS.st.sag = 'secili';
+    VS.degisti('hepsi');
+    VS.modSec('tasarla');
+    VS.tost(VS.t('Onaylanan diyaloglar {ad} karakterine eklendi.', {ad}), 4000);
+    return;
+  }
+  if (!await VS.onay('Olay oluşturulsun mu?', 'Onaylanan öğelerden yeni bir olay oluşturulacak ve üzerinde çalıştığınız olayın yerine geçecektir. Önceki olayı korumak için önce Dosya menüsünden kaydediniz.', 'Olayı oluştur')) return;
+  /* Etkileşim akışı önerisi, taslağı hazırlayan kaynakla istenir (hazırlama durumu sıfırlanmadan önce okunur) */
+  const akis = H.akisOner !== false && !!VS.akisDuzen, akisKaynak = kaynak();
+  const v = vakaYap();
+  /* Seçilen pedagojik yaklaşım, olay kurulmadan önce uygulanır; etkileşim önerileri yaklaşımı da göz önüne alır */
+  const yk = H.girdi.yaklasim && VS.pedagoji && VS.pedagoji.uygun(v) ? H.girdi.yaklasim : '';
+  if (yk) VS.pedagoji.uygula(v, yk);
+  sifirla();
+  VS.vakaKur(v, false);
+  VS.st.sec = v.karakterler[0] ? {tur: 'k', id: v.karakterler[0].id} : null;
+  VS.st.sag = 'secili';
+  VS.modSec('tasarla');
+  if (!akis) { VS.tost(VS.t('"{ad}" oluşturuldu.', {ad: v.meta.ad}) + (yk ? ' ' + VS.t('{y} yaklaşımı uygulandı.', {y: VS.t(v.meta.yaklasim.ad)}) : '') + ' ' + VS.t('Ortamı planda düzenleyebilir, karakterleri sağ panelden inceleyebilirsiniz.'), 5000); return; }
+  VS.akisDuzen.gorunumSec('akis', false);
+  if (akisKaynak === 'kural') { if (!VS.akisDuzen.kuralOner()) VS.tost(VS.t('"{ad}" oluşturuldu.', {ad: v.meta.ad}), 4000); }
+  else { VS.tost('"' + v.meta.ad + '" oluşturuldu. Etkileşim akışı için öneriler hazırlanmaktadır.', 4000); VS.akisDuzen.yzOner({kaynak: akisKaynak, yedek: true}); }
+}
+VS.hazirla = {
+  ciz: () => ciz(),
+  durum: () => H,
+  modelVar: () => kaynaklar().some(k => k !== 'kural'),
+  /* Başka bölümlerin (etkileşim önerileri) dil modelini kullanması için */
+  sor: (istem, o) => modelSor(istem, o),
+  kaynak: () => kaynak(),
+  /* Fotoğraf çözümlemesi gibi işlerde, seçili kaynaktan bağımsız olarak kullanılabilecek model */
+  modelKaynak: () => { const l = kaynaklar(); return l.includes('yerel') && yerelAdres() ? 'yerel' : l.includes('claude') ? 'claude' : null; },
+  yeniden: () => yerelYokla(),
+  karakterden(kid) {
+    const v = VS.st.vaka, c = v.karakterler.find(k => k.id === kid);
+    if (!c) return;
+    H = yeniDurum();
+    H.hedef = {kimlik: v.kimlik, kid};
+    H.adim = 3; H.enIleri = 4;
+    H.girdi.metin = v.meta.kaynakMetin || '';
+    H.t = {meta: {gid: 'meta', durum: 'onay', ad: v.meta.ad, alan: v.meta.alan, ogrenciRolu: v.meta.ogrenciRolu, brifing: v.meta.brifing, jargon: v.meta.jargon, sureDk: v.meta.sureDk, ortam: v.meta.ortam || 'bos'},
+      karakterler: v.karakterler.map(k => ({gid: k.id, durum: k.id === kid ? 'onay' : 'baglam', ad: k.ad, rol: k.rol, yas: k.yas, cinsiyet: (k.beden || {}).cinsiyet || 'kadin', guven: k.kisilik.guven, gerginlik: k.kisilik.gerginlik, hassasiyet: k.kisilik.hassasiyet, savunma: k.kisilik.savunma, acilis: k.acilis})),
+      bilgiler: c.bilgiler.map(b => ({gid: b.id, durum: 'onay', kim: kid, baslik: b.baslik, anahtar: b.anahtar, esik: b.esik, ipucu: null}))};
+    kaydet();
+    VS.modSec('hazirla');
+  }
+};
+
+/* ---------- Görünüm: öğe kartları ---------- */
+const kat = x => VS.t('{n} kat', {n: VS.sayiYaz(ondalik(Number(x) || 1), 1, 0)});
+const isaretli = x => (Number(x) > 0 ? '+' : '') + (Number(x) || 0);
+const kimAd = gid => { const k = H.t.karakterler.find(x => x.gid === gid); return k ? k.ad : '?'; };
+const sahipYok = b => { const k = H.t.karakterler.find(x => x.gid === b.kim); return !k || k.durum === 'red' || (k.etmen || 'muhatap') !== 'muhatap'; };
+const bilgiAd = bid => { const b = H.t.bilgiler.find(x => x.gid === bid); return b ? b.baslik : ''; };
+const gorA = (etiket, deger) => String(deger ?? '').trim() ? `<div class="oge-alan"><span>${esc(etiket)}</span><p>${esc(deger)}</p></div>` : '';
+const gorV = (etiket, deger) => {
+  const l = String(deger || '').split('\n').map(x => x.trim()).filter(Boolean);
+  return l.length ? `<div class="oge-alan"><span>${esc(etiket)}${l.length > 1 ? `<small>${l.length} söyleyiş</small>` : ''}</span>${l.map(x => `<p class="var">${esc(x)}</p>`).join('')}</div>` : '';
+};
+const girM = (etiket, a, deger) => `<label class="alan"><span>${esc(etiket)}</span><input type="text" data-a="${a}" value="${esc(deger ?? '')}"></label>`;
+const girU = (etiket, a, deger, satir = 2, not = '') => `<label class="alan"><span>${esc(etiket)}</span><textarea data-a="${a}" rows="${satir}">${esc(deger ?? '')}</textarea>${not ? `<small class="varyant-not">${esc(not)}</small>` : ''}</label>`;
+const girS = (etiket, a, deger, min, max) => `<label class="alan"><span>${esc(etiket)}</span><input type="number" inputmode="numeric" data-a="${a}" value="${esc(deger)}" min="${min}" max="${max}"></label>`;
+const girSec = (etiket, a, deger, l) => `<label class="alan"><span>${esc(etiket)}</span><select data-a="${a}">${l.map(([k, ad]) => `<option value="${esc(k)}"${k === deger ? ' selected' : ''}>${esc(ad)}</option>`).join('')}</select></label>`;
+const girK = (etiket, a, deger, min, max, adim) => `<label class="alan"><span>${esc(etiket)} <b>${esc(String(deger).replace('.', ','))}</b></span><input type="range" data-a="${a}" value="${esc(deger)}" min="${min}" max="${max}" step="${adim}"></label>`;
+const TUR = {
+  meta: {
+    baslik: o => o.ad, alt: () => 'Olay bilgileri', cikarilmaz: true,
+    gor: o => `<div class="oge-izgara">${gorA('Alan', o.alan)}${gorA('Öğrencinin rolü', o.ogrenciRolu)}${gorA('Ortam', o.ortam === 'foto' ? 'Fotoğraftan' : ORTAM_AD[o.ortam] || o.ortam)}${gorA('Süre', o.sureDk + ' dakika')}</div>${gorA('Brifing', o.brifing)}${gorA('Kaçınılması gereken terimler', o.jargon)}`,
+    form: o => girM('Olayın adı', 'ad', o.ad) + `<div class="iki">${girM('Alan', 'alan', o.alan)}${girM('Öğrencinin rolü', 'ogrenciRolu', o.ogrenciRolu)}</div>`
+      + `<div class="iki">${girSec('Ortam', 'ortam', o.ortam, (H.girdi.foto ? [['foto', 'Fotoğraftan']] : []).concat(Object.entries(ORTAM_AD)))}${girS('Süre (dakika)', 'sureDk', o.sureDk, 3, 120)}</div>` + girU('Brifing', 'brifing', o.brifing, 4) + girM('Kaçınılması gereken terimler', 'jargon', o.jargon)
+  },
+  kar: {
+    baslik: o => o.ad, alt: o => VS.ETMEN[o.etmen || 'muhatap'].uzun + ', ' + o.rol,
+    gor: o => {
+      const et = o.etmen || 'muhatap';
+      let h = `<div class="oge-izgara">${gorA('Etmen türü', VS.ETMEN[et].uzun)}${gorA('Yaş', o.yas)}${gorA('Cinsiyet', o.cinsiyet === 'erkek' ? 'Erkek' : 'Kadın')}`
+        + (et === 'muhatap' || et === 'tanik' ? gorA('Başlangıç güveni', o.guven) + gorA('Başlangıç gerginliği', o.gerginlik) : '')
+        + (et === 'muhatap' ? gorA('Yargıya duyarlılık', kat(o.hassasiyet)) + gorA('Savunmacılık', kat(o.savunma)) : '') + '</div>';
+      if (et === 'muhatap') h += gorA('Açılış cümlesi', o.acilis);
+      if (et === 'tanik') h += gorA('Etkilendiği karakter', o.etkilenir ? kimAd(o.etkilenir) + ', etkilenme oranı %' + (o.oran ?? 50) : 'Seçilmedi');
+      if (et === 'edilgen') h += gorV('Beklenen adımlar (sırasıyla)', o.bek) + gorV('Kaçınılması gereken eylemler', o.kac);
+      if (et === 'rehber') h += gorA('Yönerge', o.yonerge) + gorV('İpuçları', o.ipuclari);
+      return h + (o.gerekce ? `<p class="gerekce"><b>Gerekçe:</b> ${esc(o.gerekce)}</p>` : '');
+    },
+    form: o => {
+      const et = o.etmen || 'muhatap';
+      let h = girSec('Etmen türü', 'etmen', et, ETMEN_L.map(k => [k, VS.ETMEN[k].uzun + ': ' + VS.ETMEN[k].kisa]))
+        + `<div class="iki">${girM('Ad', 'ad', o.ad)}${girM('Rolü', 'rol', o.rol)}</div><div class="iki">${girS('Yaş', 'yas', o.yas, 3, 100)}${girSec('Cinsiyet', 'cinsiyet', o.cinsiyet, [['kadin', 'Kadın'], ['erkek', 'Erkek']])}</div>`;
+      if (et === 'muhatap' || et === 'tanik') h += `<div class="iki">${girK('Başlangıç güveni', 'guven', o.guven, 0, 100, 1)}${girK('Başlangıç gerginliği', 'gerginlik', o.gerginlik, 0, 100, 1)}</div>`;
+      if (et === 'muhatap') h += `<div class="iki">${girK('Yargıya duyarlılık', 'hassasiyet', o.hassasiyet, 0.5, 2, 0.1)}${girK('Savunmacılık', 'savunma', o.savunma, 0.5, 2, 0.1)}</div>` + girU('Açılış cümlesi', 'acilis', o.acilis, 2);
+      if (et === 'tanik') {
+        const l = H.t.karakterler.filter(x => x.gid !== o.gid && x.durum !== 'red' && (x.etmen === 'muhatap' || x.etmen === 'tanik')).map(x => [x.gid, x.ad]);
+        h += `<div class="iki">${girSec('Etkilendiği karakter', 'etkilenir', o.etkilenir, l.length ? l : [['', 'Uygun karakter yok']])}${girK('Etkilenme oranı', 'oran', o.oran ?? 50, 0, 100, 5)}</div>`;
+      }
+      if (et === 'edilgen') h += girU('Beklenen adımlar (sırasıyla, her satıra bir)', 'bek', o.bek, 5) + girU('Kaçınılması gereken eylemler (her satıra bir)', 'kac', o.kac, 3);
+      if (et === 'rehber') h += girU('Yönerge', 'yonerge', o.yonerge, 3) + girU('İpuçları (genelden özele, her satıra bir)', 'ipuclari', o.ipuclari, 4);
+      return h;
+    }
+  },
+  bilgi: {
+    baslik: o => o.baslik, alt: o => 'Sahibi: ' + kimAd(o.kim) + ', açılma eşiği ' + o.esik,
+    gor: o => (sahipYok(o) ? `<p class="uyari" style="margin:0">Bu bilginin sahibi taslaktan çıkarıldı ya da muhatap etmen değil; bilgi olaya girmez. Bir muhatap karaktere atamak için düzenleyiniz.</p>` : '') + gorA('Anahtar sözcükler', o.anahtar) + gorA('İpucu nesnesi', o.ipucu ? (VS.KATALOG[o.ipucu.nesne] ? VS.KATALOG[o.ipucu.nesne].ad + ': ' : '') + o.ipucu.baslik + (o.ipucu.aciklama ? '. ' + o.ipucu.aciklama : '') : 'Yok')
+      + (o.gerekce ? `<p class="gerekce"><b>Gerekçe:</b> ${esc(o.gerekce)}</p>` : ''),
+    form: o => girM('Başlık', 'baslik', o.baslik)
+      + `<div class="iki">${girSec('Sahibi', 'kim', o.kim, H.t.karakterler.filter(k => k.durum !== 'red' && (k.etmen || 'muhatap') === 'muhatap').map(k => [k.gid, k.ad]))}${girK('Açılma eşiği (gereken güven)', 'esik', o.esik, 0, 100, 1)}</div>`
+      + girM('Anahtar sözcükler', 'anahtar', o.anahtar)
+      + `<div class="iki">${girSec('İpucu nesnesi', 'ipucu.nesne', o.ipucu ? o.ipucu.nesne : 'yok', [['yok', 'Yok']].concat(IPUCU_TUR()))}${girM('İpucunun adı', 'ipucu.baslik', o.ipucu ? o.ipucu.baslik : '')}</div>`
+      + girU('Öğrencinin incelediğinde gördüğü', 'ipucu.aciklama', o.ipucu ? o.ipucu.aciklama : '', 2)
+  },
+  acilis: {baslik: () => 'Açılış', alt: () => 'Görüşmenin başında söylediği', gor: o => gorV('Söyleyişler', o.metin), form: o => girU('Söyleyişler', 'metin', o.metin, 3, VAR_NOT)},
+  konu: {
+    baslik: o => o.ad, alt: () => 'Konu',
+    gor: o => gorA('Anahtar sözcükler', o.anahtar) + gorV('Örnek sorular', o.ornek) + gorV('Güven düşükken', o.temkinli) + gorV('Güven yeterliyken', o.acik),
+    form: o => `<div class="iki">${girM('Konu', 'ad', o.ad)}${girM('Anahtar sözcükler', 'anahtar', o.anahtar)}</div>` + girU('Örnek sorular', 'ornek', o.ornek, 2, 'Her satıra bir soru yazınız.')
+      + girU('Güven düşükken yanıtı', 'temkinli', o.temkinli, 2, VAR_NOT) + girU('Güven yeterliyken yanıtı', 'acik', o.acik, 3, VAR_NOT)
+  },
+  satir: {
+    baslik: o => bilgiAd(o.bid), alt: () => 'Gizli bilgi',
+    gor: o => (o.uyari ? `<p class="uyari" style="margin:0 0 8px">${esc(o.uyari)}</p>` : '') + gorV('Bilgiyi açtığı cümle', o.acilis) + gorV('Güven yetersizken kaçamak yanıtı', o.kacamak) + gorV('İma', o.ima) + gorV('Yeniden sorulunca eklediği', o.devam) + gorV('Örnek sorular', o.ornek),
+    form: o => girU('Bilgiyi açtığı cümle', 'acilis', o.acilis, 3, VAR_NOT) + girU('Güven yetersizken kaçamak yanıtı', 'kacamak', o.kacamak, 2, VAR_NOT) + girU('İma', 'ima', o.ima, 2)
+      + girU('Yeniden sorulunca eklediği', 'devam', o.devam, 2) + girU('Örnek sorular', 'ornek', o.ornek, 2, 'Her satıra bir soru yazınız.')
+  },
+  araya: {
+    baslik: () => 'Araya girme', alt: o => 'Tetikleyen sözcükler: ' + o.anahtar,
+    gor: o => gorV('Araya girerken söylediği', o.soz) + `<div class="oge-izgara">${gorA('Güvene etkisi', isaretli(o.guven))}${gorA('Gerginliğe etkisi', isaretli(o.gerginlik))}</div>`,
+    form: o => girM('Tetikleyen sözcükler', 'anahtar', o.anahtar) + girU('Araya girerken söylediği', 'soz', o.soz, 2, VAR_NOT)
+      + `<div class="iki">${girK('Güvene etkisi', 'guven', o.guven, -10, 10, 1)}${girK('Gerginliğe etkisi', 'gerginlik', o.gerginlik, -10, 10, 1)}</div>`
+  }
+};
+function kart(gid) {
+  const r = bul(gid);
+  if (!r) return '';
+  const o = r.o, T = TUR[r.tur], d = o.durum || 'bekliyor', ac = duzenlenen === gid;
+  const pil = d === 'onay' ? `<span class="durum-p onay">${o.duz ? 'Düzenlendi, onaylandı' : 'Onaylandı'}</span>` : d === 'red' ? '<span class="durum-p red">Çıkarıldı</span>' : '<span class="durum-p bekler">Onay bekliyor</span>';
+  const g = esc(gid);
+  let dug;
+  if (ac) dug = `<button type="button" class="d kucuk" data-hz="vazgec">Vazgeç</button><button type="button" class="d kucuk koyu" data-hz="kaydet" data-gid="${g}">Kaydet ve onayla</button>`;
+  else if (d === 'red') dug = `<button type="button" class="d kucuk" data-hz="geri-al" data-gid="${g}">Geri al</button>`;
+  else dug = (d === 'onay' ? `<button type="button" class="d kucuk hayalet" data-hz="geri-al" data-gid="${g}">Onayı kaldır</button>` : (T.cikarilmaz ? '' : `<button type="button" class="d kucuk hayalet tehlike" data-hz="cikar" data-gid="${g}">Çıkar</button>`))
+    + `<button type="button" class="d kucuk" data-hz="duzenle" data-gid="${g}">Düzenle</button>` + (d === 'onay' ? '' : `<button type="button" class="d kucuk koyu" data-hz="onayla" data-gid="${g}">Onayla</button>`);
+  return `<article class="oge" data-gid="${g}" data-durum="${d}"${ac ? ' data-acik="1"' : ''}><header><h3>${esc(T.baslik(o))}<small>${esc(T.alt(o))}</small></h3>${pil}</header>`
+    + `<div class="oge-govde">${ac ? T.form(o) : T.gor(o)}</div><footer>${dug}</footer></article>`;
+}
+function kartYenile(gid) {
+  const sec = `.oge[data-gid="${CSS.escape(gid)}"]`, e = kap.querySelector(sec);
+  if (e) {
+    const once = e.dataset.durum;
+    e.outerHTML = kart(gid);
+    const y = kap.querySelector(sec);
+    if (y && once && y.dataset.durum !== once && !VS.hareketAzalt()) y.classList.add(y.dataset.durum === 'onay' ? 'cevir' : y.dataset.durum === 'red' ? 'cokus' : 'geri-don');
+  }
+  altYenile();
+}
+function formOku(gid, onayla = true) {
+  const r = bul(gid), e = kap.querySelector(`.oge[data-gid="${CSS.escape(gid)}"]`);
+  if (!r || !e) return;
+  const o = r.o, once = JSON.stringify(o);
+  for (const g of e.querySelectorAll('[data-a]')) {
+    const a = g.dataset.a;
+    let deger = g.value;
+    if (g.type === 'number' || g.type === 'range') deger = Number(deger);
+    if (a === 'yas') deger = Math.round(Math.max(3, Math.min(100, deger || 30)));
+    if (a === 'sureDk') deger = Math.round(Math.max(3, Math.min(120, deger || 15)));
+    if (typeof deger === 'string') deger = (r.tur === 'meta' || r.tur === 'kar' || r.tur === 'bilgi') && !['bek', 'kac', 'ser', 'ipuclari'].includes(a) ? deger.trim() : deger.split('\n').map(x => x.trim()).filter(Boolean).join('\n');
+    if (a.startsWith('ipucu.')) {
+      const alt = a.slice(6);
+      if (alt === 'nesne') { if (deger === 'yok') o.ipucu = null; else o.ipucu = Object.assign({baslik: VS.KATALOG[deger].ad, aciklama: ''}, o.ipucu || {}, {nesne: deger}); }
+      else if (o.ipucu) o.ipucu[alt] = deger;
+    } else o[a] = deger;
+  }
+  if (o.ipucu && !String(o.ipucu.baslik || '').trim()) o.ipucu.baslik = VS.KATALOG[o.ipucu.nesne].ad;
+  if (JSON.stringify(o) !== once) { o.duz = true; if (o.uyari) o.uyari = ''; }
+  if (r.tur === 'kar') etmenTamamla(H.t, false);
+  if (onayla) o.durum = 'onay';
+}
+
+/* ---------- Görünüm: adımlar ---------- */
+const IK_YZ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l1.9 5 5 1.9-5 1.9-1.9 5-1.9-5-5-1.9 5-1.9z"/></svg>';
+function ust() {
+  const hedefK = H.hedef && H.t ? H.t.karakterler.find(k => k.gid === H.hedef.kid) : null;
+  const baslik = hedefK ? 'Diyalogları zenginleştir: ' + hedefK.ad : 'Senaryodan olay hazırla';
+  const p = hedefK ? 'Dil modeli bu karakter için yeni konular ve söyleyiş seçenekleri önerir. Onayladığınız öğeler karaktere eklenir; onaylamadıklarınız olaya girmez.'
+    : 'Dil modeli senaryodan ortamı, karakterleri, karakterler arası etkileşimleri ve diyalogları içeren bir taslak çıkarır. Her öğe sizin onayınızdan ya da düzeltmenizden sonra olaya girer. Öğrencinin görüşmesinde dil modeli kullanılmaz; karakterler onaylanan metinlerle ve durum motoruyla yanıt verir.';
+  const bas = H.t || H.hedef ? `<button type="button" class="d" data-hz="sifirla">${H.hedef ? 'Vazgeç' : 'Baştan başla'}</button>` : '';
+  const adimlar = H.hedef ? [[3, 'Diyaloglar'], [4, 'Deneme ve uygulama']] : [[1, 'Senaryo'], [2, 'Taslak onayı'], [3, 'Diyaloglar'], [4, 'Deneme ve oluşturma']];
+  const nav = `<nav class="adimlar" aria-label="Hazırlama adımları">${adimlar.map(([n, ad], i) => `<button type="button" data-hz="adim" data-n="${n}"${n === H.adim ? ' aria-current="step"' : ''}${n > H.enIleri || calisma ? ' disabled' : ''} class="${n < H.adim ? 'tamam' : ''}"><i>${i + 1}</i><span>${ad}</span></button>`).join('')}</nav>`;
+  return `<div class="hz-ust"${H.adim > 1 ? ' data-kisa' : ''}><div><h1>${esc(baslik)}</h1><p>${esc(p)}</p></div>${bas}</div>${nav}`;
+}
+/* Dil modelinin senaryodan çıkardıkları, hazırlama adımlarının sırasıyla */
+function cikarimKutusu() {
+  const l = [
+    ['Ortam ve nesneler', 'Senaryodaki mekâna en yakın ortam şablonu seçilir; ipucu nesneleri karakterlerin yakınına yerleştirilir.'],
+    ['Karakterler ve gizli bilgiler', 'Her kişinin rolü, yaşı, kişiliği ve etmen türü belirlenir; söylemekten kaçındığı bilgiler açılma eşikleriyle çıkarılır.'],
+    ['Diyaloglar ve araya girmeler', 'Açılış cümlesi, konular, gizli bilgilere giden söyleyişler ve örnek öğrenci soruları yazılır. Karakterlerin birbirinin sözüne girmesi ve tanığın kimden etkilendiği de bu adımda gelir.'],
+    ['Etkileşim akışı', 'Olay oluşturulduktan sonra "bu olduğunda şunu yap" biçiminde kurallar önerilir: bir nesnenin bir karaktere gösterilmesi, zaman baskısı ya da bir karakterin söze girmesi gibi.']
+  ];
+  return `<section class="hz-kutu"><h3>Dil modelinin çıkardıkları</h3><ol class="hz-cikarim">${l.map(([b, a]) => `<li><b>${b}</b><span>${a}</span></li>`).join('')}</ol>
+    <p class="not" style="margin-bottom:0">Her öğe onayınıza gelir; onaylayabilir, düzenleyebilir ya da çıkarabilirsiniz. Öğrencinin görüşmesinde dil modeli kullanılmaz.</p></section>`;
+}
+function kaynakKutusu() {
+  const k = kaynak(), l = kaynaklar();
+  const sec = (deger, b, aciklama) => `<label><input type="radio" name="hz-kaynak" value="${deger}"${k === deger ? ' checked' : ''}><span><b>${b}</b><span>${aciklama}</span></span></label>`;
+  let h = '<div class="kaynak-sec">';
+  /* claude.ai üzerindeki tanıtım sayfası kurum sunucusuna bağlanamaz; yerel model orada seçilemez ama gösterilir */
+  if (VS.icerde) h += `<label class="kapali" aria-disabled="true"><input type="radio" name="hz-kaynak" value="yerel" disabled><span><b>Yerel dil modeli (${VARSAYILAN_MODEL})</b><span>Kurum sunucusundaki kurulumda kullanılan dil modelidir. Ücretsiz ve açık lisanslıdır; llama.cpp ile sunucunun işlemcisinde çalışır ve senaryo kurum dışına çıkmaz. Bu tanıtım sayfası claude.ai üzerinde açıldığı için kurum sunucusuna bağlanamaz.</span></span></label>`;
+  if (l.includes('yerel')) {
+    const ac = yerel.durum === 'hazir' ? `Ücretsiz, açık lisanslı model kurum sunucusunda arka planda çalışır; senaryo kurum dışına çıkmaz.${yerel.model ? '' : ' Model adı sunucudan alınamadı.'}`
+      : yerel.durum === 'bekliyor' ? 'Sunucudaki model denetlenmektedir.'
+      : yerel.durum === 'giris' ? 'Kurum sunucusundaki model, oturum açan öğretim elemanlarına açıktır. Sağ üstteki Giriş düğmesinden oturum açınız.'
+      : yerel.durum === 'yetki' ? 'Kurum sunucusundaki model yalnızca öğretim elemanı hesaplarına açıktır.'
+      : 'Arka planda çalışan model bulunamadı. Model, kurulum notlarındaki adımlarla sunucuya eklenebilir ya da aşağıya bir sunucu adresi yazılabilir.';
+    h += sec('yerel', 'Yerel dil modeli' + (yerel.durum === 'hazir' && yerel.model ? ' (' + esc(modelGuzel(yerel.model)) + ')' : '') + (yerel.durum === 'hazir' ? ' <span class="rozet iyi" style="margin-left:6px">Hazır</span>' : ''), ac);
+  }
+  if (l.includes('claude')) h += sec('claude', 'Claude <span class="rozet" style="margin-left:6px">Yalnızca tanıtım sayfasında</span>', 'Tanıtım sayfasında yerel modelin yerine kullanılır. Kurum kurulumunda Claude bulunmaz ve hiçbir veri Claude\'a gönderilmez. İlk kullanımda izin istenir.');
+  h += sec('kural', 'Dil modeli olmadan', 'Kural tabanlı ayrıştırıcı senaryodaki kişileri ve gizli bilgileri bulur; diyaloglar hazır kalıplardan gelir.') + '</div>';
+  if (k === 'yerel') h += `<details style="margin-top:12px"${yerel.durum === 'hazir' && !VS.depo.oku('vs-llm-url') ? '' : ' open'}><summary class="not" style="cursor:pointer;margin:0">Sunucu ayarları</summary>`
+    + `<div style="margin-top:10px"><label class="alan"><span>Sunucu adresi</span><input type="url" id="hz-url" value="${esc(VS.depo.oku('vs-llm-url') || '')}" placeholder="${yerel.durum === 'hazir' ? 'Boş bırakılırsa arka plandaki model kullanılır' : 'http://sunucu:8080/v1/chat/completions'}"></label>`
+    + `<label class="alan"><span>Model adı (isteğe bağlı)</span><input type="text" id="hz-model" value="${esc(VS.depo.oku('vs-llm-model') || '')}"></label>`
+    + `<p class="not" style="margin:0">OpenAI uyumlu bir sohbet adresi (llama.cpp, Ollama, vLLM). Başka bir adresteki sunucunun bu sayfaya CORS izni vermesi gerekir.</p></div></details>`;
+  if (VS.icerde && ornekDurum === 'bekliyor') h += '<p class="not">Claude bağlantısı denetlenmektedir.</p>';
+  else if (VS.icerde && !ornek) h += '<p class="not">Bu görünümde Claude kullanılamaz.</p>';
+  const not = k === 'yerel' ? 'İşlemcide çalışan yerel modelde her adım birkaç dakika sürebilir; ilerleme ekranda görünür ve işlem durdurulabilir.'
+    : k === 'claude' ? 'Senaryo metni Claude\'a gönderilir. Gerçek kişi, hasta ya da kurum bilgisi yazmayınız.' : '';
+  return `<section class="hz-kutu"><h3>Dil modeli</h3>${h}${not ? `<p class="not" style="margin-bottom:0">${not}</p>` : ''}</section>`;
+}
+const CIHAZ = [
+  ['masaustu', 'Masaüstü', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg>'],
+  ['mobil', 'Telefon ve tablet', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg>'],
+  ['vr', 'Sanal gerçeklik', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5A2.5 2.5 0 0 1 5.5 7h13A2.5 2.5 0 0 1 21 9.5v5a2.5 2.5 0 0 1-2.5 2.5h-3.2l-1.8-2.4a1.9 1.9 0 0 0-3 0L8.7 17H5.5A2.5 2.5 0 0 1 3 14.5z"/></svg>']];
+const cihazlar = () => Array.isArray(H.girdi.platform) && H.girdi.platform.length ? H.girdi.platform : ['masaustu', 'mobil', 'vr'];
+function adim1() {
+  const g = H.girdi;
+  const orn = ORNEK_SENARYO.map(([ad], i) => `<button type="button" class="d kucuk" data-hz="ornek" data-i="${i}">${esc(VS.t(ad))}</button>`).join('');
+  const OT = VS.OLAY_TURU, tr = OT[g.tur] || OT.ders, kendisi = tr.konum === 'kendisi';
+  const turSec = `<div class="alan"><span>Olay türü</span><div class="hz-tur" role="radiogroup" aria-label="Olay türü">${Object.entries(OT).map(([k, x]) => `<button type="button" role="radio" aria-checked="${(g.tur || 'ders') === k}" data-hz="tur" data-t="${k}"><b>${esc(x.ad)}</b><small>${esc(x.kisa || '')}</small></button>`).join('')}</div></div>`
+    + (tr.alt.length ? `<label class="alan"><span>Alt tür</span><select data-g="altTur">${tr.alt.map(([k, ad]) => `<option value="${k}"${g.altTur === k ? ' selected' : ''}>${esc(ad)}</option>`).join('')}</select></label>` : '');
+  /* Pedagojik yaklaşım: ders ve kurum içi eğitim olaylarında isteğe bağlı */
+  const ykUygun = VS.pedagoji && ['ders', 'kurum'].includes(g.tur || 'ders');
+  const ykGrup = ykUygun ? VS.pedagoji.secenekler().reduce((o, [id, ad, alan]) => { (o[alan] = o[alan] || []).push([id, ad]); return o; }, {}) : {};
+  const ykSec = ykUygun ? `<label class="alan"><span>Pedagojik yaklaşım (isteğe bağlı)</span><select data-g="yaklasim"><option value="">Yaklaşım uygulanmasın</option>${Object.entries(ykGrup).map(([alan, l]) => `<optgroup label="${esc(alan)}">${l.map(([id, ad]) => `<option value="${id}"${g.yaklasim === id ? ' selected' : ''}>${esc(ad)}</option>`).join('')}</optgroup>`).join('')}</select></label>
+    <p class="not" style="margin-top:-6px">Seçilen yaklaşım dil modeline bildirilir. Olay oluşturulunca yaklaşımın adımları, brifing eki, konuşma konuları ve gerekli karakter ve nesneler eklenir; hepsini Olay sekmesinden düzenleyebilirsiniz.</p>` : '';
+  return `<div class="hz-izgara"><div><section class="hz-kutu" style="padding:18px">
+    ${turSec}${ykSec}
+    <label class="alan"><span>Senaryo</span><textarea id="hz-metin" data-g="metin" rows="8" placeholder="${esc(VS.t(ORNEK_SENARYO[0][1]))}">${esc(g.metin)}</textarea></label>
+    <div class="hz-ornekler"><span>Örnek senaryo:</span>${orn}</div>
+    <p class="not">Ortamı, kişileri ve yaşlarını, karakterlerin söylemekten kaçındığı bilgileri ve bunun nedenlerini yazınız. Dil modeli senaryoda bulunmayan gizli bilgi eklemez.</p>
+    <div class="iki">${(kendisi ? ['alan'] : ['alan', 'ogrenciRolu']).map(a => `<label class="alan"><span>${a === 'alan' ? 'Alan (isteğe bağlı)' : 'Öğrencinin rolü (isteğe bağlı)'}</span><input type="text" data-g="${a}" value="${esc(g[a])}" placeholder="${a === 'alan' ? 'Senaryodan çıkarılır' : 'Ör. Hekim, proje yürütücüsü, sosyal hizmet uzmanı'}"></label>`).join('')}${kendisi ? '<div class="alan"><span>Öğrencinin konumu</span><p class="not" style="margin:0">Öğrenci olaya kendisi olarak katılır; bir meslek rolü üstlenmez.</p></div>' : ''}</div>
+    <div class="uc"><label class="alan"><span>Ortam</span><select data-g="ortam"><option value="otomatik"${g.ortam === 'otomatik' ? ' selected' : ''}>Senaryodan belirlensin</option>${g.foto ? `<option value="foto"${g.ortam === 'foto' ? ' selected' : ''}>${esc(VS.t('Fotoğraftan ({n} nesne)', {n: VS.fotoOrtam ? VS.fotoOrtam.say(g.foto) : 0}))}</option>` : ''}${ortamSecenek(g.ortam)}</select></label>
+      <label class="alan"><span>Zorluk</span><select data-g="zorluk">${Object.entries(ZORLUK).map(([k, z]) => `<option value="${k}"${g.zorluk === k ? ' selected' : ''}>${z.ad}</option>`).join('')}</select></label>
+      <label class="alan"><span>Süre (dakika)</span><input type="number" inputmode="numeric" data-g="sureDk" value="${g.sureDk}" min="3" max="120"></label></div>
+    <div class="hz-foto"><button type="button" class="d kucuk" data-hz="foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5h3.2l1.7-2.6h7.2l1.7 2.6h3.2V19h-17z"/><circle cx="12" cy="13.4" r="3.5"/></svg>Fotoğraftan ortam</button><span>${g.foto ? 'Fotoğraftan hazırlanan ortam seçildi. Yeni bir fotoğrafla değiştirebilirsiniz.' : 'Bir mekânın fotoğrafından oda planı ve nesneler çıkarılır; ortam olarak seçilebilir.'}</span></div>
+    <label class="alan"><span>Olayın dili</span><select data-g="dil">${VS.dilSecenekleri(g.dil || 'tr')}</select></label>
+    <p class="not hz-dil-not" style="margin-top:-6px">${esc(VS.olayDiliNotu())} ${esc(VS.t('Senaryoyu Türkçe yazabilirsiniz. Karakter konuşmaları, brifing ve anahtar sözcükler seçtiğiniz dilde üretilir; öğrenci olayı ve raporunu bu dilde görür.'))}</p>
+    <div class="alan"><span>Kullanım biçimi</span><div class="hz-cihaz" role="group" aria-label="Kullanım biçimi">${CIHAZ.map(([k, ad, ic]) => `<button type="button" class="hz-cihaz-d" data-hz="cihaz" data-p="${k}" aria-pressed="${cihazlar().includes(k)}">${ic}<span>${ad}</span></button>`).join('')}</div></div>
+    <p class="not" style="margin-top:-4px">${cihazlar().includes('vr') ? 'Sanal gerçeklikte öğrenci yazı yazmadan, karşısına gelen cümlelerden seçerek konuşur; dil modeli bu nedenle her konu için daha çok örnek cümle yazar.' : 'Masaüstü ve mobil cihazlarda öğrenci yazarak ya da hazır cümleleri seçerek konuşabilir.'}</p>
+  </section></div><aside class="hz-yan">${kaynakKutusu()}${cikarimKutusu()}</aside></div>
+  <div class="hz-alt"><p class="not">Zorluk, karakterlerin başlangıç güvenini ve gizli bilgilerin açılma eşiğini belirler.</p><button type="button" class="d ana" data-hz="taslak">${IK_YZ}${H.t ? 'Taslağı yeniden oluştur' : 'Taslak oluştur'}</button></div>`;
+}
+function adim2() {
+  const t = H.t, l = taslakOgeleri(), s = say(l);
+  const kars = t.karakterler.map(k => kart(k.gid)).join('');
+  const bil = t.bilgiler.length ? t.bilgiler.map(b => kart(b.gid)).join('') : '<div class="kart"><p class="not" style="margin:0">Taslakta gizli bilgi yok. Senaryoda karakterlerin sakladığı bilgileri belirtip taslağı yeniden oluşturabilir ya da olayı oluşturduktan sonra gizli bilgi ekleyebilirsiniz.</p></div>';
+  const tumu = grup => `<button type="button" class="d kucuk" data-hz="tumu" data-grup="${grup}">Tümünü onayla</button>`;
+  const kar1 = onayli(t.karakterler).length;
+  return `<div class="hz-izgara"><div>
+    <section class="hz-bolum"><header><h2>Olay bilgileri</h2></header>${kart('meta')}</section>
+    <section class="hz-bolum"><header><h2>Karakterler</h2>${tumu('kar')}</header>${kars}</section>
+    <section class="hz-bolum"><header><h2>Gizli bilgiler</h2>${t.bilgiler.length ? tumu('bilgi') : ''}</header>${bil}</section>
+  </div><aside class="hz-yan">
+    <section class="hz-kutu"><h3>Onay durumu</h3><div class="olcu" id="hz-sayac">${sayacHtml(s)}</div>
+      <div class="dugme-sira" style="justify-content:flex-start"><button type="button" class="d kucuk" data-hz="tumu" data-grup="taslak">Bekleyenlerin tümünü onayla</button></div>
+      <p class="not">Taslak ${esc(kaynakYaz(H.kullanilan[0] || kaynak()))} ile oluşturuldu. Çıkardığınız öğeler olaya girmez; düzenlediğiniz öğeler raporda düzenlenmiş olarak sayılır.</p></section>
+    <section class="hz-kutu"><h3>Senaryo</h3><p class="not" style="white-space:pre-line;margin:0">${esc(H.girdi.metin)}</p></section>
+  </aside></div>
+  <div class="hz-alt" id="hz-alt"><p class="not" id="hz-alt-not">${altNot(s, kar1)}</p><button type="button" class="d" data-hz="adim" data-n="1">Senaryoya dön</button><button type="button" class="d ana" data-hz="ileri" id="hz-ileri"${s.bekliyor || !kar1 ? ' disabled' : ''}>Diyaloglara geç</button></div>`;
+}
+const sayacHtml = s => `<div><b>${s.onay}</b><span>onaylanan</span></div><div><b>${s.bekliyor}</b><span>bekleyen</span></div><div><b>${s.red}</b><span>çıkarılan</span></div>`;
+const altNot = (s, kar1) => s.bekliyor ? s.bekliyor + ' öğe onay beklemektedir.' : !kar1 ? 'En az bir karakter onaylanmalıdır.' : 'Bütün öğeler gözden geçirildi.';
+function adim3() {
+  const kars = onayli(H.t.karakterler).filter(muhatapMi), k = kaynak(), digerleri = onayli(H.t.karakterler).filter(x => !muhatapMi(x));
+  let bekleyen = 0;
+  const bolumler = kars.map(kr => {
+    const D = H.d[kr.gid], ogeler = diyalogOgeleri(kr.gid), s = say(ogeler);
+    bekleyen += s.bekliyor;
+    const dug = D ? `${s.bekliyor ? `<button type="button" class="d kucuk" data-hz="tumu" data-grup="d:${esc(kr.gid)}">Tümünü onayla</button>` : ''}<button type="button" class="d kucuk" data-hz="diyalog" data-k="${esc(kr.gid)}" data-yeni="1">Yeniden oluştur</button>` : '';
+    const ic = D ? [D.acilis.gid, ...D.konular.map(x => x.gid), ...ogeler.filter(x => x.bid).map(x => x.gid), ...D.araya.map(x => x.gid)].map(kart).join('')
+      : `<div class="kart bos-kart"><p class="not" style="margin:0">${H.hedef ? 'Dil modeli bu karakter için yeni konular ve söyleyiş seçenekleri önerecektir.' : 'Bu karakterin diyalogları henüz oluşturulmadı. Oluşturulmazsa karakter, ortama uygun hazır kalıplarla konuşur.'}</p><button type="button" class="d koyu" data-hz="diyalog" data-k="${esc(kr.gid)}">${IK_YZ}Diyalogları oluştur</button></div>`;
+    return `<section class="hz-bolum" id="hz-${esc(kr.gid)}"><header><h2>${esc(kr.ad)}<small>${esc(kr.rol)}</small></h2><div class="dugme-sira" style="margin:0">${dug}</div></header>${ic}</section>`;
+  }).join('');
+  const liste = kars.map(kr => {
+    const D = H.d[kr.gid], s = say(diyalogOgeleri(kr.gid));
+    return `<div><b>${esc(kr.ad)}</b><span>${!D ? 'Oluşturulmadı' : s.bekliyor ? 'Bekleyen öğe: ' + s.bekliyor : 'Gözden geçirildi'}</span></div>`;
+  }).join('');
+  const eksik = kars.filter(kr => !H.d[kr.gid]).map(kr => kr.gid);
+  const hazirDegil = H.hedef ? !H.d[H.hedef.kid] : false;
+  const notDiger = digerleri.length ? `<section class="hz-bolum"><div class="kart"><p class="not" style="margin:0">${esc(digerleri.map(x => x.ad + ' (' + VS.ETMEN[x.etmen].ad.toLocaleLowerCase('tr-TR') + ')').join(', '))} öğrenciyle görüşmez; ${digerleri.length > 1 ? 'bu etmenlerin' : 'bu etmenin'} ayarları taslakta onaylandığı gibi olaya aktarılır.</p></div></section>` : '';
+  return `<div class="hz-izgara"><div>${bolumler || ''}${notDiger}</div><aside class="hz-yan">
+    <section class="hz-kutu"><h3>Diyalog durumu</h3><div class="dk-liste">${liste || '<p class="not" style="margin:0">Görüşülecek muhatap etmen yok.</p>'}</div>
+      ${eksik.length > 1 ? `<button type="button" class="d kucuk koyu" data-hz="diyalog-hepsi">${IK_YZ}Tüm karakterler için oluştur</button>` : ''}
+      <p class="not">${esc(k === 'kural' ? VS.t('Dil modeli olmadan diyaloglar ortama uygun hazır kalıplardan gelir.') : VS.t('Diyaloglar {k} ile yazılır.', {k: kaynakYaz(k)}))} ${esc(VS.t('Söyleyiş alanlarındaki her satır ayrı bir seçenektir; karakter aynı soruya ikinci kez farklı bir söyleyişle yanıt verir.'))}</p></section>
+    ${kaynakKutusu()}
+  </aside></div>
+  <div class="hz-alt" id="hz-alt"><p class="not" id="hz-alt-not">${bekleyen ? bekleyen + ' öğe onay beklemektedir.' : hazirDegil ? 'Önce diyalogları oluşturunuz.' : 'Diyaloglar gözden geçirildi.'}</p>${H.hedef ? '' : '<button type="button" class="d" data-hz="adim" data-n="2">Taslağa dön</button>'}<button type="button" class="d ana" data-hz="ileri" id="hz-ileri"${bekleyen || hazirDegil ? ' disabled' : ''}>Denemeye geç</button></div>`;
+}
+function denemeHtml() {
+  const D = H.deneme;
+  if (!D) return '';
+  const coklu = new Set(D.turlar.map(x => x.kime)).size > 1;
+  const turlar = D.turlar.map(x => {
+    const kod = x.kod.map(k => { const E = VS.ETKI[k]; return E ? `<span class="${E.g > 0 ? 'art' : E.g < 0 ? 'eks' : ''}">${esc(E.ad)}</span>` : ''; }).join('');
+    const sat = (kim, m, sinif = '') => `<p class="sat${sinif ? ' ' + sinif : ''}"><span class="kim">${esc(kim)}</span><span>${m}</span></p>`;
+    const yan = x.acilis.map(m => sat(x.kime, esc(m))).join('')
+      + x.satirlar.map(s => s.tur === 'beden' ? sat('', esc(s.metin), 'beden') : sat(s.kim, esc(s.metin))).join('');
+    return `<div class="tur">${sat('Öğrenci', esc(x.soz) + (coklu ? `<span class="muhatap">${esc(VS.t('{ad} ile', {ad: x.kime}))}</span>` : ''), 'ogr')}${kod ? `<div class="sat"><span class="kim"></span><div class="kodlar">${kod}</div></div>` : ''}${yan}`
+      + `${x.acilan ? `<div class="sat"><span class="kim"></span><span class="rozet iyi">Açılan bilgi: ${esc(x.acilan)}</span></div>` : ''}</div>`;
+  }).join('');
+  const o = D.ozet, acik = o.bilgiler.filter(b => b.acildi).length;
+  const kapali = o.bilgiler.filter(b => !b.acildi);
+  return `<div class="deneme">${turlar}</div>
+    <div class="kart" style="margin-top:12px"><div class="olcu"><div><b>${acik}/${o.bilgiler.length}</b><span>gizli bilgi açıldı</span></div><div><b>${o.iletisim}</b><span>iletişim puanı</span></div><div><b>${o.eslesmeyen.length}</b><span>eşleşmeyen ifade</span></div></div>
+    ${kapali.length ? `<p class="not">Açılmayan bilgiler: ${esc(kapali.map(b => b.baslik + ' (' + b.kim + ')').join('; '))}. Bu bilgiler için eşiği düşürmeyi, anahtar sözcük ya da örnek soru eklemeyi düşünebilirsiniz.</p>` : ''}
+    ${o.eslesmeyen.length ? `<p class="not">Motorun bir konuyla eşleştiremediği ifadeler: ${esc(o.eslesmeyen.map(x => '"' + x + '"').join(', '))}</p>` : ''}</div>`;
+}
+function adim4() {
+  const v = H.hedef ? hedefKopya() : vakaYap();
+  const kayit = kayitBilgisi();
+  const konu = v.karakterler.reduce((a, c) => a + c.konular.length, 0), bilgi = v.karakterler.reduce((a, c) => a + c.bilgiler.length, 0);
+  const soyleyis = v.karakterler.reduce((a, c) => a + [c.acilis, ...c.konular.flatMap(t => [t.temkinli, t.acik]), ...c.bilgiler.flatMap(b => [b.acilis, b.kacamak, b.ima, b.devam]), ...c.araya.map(x => x.soz)]
+    .reduce((s, x) => s + String(x || '').split('\n').filter(y => y.trim()).length, 0), 0);
+  return `<div class="hz-izgara"><div><section class="hz-bolum"><header><h2>Deneme görüşmesi</h2><button type="button" class="d kucuk${H.deneme ? '' : ' koyu'}" data-hz="deneme">${H.deneme ? 'Yeniden dene' : 'Deneme görüşmesini başlat'}</button></header>
+    <p class="not">${kaynak() === 'kural' ? 'Hazır bir öğrenci senaryosu, öğrencinin görüşmesinde kullanılacak durum motorundan geçirilir. Karakter yanıtları, davranış kodları ve açılan bilgiler aşağıda görünür. Deneme, öğrencinin ortamdaki ipuçlarını incelediğini varsayar.' : 'Dil modelinin yazdığı öğrenci cümleleri, öğrencinin görüşmesinde kullanılacak durum motorundan geçirilir. Karakter yanıtları, davranış kodları ve açılan bilgiler aşağıda görünür. Deneme, öğrencinin ortamdaki ipuçlarını incelediğini varsayar.'}</p>
+    ${denemeHtml()}</section></div>
+  <aside class="hz-yan"><section class="hz-kutu"><h3>${H.hedef ? 'Karaktere eklenecekler' : 'Oluşturulacak olay'}</h3>
+    ${H.hedef ? '' : `<p style="margin:0 0 8px;font-weight:600">${esc(v.meta.ad)}</p>`}
+    <div class="olcu"><div><b>${v.karakterler.length}</b><span>karakter</span></div><div><b>${bilgi}</b><span>gizli bilgi</span></div><div><b>${konu}</b><span>konu</span></div></div>
+    <p class="not">${esc(VS.t('{s} söyleyiş seçeneği. Onaylanan öğe: {o}, düzenlenen: {d}, çıkarılan: {r}. Bu kayıt olay bilgilerinde ve öğrencinin brifinginde görünür.', {s: soyleyis, o: kayit.sayac.onay, d: kayit.sayac.duzen, r: kayit.sayac.red}))}</p>
+    ${H.hedef ? '' : `<p class="not">Ortam: ${esc(ORTAM_AD[v.meta.ortam] || 'Boş oda')}. Karakterler ve ipucu nesneleri şablondaki uygun yerlere yerleştirilir; tasarım görünümünde taşıyabilirsiniz.</p>`}
+  </section>${H.hedef ? '' : `<section class="hz-kutu"><h3>Etkileşim akışı</h3>
+    <label class="secim" style="align-items:flex-start"><input type="checkbox" id="hz-akis"${H.akisOner !== false ? ' checked' : ''}><span>Olay oluşturulunca etkileşim akışı için öneri alınsın</span></label>
+    <p class="not" style="margin-bottom:0">${kaynak() === 'kural' ? 'Kural tabanlı öneriler gelir: ipucu nesnesinin bilgiyi saklayan karaktere gösterilmesi, ortama uygun bir zaman baskısı ve kritik adımlar.' : esc(kaynakYaz(kaynak())).replace(/^./, c => c.toLocaleUpperCase('tr-TR')) + ', karakterler, nesneler ve gizli bilgilerden "bu olduğunda şunu yap" biçiminde kurallar önerir.'} Öneriler Tasarla görünümündeki Akış sekmesinde onayınıza gelir; onaylanmayan öneriler öğrencinin oturumunda çalışmaz.</p></section>`}</aside></div>
+  <div class="hz-alt"><button type="button" class="d" data-hz="adim" data-n="3">Diyaloglara dön</button><button type="button" class="d ana" data-hz="olustur">${H.hedef ? 'Karaktere uygula' : 'Olayı oluştur'}</button></div>`;
+}
+function calismaHtml() {
+  return `<div class="calisiyor" role="status"><span class="halka" aria-hidden="true"></span><div style="flex:1"><b>${esc(calisma.baslik)}</b><p class="not" id="hz-ilerleme" style="margin:2px 0 0">${esc(ilerlemeMetni())}</p></div>${calisma.iptal || kaynak() !== 'kural' ? '<button type="button" class="d" data-hz="durdur">Durdur</button>' : ''}</div>`;
+}
+/* Sayaçlar değişen rakamı yukarı kaydırarak günceller */
+function sayacGuncelle(el, html) {
+  const once = [...el.querySelectorAll('b')].map(b => b.textContent);
+  el.innerHTML = html;
+  if (VS.hareketAzalt()) return;
+  el.querySelectorAll('b').forEach((b, i) => { if (once[i] !== undefined && once[i] !== b.textContent) { b.classList.remove('tik'); void b.offsetWidth; b.classList.add('tik'); } });
+}
+function altYenile() {
+  const not = $('#hz-alt-not'), ileri = $('#hz-ileri');
+  if (!not || !H.t) return;
+  if (H.adim === 2) {
+    const s = say(taslakOgeleri()), kar1 = onayli(H.t.karakterler).length;
+    not.textContent = altNot(s, kar1);
+    if (ileri) ileri.disabled = !!s.bekliyor || !kar1;
+    const sy = $('#hz-sayac');
+    if (sy) sayacGuncelle(sy, sayacHtml(s));
+  }
+}
+function ciz() {
+  if (!kap) return;
+  if (H.adim > 1 && !H.t) H.adim = 1;
+  let govde;
+  if (calisma) govde = calismaHtml();
+  else govde = H.adim === 1 ? adim1() : H.adim === 2 ? adim2() : H.adim === 3 ? adim3() : adim4();
+  kap.innerHTML = ust() + govde;
+  if (duzenlenen) { const g = kap.querySelector('.oge[data-acik] [data-a]'); if (g) g.focus({preventScroll: true}); }
+}
+
+/* ---------- Olaylar ---------- */
+kap.addEventListener('click', async e => {
+  const b = e.target.closest('[data-hz]');
+  if (!b || b.disabled) return;
+  const i = b.dataset.hz, gid = b.dataset.gid;
+  if (i === 'foto') {
+    if (!VS.fotoOrtam) return;
+    VS.fotoOrtam.ac({hedef: 'hazirla', bitti: T => { H.girdi.foto = T; H.girdi.ortam = 'foto'; kaydet(); ciz(); VS.tost('Fotoğraftan hazırlanan ortam bu olayda kullanılacak.'); }});
+    return;
+  }
+  if (i === 'cihaz') {
+    const l = cihazlar().slice(), p = b.dataset.p, j = l.indexOf(p);
+    if (j >= 0) { if (l.length > 1) l.splice(j, 1); else { VS.tost('En az bir kullanım biçimi seçilmelidir.'); return; } } else l.push(p);
+    H.girdi.platform = ['masaustu', 'mobil', 'vr'].filter(k => l.includes(k)); kaydet(); ciz();
+  }
+  else if (i === 'ornek') {
+    const o = ORNEK_SENARYO[+b.dataset.i], tur = o[2] || 'ders';
+    H.girdi.metin = VS.t(o[1]);
+    if (H.girdi.tur !== tur || (o[3] && H.girdi.altTur !== o[3])) { H.girdi.tur = tur; H.girdi.altTur = o[3] || ((VS.OLAY_TURU[tur].alt[0] || [])[0] || ''); kaydet(); ciz(); return; }
+    kaydet(); const t = $('#hz-metin'); if (t) t.value = H.girdi.metin;
+  }
+  else if (i === 'tur') {
+    const t = b.dataset.t;
+    if (!VS.OLAY_TURU[t] || H.girdi.tur === t) return;
+    H.girdi.tur = t; H.girdi.altTur = (VS.OLAY_TURU[t].alt[0] || [])[0] || '';
+    kaydet(); ciz();
+  }
+  else if (i === 'taslak') taslakOlustur(!!H.t);
+  else if (i === 'durdur') { if (calisma && calisma.iptal) calisma.iptal.abort(); }
+  else if (i === 'adim') { const n = +b.dataset.n; if (n <= H.enIleri && n !== H.adim) VS.gecis(kaydirici, 'hz', n > H.adim ? 'ileri' : 'geri', () => { H.adim = n; duzenlenen = null; kaydet(); ciz(); kaydirici.scrollTop = 0; }); }
+  else if (i === 'ileri') {
+    VS.gecis(kaydirici, 'hz', 'ileri', () => {
+      if (H.adim === 2) { diyalogTamamla(); H.adim = 3; H.enIleri = Math.max(H.enIleri, 3); }
+      else if (H.adim === 3) { H.adim = 4; H.enIleri = 4; }
+      duzenlenen = null; kaydet(); ciz(); kaydirici.scrollTop = 0;
+    });
+  }
+  else if (i === 'onayla' && gid) { const r = bul(gid); if (r) { r.o.durum = 'onay'; kaydet(); if (H.adim === 3) ciz(); else kartYenile(gid); } }
+  else if (i === 'cikar' && gid) { const r = bul(gid); if (r) { r.o.durum = 'red'; kaydet(); if (H.adim === 3) ciz(); else { kartYenile(gid); if (r.tur === 'kar') H.t.bilgiler.forEach(x => kartYenile(x.gid)); } } }
+  else if (i === 'geri-al' && gid) { const r = bul(gid); if (r) { r.o.durum = 'bekliyor'; kaydet(); if (H.adim === 3) ciz(); else { kartYenile(gid); if (r.tur === 'kar') H.t.bilgiler.forEach(x => kartYenile(x.gid)); } } }
+  else if (i === 'duzenle' && gid) { const once = duzenlenen; duzenlenen = gid; if (once) kartYenile(once); kartYenile(gid); const g = kap.querySelector('.oge[data-acik] [data-a]'); if (g) g.focus(); }
+  else if (i === 'vazgec') { const once = duzenlenen; duzenlenen = null; if (once) kartYenile(once); }
+  else if (i === 'kaydet' && gid) {
+    const tur = (bul(gid) || {}).tur;
+    formOku(gid); duzenlenen = null; kaydet();
+    if (H.adim === 2) { kartYenile(gid); if (tur === 'kar') H.t.bilgiler.forEach(x => kartYenile(x.gid)); }
+    else ciz();
+  }
+  else if (i === 'tumu') {
+    const g = b.dataset.grup;
+    const l = g === 'kar' ? H.t.karakterler.filter(k => k.durum !== 'baglam') : g === 'bilgi' ? H.t.bilgiler : g === 'taslak' ? taslakOgeleri() : diyalogOgeleri(g.slice(2));
+    l.forEach(x => { if (!x.durum || x.durum === 'bekliyor') x.durum = 'onay'; });
+    duzenlenen = null; kaydet(); ciz();
+  }
+  else if (i === 'diyalog') {
+    if (b.dataset.yeni && say(diyalogOgeleri(b.dataset.k)).onay && !await VS.onay('Diyaloglar yeniden oluşturulsun mu?', 'Bu karakter için verdiğiniz onay kararları silinecektir.', 'Yeniden oluştur', 'tehlike')) return;
+    diyalogOlustur([b.dataset.k], !!b.dataset.yeni);
+  }
+  else if (i === 'diyalog-hepsi') diyalogOlustur(onayli(H.t.karakterler).filter(k => muhatapMi(k) && !H.d[k.gid]).map(k => k.gid), false);
+  else if (i === 'deneme') denemeBaslat();
+  else if (i === 'olustur') olustur();
+  else if (i === 'sifirla') {
+    if (H.hedef) { sifirla(); VS.modSec('tasarla'); return; }
+    if (!await VS.onay('Baştan başlansın mı?', 'Senaryo metni korunur; taslak, diyaloglar ve onay kararlarınız silinir.', 'Baştan başla', 'tehlike')) return;
+    const g = H.girdi, k = H.kaynak;
+    sifirla(); H.girdi = g; H.kaynak = k; kaydet(); ciz();
+  }
+});
+kap.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.g) {
+    const a = t.dataset.g;
+    H.girdi[a] = a === 'sureDk' ? Math.round(Math.max(3, Math.min(120, Number(t.value) || 15))) : t.value;
+    kaydet();
+  } else if (t.id === 'hz-url') VS.depo.yaz('vs-llm-url', t.value.trim());
+  else if (t.id === 'hz-model') VS.depo.yaz('vs-llm-model', t.value.trim());
+  else if (t.type === 'range') { const s = t.closest('label') && t.closest('label').querySelector('span b'); if (s) s.textContent = String(t.value).replace('.', ','); }
+});
+kap.addEventListener('change', e => {
+  if (e.target.name === 'hz-kaynak') { H.kaynak = e.target.value; kaydet(); ciz(); }
+  else if (e.target.id === 'hz-akis') { H.akisOner = e.target.checked; kaydet(); }
+  else if (e.target.dataset.a === 'etmen') {
+    const oge = e.target.closest('.oge');
+    if (!oge) return;
+    const gid = oge.dataset.gid;
+    formOku(gid, false); kaydet(); kartYenile(gid);
+    if (H.adim === 2) H.t.bilgiler.forEach(x => kartYenile(x.gid));
+  }
+});
+kap.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && duzenlenen) { e.stopPropagation(); const once = duzenlenen; duzenlenen = null; kartYenile(once); }
+});
+}

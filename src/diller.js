@@ -1,0 +1,911 @@
+/* ODAK: Fransızca, Almanca, İtalyanca, Çince, Japonca, Rusça ve Hintçe dil paketleri.
+   Her paket öğrencinin ifadesini kendi dilinin kurallarıyla sadeleştirir; soru, öneri, suçlama, empati gibi kalıpları tanır.
+   Sözlük kalıpları doğal yazımla girilir ve yüklenirken paketin sadeleştirme kuralıyla aynı biçime indirilir.
+   Ayrıca sentetik öğrenci cümleleri, varsayılan karakter tepkileri ve kriz ifadeleri (on dil) burada tanımlanır. */
+globalThis.VS = globalThis.VS || {};
+{
+const VS = globalThis.VS;
+const PAKET = VS.DIL_PAKET;
+const katla = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');
+/* Soru işaretiyle biten bölümler (sadeleştirilmiş) */
+const soruParcalari = (m, P) => (String(m).match(/[^.!?;。！？；\n]+[?？]/g) || []).map(x => P.norm(x.replace(/[?？]+$/, ''))).filter(Boolean);
+const cumleler = m => (String(m).match(/[^.!?;。！？；।\n]+[.!?;。！？；।\n]*/g) || []);
+const sayIsaret = m => (String(m).match(/[?？]/g) || []).length;
+const onceki = (nn, i, k) => nn.slice(0, i).trim().split(/\s+/).slice(-k);
+const sonraki = (nn, i, p, k) => nn.slice(i + 1 + p.length).trim().split(/[.!?,;]/)[0].split(/\s+/).slice(0, k);
+
+/* ---------------- Fransızca ---------------- */
+const L_FR = {
+  selam: ['bonjour', 'bonsoir', 'salut', 'enchanté', 'enchantée', 'ravi de vous rencontrer', 'ravie de vous rencontrer', 'je m’appelle', 'mon nom est', 'je suis le docteur', 'je suis la docteure',
+    'je suis votre', 'je me présente', 'bienvenue'],
+  gizlilik: ['confidentiel', 'confidentielle', 'confidentialité', 'reste entre nous', 'restera entre nous', 'entre nous', 'je ne le dirai à personne', 'je ne dirai rien à personne', 'personne ne le saura',
+    'secret professionnel', 'vous êtes en sécurité', 'tu es en sécurité', 'ici vous êtes en sécurité', 'ne vous inquiétez pas', 'ne t’inquiète pas', 'je ne suis pas là pour juger', 'je ne suis pas là pour vous juger',
+    'je ne suis pas là pour te juger', 'sans jugement', 'il ne s’agit pas de blâmer', 'je ne cherche pas de coupable', 'pas pour chercher un coupable'],
+  izin: ['puis-je vous demander', 'puis-je te demander', 'est-ce que je peux vous demander', 'est-ce que je peux te demander', 'je peux vous poser', 'je peux te poser', 'puis-je vous poser', 'me permettez-vous',
+    'vous permettez', 'tu permets', 'avec votre permission', 'avec votre accord', 'avec ton accord', 'cela vous dérange si', 'ça vous dérange si', 'ça te dérange si', 'est-ce un bon moment', 'avez-vous un moment',
+    'as-tu un moment', 'auriez-vous un moment', 'pouvons-nous parler', 'pourrions-nous parler', 'on peut parler', 'est-ce que nous pouvons parler'],
+  acikTam: ['pourquoi', 'comment', 'que', 'quoi'],
+  acikIfade: ['racontez-moi', 'raconte-moi', 'parlez-moi', 'parle-moi', 'pouvez-vous me dire', 'pourriez-vous me dire', 'peux-tu me dire', 'pourrais-tu me dire', 'pouvez-vous me raconter',
+    'pourriez-vous me raconter', 'peux-tu me raconter', 'pouvez-vous me parler', 'pourriez-vous me parler', 'peux-tu me parler', 'pouvez-vous m’en parler', 'peux-tu m’en parler', 'pouvez-vous m’en dire',
+    'peux-tu m’en dire', 'pouvez-vous m’expliquer', 'pourriez-vous m’expliquer', 'peux-tu m’expliquer', 'expliquez-moi', 'explique-moi', 'décrivez', 'décris-moi', 'qu’est-ce qui s’est passé',
+    'que s’est-il passé', 'qu’est-ce qui se passe', 'que se passe-t-il', 'qu’en pensez-vous', 'qu’en penses-tu', 'qu’est-ce que vous ressentez', 'que ressentez-vous', 'comment vous sentez-vous',
+    'comment te sens-tu', 'comment vous vous sentez', 'comment tu te sens', 'comment ça va', 'comment allez-vous', 'comment vas-tu', 'comment ça s’est passé', 'qu’est-ce qui vous inquiète',
+    'qu’est-ce qui vous préoccupe', 'qu’est-ce qui t’inquiète', 'quoi d’autre', 'de quelle manière', 'dites-m’en plus', 'dis-m’en plus', 'aidez-moi à comprendre', 'aide-moi à comprendre',
+    'j’aimerais comprendre', 'j’aimerais savoir', 'je me demande'],
+  kapaliTam: ['quand', 'où', 'qui', 'quel', 'quelle', 'quels', 'quelles', 'combien', 'lequel', 'laquelle'],
+  kapaliIfade: ['à quelle heure', 'depuis quand', 'depuis combien de temps', 'combien de temps', 'combien de fois', 'quel âge', 'comment vous appelez-vous', 'comment tu t’appelles'],
+  empati: ['je comprends', 'je vous comprends', 'je te comprends', 'je peux comprendre', 'je vous entends', 'je t’entends', 'ça a l’air', 'cela a l’air', 'vous semblez', 'tu sembles', 'on dirait que',
+    'ça doit être', 'cela doit être', 'ça a dû être', 'cela a dû être', 'doit être difficile', 'doit être dur', 'ce n’est pas facile', 'c’est difficile', 'c’est dur', 'pas évident', 'autrement dit',
+    'vous voulez dire que', 'vous vous sentez', 'tu te sens', 'j’imagine', 'je peux imaginer', 'c’est compréhensible', 'c’est normal de', 'ça se comprend', 'je suis désolé', 'je suis désolée',
+    'désolé d’apprendre', 'beaucoup à porter', 'épuisant', 'éprouvant', 'frustrant', 'stressant', 'accablant', 'j’ai l’impression que', 'vous avez traversé', 'tu as traversé'],
+  duygu: ['triste', 'en colère', 'fâché', 'fâchée', 'contrarié', 'contrariée', 'inquiet', 'inquiète', 'anxieux', 'anxieuse', 'angoissé', 'angoissée', 'nerveux', 'nerveuse', 'fatigué', 'fatiguée', 'épuisé',
+    'épuisée', 'effrayé', 'effrayée', 'frustré', 'frustrée', 'débordé', 'débordée', 'stressé', 'stressée', 'impuissant', 'impuissante', 'blessé', 'blessée', 'déçu', 'déçue', 'mal à l’aise'],
+  onay: ['merci pour', 'merci de', 'merci beaucoup', 'merci', 'je vous remercie', 'je te remercie', 'j’apprécie', 'bravo', 'bien joué', 'très bien', 'c’est courageux', 'courageux', 'courageuse',
+    'vous avez bien fait', 'tu as bien fait', 'vous faites de votre mieux', 'tu fais de ton mieux', 'ce n’est pas votre faute', 'ce n’est pas ta faute', 'c’est très important', 'c’est important', 'précieux',
+    'bonne remarque', 'bonne question'],
+  ozet: ['pour résumer', 'en résumé', 'si je résume', 'je résume', 'pour récapituler', 'récapitulons', 'si je comprends bien', 'laissez-moi résumer', 'laisse-moi résumer', 'voyons si j’ai bien compris',
+    'si j’ai bien compris', 'jusqu’ici vous m’avez dit', 'jusqu’ici tu m’as dit', 'ce que j’entends, c’est', 'en somme'],
+  yargi: ['votre faute', 'ta faute', 'c’est de votre faute', 'c’est de ta faute', 'irresponsable', 'paresseux', 'paresseuse', 'négligent', 'négligente', 'ridicule', 'n’importe quoi', 'des excuses',
+    'une excuse', 'inacceptable', 'comment avez-vous pu', 'comment as-tu pu', 'vous devriez avoir honte', 'tu devrais avoir honte', 'quelle honte', 'égoïste', 'stupide', 'idiot', 'idiote', 'vous avez tort',
+    'tu as tort', 'vous avez mal fait', 'tu as mal fait', 'vous exagérez', 'tu exagères', 'arrêtez de vous plaindre', 'arrête de te plaindre', 'vous auriez dû savoir', 'tu aurais dû savoir',
+    'à quoi pensiez-vous', 'à quoi pensais-tu', 'pas professionnel', 'incompétent', 'incompétente', 'lamentable', 'pathétique'],
+  tavsiye: ['je vous conseille', 'je te conseille', 'mon conseil', 'je vous recommande', 'je te recommande', 'je vous suggère', 'je te suggère', 'le mieux est', 'le mieux, c’est', 'ce que vous devez faire',
+    'ce que tu dois faire', 'à votre place', 'à ta place', 'si j’étais vous', 'si j’étais toi'],
+  kapanis: ['au revoir', 'à bientôt', 'à la prochaine', 'à plus tard', 'bonne journée', 'bonne soirée', 'bonne fin de journée', 'prenez soin de vous', 'prends soin de toi', 'merci pour votre temps',
+    'merci de votre temps', 'merci d’être venu', 'merci d’être venue', 'la prochaine séance', 'la prochaine fois', 'notre prochain rendez-vous', 'la semaine prochaine', 'c’est tout pour aujourd’hui',
+    'ce sera tout pour aujourd’hui', 'pour aujourd’hui', 'on se revoit', 'nous nous reverrons', 'bon week-end']
+};
+const FR_INV = /^(n )?(avez|etes|pouvez|voulez|savez|prenez|faites|allez|sentez|dormez|mangez|buvez|fumez|travaillez|habitez|vivez|pensez|croyez|aimez|souhaitez|connaissez|comprenez|venez|as|es|peux|veux|sais|prends|fais|vas|sens|dors|manges|bois|fumes|travailles|habites|vis|penses|crois|aimes|connais|comprends|viens|est|a|sont|ont|peut|veut|sait|fait|va|vient|y a) (vous|tu|il|elle|ils|elles|on|t il|t elle|t on)\b/;
+const FR_ZAMIR = '((m|t|l|lui|leur|nous|vous|me|te|le|la|les|y|en|se|s) )?';
+PAKET.fr = {
+  L: L_FR,
+  norm: t => katla(String(t || '').toLocaleLowerCase('fr-FR').replace(/œ/g, 'oe').replace(/æ/g, 'ae')).replace(/[’‘'`´ʼ\-]/g, ' ').replace(/[^a-z0-9?\s]/g, ' ').replace(/\s+/g, ' ').trim(),
+  isaret: sayIsaret,
+  evetHayir: (tk, n, m) => cumleler(m).filter(x => { const c = PAKET.fr.norm(x.replace(/[.!?;\n]+$/, '')); return /^est ce que /.test(c) || FR_INV.test(c); }).length,
+  kapali: (tk, n, bas, isaret, m) => L_FR.kapaliIfade.find(bas) || (() => {
+    const parca = isaret > 0 ? soruParcalari(m, PAKET.fr) : (/^(quand|ou|qui|quel|quelle|quels|quelles|combien|lequel|laquelle) /.test(n) ? [n] : []);
+    for (const c of parca) { const w = c.split(' '); const x = w.slice(0, 3).concat(w.slice(-1)).find(y => L_FR.kapaliTam.includes(y)); if (x) return x; }
+    return null;
+  })(),
+  acik: (tk, n, bas, isaret, kapali, m) => {
+    const ifade = L_FR.acikIfade.find(bas);
+    if (ifade) return ifade;
+    const parca = isaret > 0 ? soruParcalari(m, PAKET.fr) : (/^(pourquoi|comment|que|qu est ce|quoi) /.test(n) ? [n] : []);
+    for (const c of parca) {
+      const w = c.split(' ');
+      const i = w.slice(0, 3).findIndex(x => x === 'pourquoi' || x === 'comment');
+      if (i >= 0) {
+        const x = w[i], s = w[i + 1] || '';
+        if (x === 'pourquoi' && ['ne', 'n', 'pas'].includes(s)) continue;
+        if (x === 'comment' && /appel/.test(c)) continue;
+        return x;
+      }
+      if (/^qu est ce (que|qui|qu)\b/.test(c)) return 'qu’est-ce que';
+      if (/^(que|qu) /.test(c)) return 'que';
+      const son = w[w.length - 1];
+      if (son === 'quoi' || son === 'comment') return son;
+    }
+    return null;
+  },
+  suclayici: (tk, n) => new RegExp('\\bpourquoi (est ce que )?(vous|tu|il|elle|ils|elles|on) (ne |n )' + FR_ZAMIR + '\\S+( \\S+)? (pas|jamais|rien|plus)\\b').test(n)
+    || new RegExp('\\bpourquoi (ne |n )' + FR_ZAMIR + '\\S+ (vous|tu|il|elle|ils|elles|on) (pas|jamais|rien|plus)\\b').test(n)
+    || /\bcomment (avez vous|as tu|vous avez|tu as) (pu|ose)\b/.test(n),
+  tavsiye: (tk, n) => {
+    const m = n.match(/\b(vous devriez|tu devrais|vous feriez mieux|tu ferais mieux|il faut que vous|il faut que tu|il faudrait que vous|il faudrait que tu|pourquoi ne pas)\b/)
+      || n.match(/\b(vous devez|tu dois)(?! (etre|avoir)\b) \S+/);
+    return m ? m[0] : '';
+  },
+  kendini: (tk, n) => /\b(je suis|je m appelle|mon nom)\b/.test(n),
+  olumsuz: (nn, i) => onceki(nn, i, 3).some(w => ['ne', 'n', 'pas', 'jamais', 'non', 'aucun', 'aucune'].includes(w))
+};
+
+/* ---------------- Almanca ---------------- */
+const L_DE = {
+  selam: ['hallo', 'guten tag', 'guten morgen', 'guten abend', 'grüß gott', 'grüezi', 'servus', 'moin', 'herzlich willkommen', 'willkommen', 'freut mich', 'schön, sie kennenzulernen',
+    'schön, dich kennenzulernen', 'mein name ist', 'ich heiße', 'ich bin dr', 'ich bin doktor', 'ich bin ihr', 'ich bin ihre', 'darf ich mich vorstellen', 'ich stelle mich kurz vor'],
+  gizlilik: ['vertraulich', 'vertraulichkeit', 'bleibt unter uns', 'unter uns', 'schweigepflicht', 'ich werde es niemandem sagen', 'ich sage es niemandem', 'das erfährt niemand', 'niemand erfährt',
+    'sie sind hier sicher', 'du bist hier sicher', 'hier sind sie sicher', 'keine sorge', 'machen sie sich keine sorgen', 'mach dir keine sorgen', 'ich bin nicht hier, um zu urteilen',
+    'ich verurteile sie nicht', 'ich verurteile dich nicht', 'ohne zu urteilen', 'es geht nicht um schuld', 'ich suche keinen schuldigen', 'keine schuldzuweisung'],
+  izin: ['darf ich sie fragen', 'darf ich dich fragen', 'darf ich sie etwas fragen', 'darf ich dich etwas fragen', 'kann ich sie etwas fragen', 'darf ich ihnen', 'darf ich dir', 'kann ich sie fragen', 'kann ich dich fragen', 'könnte ich sie fragen', 'dürfte ich sie fragen', 'wäre es in ordnung',
+    'ist es in ordnung, wenn', 'ist es ok, wenn', 'stört es sie, wenn', 'stört es dich, wenn', 'macht es ihnen etwas aus', 'mit ihrer erlaubnis', 'mit deiner erlaubnis', 'haben sie einen moment',
+    'hast du einen moment', 'haben sie kurz zeit', 'hast du kurz zeit', 'können wir reden', 'können wir sprechen', 'können wir kurz sprechen', 'können wir kurz reden', 'könnten wir reden',
+    'könnten wir sprechen', 'passt es ihnen gerade', 'passt es gerade'],
+  acikTam: ['warum', 'wieso', 'weshalb', 'wie', 'was'],
+  acikIfade: ['erzählen sie', 'erzähl mir', 'erzähl mal', 'beschreiben sie', 'beschreib mir', 'erklären sie', 'erklär mir', 'was ist passiert', 'was ist geschehen', 'was ist los', 'was denken sie',
+    'was denkst du', 'was meinen sie', 'was meinst du', 'wie fühlen sie sich', 'wie fühlst du dich', 'wie geht es ihnen', 'wie geht es dir', 'wie geht’s', 'wie war das', 'wie ist es für sie',
+    'wie erleben sie', 'was beschäftigt sie', 'was beschäftigt dich', 'was macht ihnen sorgen', 'was macht dir sorgen', 'was bedrückt sie', 'was noch', 'inwiefern', 'auf welche weise',
+    'helfen sie mir zu verstehen', 'ich möchte verstehen', 'ich würde gern verstehen', 'ich würde gerne wissen', 'mich würde interessieren'],
+  kapaliTam: ['wann', 'wo', 'wer', 'wen', 'wem', 'wessen', 'welche', 'welcher', 'welches', 'welchen', 'welchem', 'wohin', 'woher'],
+  kapaliIfade: ['wie viel', 'wie viele', 'wieviel', 'wieviele', 'wie lange', 'wie oft', 'wie alt', 'wie weit', 'um wie viel uhr', 'seit wann', 'wie spät', 'wie heißen sie', 'wie heißt du', 'wie ist ihr name'],
+  empati: ['ich verstehe', 'ich kann verstehen', 'ich kann mir vorstellen', 'das kann ich mir vorstellen', 'das klingt', 'es klingt', 'klingt nach', 'klingt sehr', 'das muss schwer sein', 'muss schwer',
+    'muss hart', 'muss schlimm', 'muss sehr schwer', 'muss wirklich schwer', 'muss sehr belastend', 'das war bestimmt', 'das ist sicher schwer', 'das ist schwer', 'das ist nicht leicht', 'nicht einfach', 'nicht leicht', 'sie fühlen sich', 'du fühlst dich', 'sie wirken',
+    'du wirkst', 'es scheint', 'mit anderen worten', 'wenn ich sie richtig verstehe', 'wenn ich dich richtig verstehe', 'verständlich', 'nachvollziehbar', 'das tut mir leid', 'es tut mir leid', 'tut mir leid',
+    'ich höre ihnen zu', 'ich höre dir zu', 'belastend', 'anstrengend', 'erschöpfend', 'frustrierend', 'überwältigend', 'stressig', 'sie haben viel durchgemacht', 'du hast viel durchgemacht',
+    'ich habe den eindruck'],
+  duygu: ['traurig', 'wütend', 'verärgert', 'ärgerlich', 'besorgt', 'ängstlich', 'nervös', 'müde', 'erschöpft', 'verängstigt', 'angst', 'frustriert', 'überfordert', 'gestresst', 'hilflos', 'verletzt',
+    'einsam', 'beschämt', 'enttäuscht', 'verwirrt', 'unruhig'],
+  onay: ['danke für', 'danke, dass', 'vielen dank', 'danke schön', 'danke', 'ich danke ihnen', 'ich danke dir', 'ich schätze', 'gut gemacht', 'sehr gut', 'das war mutig', 'mutig', 'sie haben das richtige getan',
+    'du hast das richtige getan', 'sie geben ihr bestes', 'du gibst dein bestes', 'nicht ihre schuld', 'nicht deine schuld', 'das ist wichtig', 'sehr wichtig', 'wertvoll', 'guter punkt', 'gute frage'],
+  ozet: ['zusammenfassend', 'um zusammenzufassen', 'kurz zusammengefasst', 'lassen sie mich zusammenfassen', 'lass mich zusammenfassen', 'ich fasse zusammen', 'wenn ich zusammenfasse',
+    'mal sehen, ob ich das richtig verstanden habe', 'habe ich das richtig verstanden', 'hab ich das richtig verstanden', 'wenn ich sie richtig verstehe', 'wenn ich dich richtig verstehe', 'bisher haben sie',
+    'bisher hast du', 'was ich höre, ist', 'fassen wir zusammen'],
+  yargi: ['ihre schuld', 'deine schuld', 'selbst schuld', 'sie sind schuld', 'du bist schuld', 'verantwortungslos', 'faul', 'nachlässig', 'leichtsinnig', 'fahrlässig', 'lächerlich', 'unsinn', 'quatsch',
+    'ausreden', 'ausrede', 'inakzeptabel', 'unakzeptabel', 'wie konnten sie', 'wie konntest du', 'sie sollten sich schämen', 'du solltest dich schämen', 'schämen sie sich', 'egoistisch', 'dumm', 'blöd',
+    'sie liegen falsch', 'du liegst falsch', 'sie haben es vermasselt', 'du hast es vermasselt', 'sie übertreiben', 'du übertreibst', 'hören sie auf zu jammern', 'hör auf zu jammern', 'jammern',
+    'das hätten sie wissen müssen', 'das hättest du wissen müssen', 'was haben sie sich dabei gedacht', 'was hast du dir dabei gedacht', 'unprofessionell', 'inkompetent', 'erbärmlich'],
+  tavsiye: ['ich empfehle', 'ich würde empfehlen', 'ich rate ihnen', 'ich rate dir', 'mein rat', 'mein tipp', 'ich schlage vor', 'am besten', 'das beste ist', 'was sie tun müssen', 'was du tun musst',
+    'an ihrer stelle', 'an deiner stelle', 'wenn ich sie wäre', 'wenn ich du wäre'],
+  kapanis: ['auf wiedersehen', 'tschüss', 'bis bald', 'bis zum nächsten mal', 'bis später', 'bis dann', 'alles gute', 'machen sie es gut', 'mach’s gut', 'passen sie auf sich auf', 'pass auf dich auf',
+    'danke für ihre zeit', 'danke für deine zeit', 'danke, dass sie gekommen sind', 'danke, dass du gekommen bist', 'nächste sitzung', 'nächstes mal', 'nächste woche', 'unser nächster termin',
+    'das war’s für heute', 'für heute', 'schönen tag', 'einen schönen tag', 'schönes wochenende', 'wir sehen uns']
+};
+const DE_V = /^(haben|hast|hat|hatten|hattest|hatte|sind|bist|ist|war|waren|warst|kann|kannst|konnen|konnten|konntest|konnte|will|willst|wollen|wollten|mochten|mochtest|mogen|magst|mag|muss|musst|mussen|musste|mussten|darf|darfst|durfen|durfte|durften|soll|sollst|sollen|sollte|sollten|wird|wirst|werden|wurde|wurden|wurdest|gibt|gab|geht|gehen|gehst|ging|nehmen|nimmst|nimmt|fuhlen|fuhlst|schlafen|schlafst|trinken|trinkst|rauchen|rauchst|arbeiten|arbeitest|wohnen|wohnst|kennen|kennst|wissen|weisst|tun|tust|tut|machen|machst|macht|denken|denkst|glauben|glaubst|meinen|meinst|verstehen|verstehst|brauchen|brauchst|braucht|essen|isst|leben|lebst|bekommen|bekommst|spuren|spurst|merken|merkst|sehen|siehst|horen|horst|leiden|leidest|stimmt|hilft|helfen) (sie|du|er|es|ihr|man|wir|ich|das|dies|die|der|den|dein|deine|ihre|jemand|etwas|irgendwer|irgendwas|schon|noch|denn)\b/;
+PAKET.de = {
+  L: L_DE,
+  norm: t => katla(String(t || '').toLocaleLowerCase('de-DE').replace(/ß/g, 'ss')).replace(/[’‘'`´ʼ\-]/g, ' ').replace(/[^a-z0-9?\s]/g, ' ').replace(/\s+/g, ' ').trim(),
+  isaret: sayIsaret,
+  evetHayir: (tk, n, m) => cumleler(m).filter(x => DE_V.test(PAKET.de.norm(x.replace(/[.!?;\n]+$/, '')))).length,
+  kapali: (tk, n, bas, isaret, m) => L_DE.kapaliIfade.find(bas) || (() => {
+    const parca = isaret > 0 ? soruParcalari(m, PAKET.de) : (/^(wann|wo|wer|wen|wem|wessen|welche\w*|wohin|woher) /.test(n) ? [n] : []);
+    for (const c of parca) { const x = c.split(' ').slice(0, 2).find(y => L_DE.kapaliTam.includes(y)); if (x) return x; }
+    return null;
+  })(),
+  acik: (tk, n, bas, isaret, kapali, m) => {
+    const ifade = L_DE.acikIfade.find(bas);
+    if (ifade) return ifade;
+    /* Fiil cümle sonunda: "Können Sie mir ... erzählen?" */
+    if (/\b(konnen|konnten|kannst|konntest|wurden|wurdest|mochten) (sie|du) (mir|uns)\b.*\b(erzahlen|erklaren|beschreiben|schildern|sagen|berichten)\b/.test(n)) return 'erzählen';
+    const parca = isaret > 0 ? soruParcalari(m, PAKET.de) : (/^(warum|wieso|weshalb|wie|was|wor|wov|wom|wof)\S* /.test(n) ? [n] : []);
+    for (const c of parca) {
+      const w = c.split(' ');
+      for (let i = 0; i < Math.min(2, w.length); i++) {
+        const x = w[i], s = w[i + 1] || '';
+        if (['warum', 'wieso', 'weshalb'].includes(x)) { if (/\b(nicht|nie|kein\w*)\b/.test(c)) break; return x; }
+        if (x === 'wie') { if (['viel', 'viele', 'lange', 'oft', 'alt', 'weit', 'spat', 'heissen', 'heisst', 'hiess', 'gross'].includes(s)) break; return x; }
+        if (x === 'was' && i === 0) { if (s === 'fur') break; return x; }
+        if (/^wo(r|v|m|f|zu|bei|durch)\w+$/.test(x) && !['woher', 'wohin'].includes(x)) return x;
+      }
+    }
+    return null;
+  },
+  suclayici: (tk, n) => /\b(warum|wieso|weshalb) (haben|hast|hat|hatten|hattest|sind|bist|ist|waren|warst|habt|seid|wurden|wurdest|konnten|konntest|wollten|wolltest|durften|musstest|mussten) (sie|du|er|es|ihr|man)\b.*\b(nicht|nie|keine|keinen|kein)\b/.test(n)
+    || (/\b(warum|wieso|weshalb) \S+ (sie|du|ihr)\b.*\b(nicht|nie)\b/.test(n) && !/\b(mal|doch|einfach|vielleicht)\b/.test(n))
+    || /\bwie (konnten sie|konntest du)\b/.test(n),
+  tavsiye: (tk, n) => {
+    const m = n.match(/\b(sie sollten|du solltest|sie sollen|du sollst|ihr solltet|versuchen sie doch|probieren sie doch|warum versuchen sie nicht|warum probieren sie nicht)\b/);
+    if (m) return m[0];
+    const k = n.match(/\b(sie mussen|du musst|sie mussten|du musstest)\b(?! (nicht|nichts|keine|keinen|kein|sich keine|dir keine|sich nicht|dich nicht)\b)/);
+    if (k && !/\bsein\b/.test(n.slice(k.index))) return k[0];
+    return '';
+  },
+  kendini: (tk, n) => /\b(ich bin|ich heisse|mein name)\b/.test(n),
+  olumsuz: (nn, i, p) => onceki(nn, i, 3).some(w => ['nicht', 'kein', 'keine', 'nie', 'niemals'].includes(w)) || sonraki(nn, i, p, 3).includes('nicht')
+};
+
+/* ---------------- İtalyanca ---------------- */
+const L_IT = {
+  selam: ['buongiorno', 'buon giorno', 'buonasera', 'buona sera', 'salve', 'ciao', 'piacere', 'molto piacere', 'piacere di conoscerla', 'piacere di conoscerti', 'mi chiamo', 'il mio nome è',
+    'sono il dottor', 'sono la dottoressa', 'sono il suo', 'sono la sua', 'mi presento', 'benvenuto', 'benvenuta'],
+  gizlilik: ['riservato', 'riservata', 'riservatezza', 'confidenziale', 'resta tra noi', 'resterà tra noi', 'rimane tra noi', 'tra noi', 'non lo dirò a nessuno', 'non dirò niente a nessuno',
+    'segreto professionale', 'privacy', 'è al sicuro', 'qui è al sicuro', 'sei al sicuro', 'non si preoccupi', 'non ti preoccupare', 'non preoccuparti', 'non sono qui per giudicare',
+    'non sono qui per giudicarla', 'non sono qui per giudicarti', 'senza giudicare', 'non cerco colpevoli', 'non si tratta di dare colpe'],
+  izin: ['posso chiederle', 'posso chiederti', 'posso farle', 'posso farti', 'le posso chiedere', 'ti posso chiedere', 'potrei chiederle', 'mi permette', 'mi permetti', 'con il suo permesso',
+    'con il tuo permesso', 'le dispiace se', 'ti dispiace se', 'ha un momento', 'hai un momento', 'ha qualche minuto', 'hai qualche minuto', 'possiamo parlare', 'potremmo parlare', 'è un buon momento'],
+  acikTam: ['perché', 'come', 'cosa', 'che cosa'],
+  acikIfade: ['mi racconti', 'mi racconta', 'raccontami', 'mi parli', 'parlami', 'mi spieghi', 'spiegami', 'mi descriva', 'descrivimi', 'mi può raccontare', 'mi puoi raccontare', 'potrebbe raccontarmi',
+    'potresti raccontarmi', 'me ne parli', 'me ne può parlare', 'me ne puoi parlare', 'mi può spiegare', 'mi puoi spiegare', 'potrebbe spiegarmi', 'cosa è successo', 'che cosa è successo',
+    'cos’è successo', 'cosa succede', 'cosa sta succedendo', 'cosa ne pensa', 'cosa ne pensi', 'cosa prova', 'cosa provi', 'come si sente', 'come ti senti', 'come sta', 'come stai', 'come va',
+    'com’è andata', 'cosa la preoccupa', 'cosa ti preoccupa', 'che altro', 'cos’altro', 'in che modo', 'mi aiuti a capire', 'aiutami a capire', 'vorrei capire', 'mi piacerebbe sapere',
+    'mi dica di più', 'dimmi di più'],
+  kapaliTam: ['quando', 'dove', 'dov', 'chi', 'quale', 'quali', 'quanto', 'quanta', 'quanti', 'quante'],
+  kapaliIfade: ['a che ora', 'da quando', 'da quanto tempo', 'quanto tempo', 'quante volte', 'quanti anni', 'come si chiama', 'come ti chiami'],
+  empati: ['capisco', 'la capisco', 'ti capisco', 'posso capire', 'immagino', 'posso immaginare', 'deve essere difficile', 'deve essere dura', 'deve essere molto', 'deve essere stato', 'dev’essere', 'che fatica',
+    'non è facile', 'non deve essere facile', 'mi sembra che', 'sembra che', 'sembra davvero', 'mi pare che', 'lei si sente', 'quindi si sente', 'quindi ti senti', 'se ho capito bene', 'in altre parole',
+    'è comprensibile', 'è normale', 'ha senso', 'mi dispiace', 'mi dispiace molto', 'è pesante', 'tanto da gestire', 'estenuante', 'frustrante', 'stressante', 'opprimente', 'la ascolto', 'ti ascolto',
+    'ha passato tanto', 'hai passato tanto', 'ho l’impressione che'],
+  duygu: ['triste', 'arrabbiato', 'arrabbiata', 'preoccupato', 'preoccupata', 'ansioso', 'ansiosa', 'agitato', 'agitata', 'nervoso', 'nervosa', 'stanco', 'stanca', 'esausto', 'esausta', 'spaventato',
+    'spaventata', 'frustrato', 'frustrata', 'sopraffatto', 'sopraffatta', 'stressato', 'stressata', 'impotente', 'vergogna', 'deluso', 'delusa', 'confuso', 'confusa'],
+  onay: ['grazie per', 'grazie di', 'grazie mille', 'grazie', 'la ringrazio', 'ti ringrazio', 'apprezzo', 'bravo', 'brava', 'ben fatto', 'molto bene', 'ottimo', 'ci vuole coraggio', 'coraggioso',
+    'coraggiosa', 'ha fatto bene', 'hai fatto bene', 'ha fatto la cosa giusta', 'hai fatto la cosa giusta', 'non è colpa sua', 'non è colpa tua', 'è molto importante', 'è importante', 'prezioso', 'preziosa',
+    'sta facendo del suo meglio', 'stai facendo del tuo meglio'],
+  ozet: ['riassumendo', 'per riassumere', 'in sintesi', 'ricapitolando', 'ricapitoliamo', 'se riassumo', 'mi lasci riassumere', 'lasciami riassumere', 'vediamo se ho capito', 'se ho capito bene',
+    'se la capisco bene', 'se ti capisco bene', 'finora mi ha detto', 'finora mi hai detto', 'quello che sento è', 'in breve'],
+  yargi: ['colpa sua', 'colpa tua', 'è colpa sua', 'è colpa tua', 'irresponsabile', 'pigro', 'pigra', 'negligente', 'sbadato', 'sbadata', 'ridicolo', 'ridicola', 'sciocchezze', 'scuse', 'una scusa',
+    'inaccettabile', 'come ha potuto', 'come hai potuto', 'dovrebbe vergognarsi', 'dovresti vergognarti', 'che vergogna', 'egoista', 'stupido', 'stupida', 'sciocco', 'sciocca', 'ha torto', 'hai torto',
+    'ha sbagliato', 'hai sbagliato', 'esagera', 'esageri', 'sta esagerando', 'smetta di lamentarsi', 'smettila di lamentarti', 'si lamenta', 'ti lamenti', 'avrebbe dovuto saperlo', 'avresti dovuto saperlo',
+    'a cosa pensava', 'a cosa pensavi', 'poco professionale', 'incompetente', 'patetico'],
+  tavsiye: ['le consiglio', 'ti consiglio', 'il mio consiglio', 'le raccomando', 'ti raccomando', 'le suggerisco', 'ti suggerisco', 'la cosa migliore è', 'il meglio è', 'quello che deve fare',
+    'quello che devi fare', 'al suo posto', 'al tuo posto', 'se fossi in lei', 'se fossi in te'],
+  kapanis: ['arrivederci', 'arrivederla', 'a presto', 'alla prossima', 'ci vediamo', 'a dopo', 'buona giornata', 'buona serata', 'buon fine settimana', 'buon weekend', 'si prenda cura di sé', 'abbi cura di te',
+    'grazie per il suo tempo', 'grazie per il tuo tempo', 'grazie di essere venuto', 'grazie di essere venuta', 'grazie per essere venuto', 'grazie per essere venuta', 'la prossima seduta', 'la prossima volta',
+    'il prossimo incontro', 'la prossima settimana', 'per oggi è tutto', 'per oggi abbiamo finito', 'per oggi']
+};
+PAKET.it = {
+  L: L_IT,
+  norm: t => katla(String(t || '').toLocaleLowerCase('it-IT')).replace(/[’‘'`´ʼ\-]/g, ' ').replace(/[^a-z0-9?\s]/g, ' ').replace(/\s+/g, ' ').trim(),
+  isaret: sayIsaret,
+  evetHayir: () => 0,
+  kapali: (tk, n, bas, isaret, m) => L_IT.kapaliIfade.find(bas) || (() => {
+    const parca = isaret > 0 ? soruParcalari(m, PAKET.it) : (/^(quando|dove|dov|chi|quale|quali|quant\w) /.test(n) ? [n] : []);
+    for (const c of parca) { const x = c.split(' ').slice(0, 3).find(y => L_IT.kapaliTam.includes(y)); if (x) return x; }
+    return null;
+  })(),
+  acik: (tk, n, bas, isaret, kapali, m) => {
+    const ifade = L_IT.acikIfade.find(bas);
+    if (ifade) return ifade;
+    const parca = isaret > 0 ? soruParcalari(m, PAKET.it) : (/^(perche|come|com|cosa|cos|che cosa) /.test(n) ? [n] : []);
+    for (const c of parca) {
+      const w = c.split(' ');
+      for (let i = 0; i < Math.min(3, w.length); i++) {
+        const x = w[i], s = w[i + 1] || '';
+        if (x === 'perche') { if (s === 'non') break; return 'perché'; }
+        if (x === 'come' || x === 'com') { if (/chiam/.test(c)) break; return 'come'; }
+        if (x === 'cosa' || x === 'cos' || (x === 'che' && s === 'cosa')) return 'cosa';
+      }
+    }
+    return null;
+  },
+  suclayici: (tk, n) => /\bperche non (l |lo |la |gli |le |ci |si |mi |ti |vi |ne |me lo |te lo |glielo )?(ha|hai|avete|hanno|ho|abbiamo|e|sei|siete|sono|era|eri|aveva|avevi) \S+(ato|uto|ito|ata|uta|ita|ati|uti|iti|ate|ute|ite|tto|tta|sto|sta|so|sa|to)\b/.test(n)
+    || /\bperche non (\S+ )?(fai|fa|fate|fanno|segui|segue|ascolti|ascolta|rispetti|rispetta|prendi|prende)\b/.test(n)
+    || /\bcome (ha|hai|avete) potuto\b/.test(n),
+  tavsiye: (tk, n) => {
+    const re = /\b(dovrebbe|dovresti|dovreste|deve|devi|dovete|bisogna|farebbe meglio|faresti meglio|perche non prova|perche non provi|e meglio che)\b/g;
+    let m;
+    while ((m = re.exec(n))) {
+      const dopo = n.slice(m.index + m[0].length).trim().split(' ')[0] || '', prima = n.slice(0, m.index).trim().split(' ').slice(-1)[0];
+      if (['essere', 'esser', 'esserci', 'stato', 'stata'].includes(dopo) || prima === 'non') continue;
+      return m[0];
+    }
+    return '';
+  },
+  kendini: (tk, n) => /\b(sono|mi chiamo|il mio nome)\b/.test(n),
+  olumsuz: (nn, i) => onceki(nn, i, 2).some(w => ['non', 'mai', 'nessun', 'nessuna', 'ne'].includes(w))
+};
+
+/* ---------------- Rusça ---------------- */
+const L_RU = {
+  selam: ['здравствуйте', 'здравствуй', 'добрый день', 'доброе утро', 'добрый вечер', 'привет', 'приветствую', 'рад познакомиться', 'рада познакомиться', 'очень приятно', 'приятно познакомиться',
+    'меня зовут', 'моё имя', 'я доктор', 'я врач', 'я ваш', 'я ваша', 'позвольте представиться', 'добро пожаловать'],
+  gizlilik: ['конфиденциально', 'конфиденциальность', 'останется между нами', 'между нами', 'я никому не скажу', 'никому не расскажу', 'никто не узнает', 'врачебная тайна', 'вы в безопасности',
+    'ты в безопасности', 'здесь безопасно', 'не волнуйтесь', 'не волнуйся', 'не переживайте', 'не переживай', 'я не осуждаю', 'я не собираюсь вас осуждать', 'я не собираюсь тебя осуждать',
+    'без осуждения', 'я не ищу виноватых', 'речь не о том, чтобы обвинять'],
+  izin: ['можно спросить', 'можно вас спросить', 'можно тебя спросить', 'можно задать', 'могу я спросить', 'могу ли я спросить', 'позвольте спросить', 'разрешите спросить', 'вы не против, если',
+    'ты не против, если', 'не возражаете, если', 'с вашего позволения', 'с вашего разрешения', 'у вас есть минутка', 'у тебя есть минутка', 'есть минутка', 'можем поговорить', 'можно поговорить',
+    'могли бы мы поговорить', 'удобно ли вам'],
+  acikTam: ['почему', 'зачем', 'как', 'что'],
+  acikIfade: ['расскажите', 'расскажи', 'опишите', 'опиши', 'объясните', 'объясни', 'поясните', 'не могли бы вы рассказать', 'можете рассказать', 'можешь рассказать', 'можете объяснить',
+    'можешь объяснить', 'что случилось', 'что произошло', 'что происходит', 'что вы думаете', 'что ты думаешь', 'что вы чувствуете', 'что ты чувствуешь', 'как вы себя чувствуете',
+    'как ты себя чувствуешь', 'как вы', 'как ты', 'как дела', 'как это было', 'каково вам', 'каково тебе', 'что вас беспокоит', 'что тебя беспокоит', 'что вас тревожит', 'что тебя тревожит',
+    'что ещё', 'каким образом', 'помогите мне понять', 'помоги мне понять', 'мне интересно'],
+  kapaliTam: ['когда', 'где', 'кто', 'кого', 'кому', 'какой', 'какая', 'какое', 'какие', 'который', 'которая', 'сколько', 'куда', 'откуда', 'чей', 'чья'],
+  kapaliIfade: ['сколько времени', 'как долго', 'как часто', 'сколько раз', 'сколько лет', 'в котором часу', 'во сколько', 'с каких пор', 'как давно', 'как вас зовут', 'как тебя зовут'],
+  empati: ['я понимаю', 'понимаю', 'могу понять', 'я могу представить', 'могу представить', 'представляю', 'это должно быть', 'должно быть тяжело', 'должно быть трудно', 'наверное, тяжело',
+    'наверное, трудно', 'это нелегко', 'нелегко', 'непросто', 'тяжело вам', 'тяжело тебе', 'похоже', 'кажется, вы', 'кажется, ты', 'мне кажется', 'другими словами', 'если я правильно понимаю',
+    'то есть вы', 'это понятно', 'это естественно', 'мне жаль', 'мне очень жаль', 'сочувствую', 'я вас слышу', 'я тебя слышу', 'много навалилось', 'изматывает', 'изнуряет', 'обидно',
+    'вы через многое прошли'],
+  duygu: ['грустно', 'грустн', 'печальн', 'сердит', 'злитесь', 'злишься', 'расстроен', 'обеспокоен', 'тревожн', 'беспокоитесь', 'нервничаете', 'нервничаешь', 'устал', 'измотан', 'напуган', 'страшно',
+    'боитесь', 'боишься', 'разочарован', 'растерян', 'подавлен', 'в стрессе', 'беспомощн', 'обижен', 'одиноко', 'стыдно', 'неловко'],
+  onay: ['спасибо за', 'большое спасибо', 'спасибо', 'благодарю', 'я ценю', 'ценю', 'молодец', 'молодцы', 'очень хорошо', 'это смело', 'смело', 'нужна смелость', 'вы поступили правильно',
+    'вы делаете всё возможное', 'это не ваша вина', 'это не твоя вина', 'это очень важно', 'это важно', 'ценно', 'хороший вопрос'],
+  ozet: ['подводя итог', 'подытожу', 'давайте подытожим', 'если подытожить', 'в итоге', 'резюмируя', 'короче говоря', 'если я правильно понял', 'если я правильно поняла', 'правильно ли я понимаю',
+    'правильно ли я понял', 'правильно ли я поняла', 'то есть вы говорите', 'пока что вы рассказали'],
+  yargi: ['ваша вина', 'твоя вина', 'вы виноваты', 'ты виноват', 'ты виновата', 'сами виноваты', 'сам виноват', 'сама виновата', 'безответственн', 'ленив', 'небрежн', 'халатн', 'нелеп', 'чушь',
+    'ерунда', 'отговорк', 'недопустимо', 'неприемлемо', 'как вы могли', 'как ты мог', 'как ты могла', 'вам должно быть стыдно', 'тебе должно быть стыдно', 'как не стыдно', 'эгоист', 'глуп',
+    'вы неправы', 'ты неправ', 'ты неправа', 'вы ошиблись', 'вы всё испортили', 'ты всё испортил', 'вы преувеличиваете', 'ты преувеличиваешь', 'хватит жаловаться', 'перестаньте жаловаться',
+    'вы должны были знать', 'ты должен был знать', 'ты должна была знать', 'о чём вы думали', 'о чём ты думал', 'непрофессионально', 'некомпетентн'],
+  tavsiye: ['я советую', 'советую вам', 'советую тебе', 'мой совет', 'я рекомендую', 'рекомендую', 'я предлагаю', 'предлагаю вам', 'лучше всего', 'вам нужно сделать', 'на вашем месте', 'на твоём месте'],
+  kapanis: ['до свидания', 'до встречи', 'до скорого', 'всего доброго', 'всего хорошего', 'берегите себя', 'береги себя', 'спасибо за ваше время', 'спасибо, что пришли', 'следующая встреча',
+    'следующий сеанс', 'в следующий раз', 'на следующей неделе', 'на сегодня всё', 'на сегодня', 'хорошего дня', 'хорошего вечера']
+};
+PAKET.ru = {
+  L: L_RU,
+  norm: t => String(t || '').toLocaleLowerCase('ru-RU').replace(/ё/g, 'е').replace(/[^\p{L}\p{N}?\s]/gu, ' ').replace(/\?/g, ' ? ').replace(/\s+/g, ' ').trim(),
+  isaret: sayIsaret,
+  evetHayir: (tk, n) => (' ' + n + ' ').split(' ли ').length - 1,
+  kapali: (tk, n, bas, isaret, m) => L_RU.kapaliIfade.find(bas) || (() => {
+    const parca = isaret > 0 ? soruParcalari(m, PAKET.ru) : (/^(когда|где|кто|кого|кому|как\S*|котор\S*|сколько|куда|откуда|чей|чья) /.test(n) ? [n] : []);
+    for (const c of parca) { const x = c.split(' ').slice(0, 3).find(y => L_RU.kapaliTam.includes(y)); if (x) return x; }
+    return null;
+  })(),
+  acik: (tk, n, bas, isaret, kapali, m) => {
+    const ifade = L_RU.acikIfade.find(bas);
+    if (ifade) return ifade;
+    const parca = isaret > 0 ? soruParcalari(m, PAKET.ru) : (/^(почему|зачем|как|что|каково) /.test(n) ? [n] : []);
+    for (const c of parca) {
+      const w = c.split(' ');
+      for (let i = 0; i < Math.min(3, w.length); i++) {
+        const x = w[i], s = w[i + 1] || '';
+        if (x === 'почему' || x === 'зачем') { if (w.slice(i + 1).includes('не') || s === 'бы') break; return x; }
+        if (x === 'как') { if (['долго', 'часто', 'давно', 'вас', 'тебя', 'много', 'далеко', 'зовут', 'скоро'].includes(s)) break; return x; }
+        if (x === 'что' && i === 0 && s !== 'ли') return x;
+        if (x === 'каково' && i === 0) return x;
+      }
+    }
+    return null;
+  },
+  suclayici: (tk, n) => /(^| )(почему|зачем|отчего)( \S+){0,3} не \S+(л|ла|ли|ло|лся|лась|лись)( |$)/.test(n)
+    || (/(^| )(почему|зачем)( \S+){0,3} не \S+(ете|ешь|ет|ют|ут|ите|ишь|ит|ят|ат)( |$)/.test(n) && !/(^| )бы( |$)/.test(n))
+    || /(^| )как (вы|ты) (могли|мог|могла)( |$)/.test(n),
+  tavsiye: (tk, n) => {
+    const m = n.match(/(^| )((вам|тебе) (надо|нужно|следует|стоит|необходимо)|вы должны|ты должен|ты должна|почему бы (вам|тебе) не)( |$)/);
+    if (!m) return '';
+    const once = n.slice(0, m.index).trim().split(' ').slice(-1)[0];
+    return ['что', 'чем', 'как', 'если', 'чего', 'не'].includes(once) ? '' : m[2];
+  },
+  kendini: (tk, n) => /(^| )(я|меня зовут|мое имя)( |$)/.test(n),
+  olumsuz: (nn, i) => onceki(nn, i, 2).some(w => ['не', 'нет', 'ни', 'никогда'].includes(w))
+};
+
+/* ---------------- Çince (sadeleştirilmiş) ---------------- */
+const L_ZH = {
+  selam: ['你好', '您好', '大家好', '早上好', '上午好', '下午好', '晚上好', '早安', '欢迎', '很高兴认识', '幸会', '我叫', '我的名字是', '我是你的', '我是您的', '自我介绍'],
+  gizlilik: ['保密', '隐私', '只在我们之间', '我们之间', '不会告诉别人', '不会告诉任何人', '不会跟别人说', '没有人会知道', '不会有人知道', '你在这里是安全的', '您在这里是安全的', '这里很安全', '放心',
+    '别担心', '不要担心', '不用担心', '我不是来评判', '我不会评判', '不评判', '不是要追究责任', '不是来追究', '不是要怪谁'],
+  izin: ['我可以问', '我能问', '可以问你', '可以问您', '能不能问', '可以请教', '方便问', '介意我问', '你介意', '您介意', '如果你同意', '如果您同意', '你现在方便', '您现在方便', '有时间吗', '有空吗',
+    '我们可以谈谈', '我们能谈谈', '我们可以聊', '我们能聊', '可以聊聊', '能聊聊'],
+  acikTam: ['为什么', '为啥', '怎么', '如何', '什么', '怎样'],
+  acikIfade: ['跟我说说', '和我说说', '给我讲讲', '跟我讲讲', '讲讲', '说说', '谈谈', '描述一下', '介绍一下', '解释一下', '多说一点', '多说一些', '多讲一点', '发生了什么', '怎么回事', '出了什么事',
+    '你怎么看', '您怎么看', '你觉得呢', '您觉得呢', '你感觉怎么样', '您感觉怎么样', '你现在感觉', '您现在感觉', '你最近怎么样', '您最近怎么样', '最近怎么样', '最近还好吗', '那是什么感觉',
+    '让你担心的是什么', '什么让你担心', '什么让您担心', '还有什么', '在哪些方面', '帮我理解', '我想了解', '我想知道', '我很好奇'],
+  kapaliTam: ['什么时候', '几点', '哪里', '哪儿', '在哪', '谁', '哪个', '哪些', '哪位', '多少', '几个', '几次', '几天', '几年', '多久', '多长时间', '多大'],
+  kapaliIfade: ['什么时候', '几点', '多久', '多长时间', '多少', '几次', '多大', '叫什么名字', '贵姓'],
+  empati: ['我理解', '我能理解', '可以理解', '我明白', '我懂', '我能想象', '可以想象', '一定很难', '一定很不容易', '肯定很难', '肯定不容易', '真不容易', '不容易', '很辛苦', '辛苦了', '听起来',
+    '看起来你', '看起来您', '你似乎', '您似乎', '换句话说', '也就是说', '如果我理解得没错', '你的意思是', '您的意思是', '你感到', '您感到', '你觉得很', '您觉得很', '这很正常', '难怪', '很抱歉听到',
+    '我很遗憾', '我很抱歉', '压力很大', '让人疲惫', '让人沮丧', '我在听', '你经历了很多', '您经历了很多'],
+  duygu: ['难过', '伤心', '生气', '愤怒', '担心', '焦虑', '紧张', '疲惫', '害怕', '恐惧', '沮丧', '无助', '受伤', '孤独', '羞愧', '丢脸', '失望', '困惑', '不安'],
+  onay: ['谢谢你', '谢谢您', '谢谢', '感谢', '多谢', '我很感激', '做得好', '做得很好', '很勇敢', '需要勇气', '你做得对', '您做得对', '你已经尽力', '您已经尽力', '不是你的错', '不是您的错', '这很重要',
+    '非常重要', '很有价值', '好问题', '说得好'],
+  ozet: ['总结一下', '总的来说', '概括一下', '简单总结', '我来总结', '让我总结', '我理解的是', '如果我没理解错', '我确认一下', '确认一下我理解', '到目前为止你', '到目前为止您', '你刚才说', '您刚才说',
+    '回顾一下'],
+  yargi: ['你的错', '您的错', '都怪你', '怪你', '是你的责任', '不负责任', '懒', '粗心', '马虎', '疏忽', '荒唐', '胡说', '借口', '不可接受', '不能接受', '你怎么能', '您怎么能', '你怎么可以',
+    '你应该感到羞愧', '真丢人', '自私', '愚蠢', '笨', '傻', '你错了', '您错了', '你搞砸了', '你太夸张', '别抱怨', '不要抱怨', '你早该知道', '您早该知道', '你在想什么', '不专业', '无能', '可悲'],
+  tavsiye: ['我建议', '建议你', '建议您', '我的建议', '我推荐', '我劝你', '我劝您', '最好的办法', '你需要做的是', '您需要做的是', '如果我是你', '如果我是您', '换作是我'],
+  kapanis: ['再见', '下次见', '回头见', '改天见', '保重', '多保重', '谢谢你的时间', '谢谢您的时间', '感谢你的时间', '感谢您的时间', '谢谢你来', '谢谢您来', '下次会谈', '下一次', '下次', '下周',
+    '今天就到这里', '今天先到这', '祝你今天愉快', '祝您今天愉快', '祝你愉快', '周末愉快', '慢走']
+};
+PAKET.zh = {
+  L: L_ZH,
+  bitisik: true,
+  norm: t => (VS.dil ? VS.dil.sade(t) : String(t || '').toLowerCase()).replace(/？/g, '?').replace(/[^\p{L}\p{N}?\s]/gu, ' ').replace(/\s+/g, ' ').trim(),
+  isaret: sayIsaret,
+  evetHayir: (tk, n) => { const x = n.replace(/吗啡/g, ''); return (x.match(/吗/g) || []).length + (x.match(/(.)[不没]\1/g) || []).length; },
+  kapali: (tk, n, bas) => L_ZH.kapaliIfade.find(bas) || L_ZH.kapaliTam.find(bas) || null,
+  acik: (tk, n, bas) => {
+    const ifade = L_ZH.acikIfade.find(bas);
+    if (ifade) return ifade;
+    const t = n.replace(/什么时候|叫什么|什么名字|几点|多久/g, ' ');
+    for (const w of ['为什么', '为啥', '怎么样', '怎么', '如何', '怎样', '什么']) {
+      for (let i = t.indexOf(w); i >= 0; i = t.indexOf(w, i + 1)) {
+        const sonra = t.slice(i + w.length, i + w.length + 2), once = t.slice(Math.max(0, i - 1), i);
+        if (['为什么', '为啥', '怎么'].includes(w) && /^(没|不|能|可以|会)/.test(sonra)) continue;
+        if (w === '什么' && /[有没些]/.test(once) && /吗/.test(t)) continue;
+        return w;
+      }
+    }
+    return null;
+  },
+  suclayici: (tk, n) => /(为什么|为啥)[^?\s]{0,4}(没有|没)/.test(n) || /(为什么|为啥)(你|您|他|她|你们)?不(?!试|考虑|妨)/.test(n) || /(你|您)怎么(能|可以)/.test(n) || /怎么(没|不早)/.test(n),
+  tavsiye: (tk, n) => {
+    const m = n.match(/(你|您|你们)(应该|应当|必须|最好|一定要)|(建议|最好)(你|您)|为什么不(试|考虑)|不妨/);
+    if (!m) return '';
+    const sonra = n.slice(m.index + m[0].length, m.index + m[0].length + 1);
+    if (/^(应该|应当)$/.test(m[2] || '') && /[很挺是]/.test(sonra)) return '';
+    return m[0];
+  },
+  kendini: (tk, n) => /(我是|我叫|我的名字)/.test(n),
+  olumsuz: (nn, i) => /[不没别非无]/.test(nn.slice(Math.max(0, i - 3), i)),
+  uzunluk: n => Math.round(n.replace(/\s/g, '').length / 2)
+};
+
+/* ---------------- Japonca ---------------- */
+const L_JA = {
+  selam: ['こんにちは', 'こんばんは', 'おはようございます', 'はじめまして', '初めまして', 'ようこそ', 'よろしくお願いします', 'よろしくお願いいたします', 'お会いできて', 'と申します', '担当の'],
+  gizlilik: ['秘密は守ります', '秘密を守ります', '秘密は守られ', '守秘義務', 'プライバシー', 'ここだけの話', 'ここでの話は', '誰にも言いません', '誰にも話しません', '他の人には言いません', '外には漏らしません',
+    'ここは安全です', '安心してください', '安心して話して', '心配しないでください', '心配しないで', '責めるつもりはありません', '責めるためではありません', '誰かを責める', '評価するつもりはありません',
+    '判断するつもりはありません'],
+  izin: ['伺ってもいいですか', '伺ってもよろしいですか', 'お聞きしてもいいですか', 'お聞きしてもよろしいですか', '聞いてもいいですか', '聞いてもいい', 'お尋ねしてもよろしいですか', '質問してもいいですか',
+    '質問してもよろしいですか', 'お時間よろしいですか', '少しお時間', 'お話ししてもいいですか', '話してもいいですか', 'よろしければ', '差し支えなければ', 'もしよければ'],
+  acikTam: ['なぜ', 'どうして', 'どのように', 'どう', '何', 'なに', 'どんな'],
+  acikIfade: ['教えてください', '教えていただけますか', '教えてもらえますか', '教えていただけませんか', '教えてくれる', '教えて', '聞かせてください', '聞かせて', '話してください', '話していただけますか',
+    '詳しく', 'もう少し', '説明してください', '説明していただけますか', '何があったのですか', '何があったんですか', '何がありましたか', '何があった', 'どうしましたか', 'どうされましたか', 'どうしたの',
+    'どう思いますか', 'どう思う', 'どう感じ', 'どんな気持ち', 'いかがですか', '最近どうですか', '気になること', '心配なこと', '他に何か', 'ほかに何か', '理解したい', '知りたい'],
+  kapaliTam: ['いつ', 'どこ', '誰', 'だれ', 'どれ', 'どちら', 'どの', '何時', '何歳', 'いくつ', 'いくら', '何回', '何日', '何年', '何人', 'どのくらい', 'どれくらい'],
+  kapaliIfade: ['いつから', '何時に', 'どのくらい', 'どれくらい', '何回', '何歳', 'お名前は', '名前は'],
+  empati: ['わかります', '分かります', 'お気持ちはわかります', 'お気持ちは分かります', '気持ちはわかる', '理解できます', '想像できます', '大変でしたね', '大変ですね', '大変だったね', 'つらかったですね',
+    '辛かったですね', 'つらかったね', 'つらいですね', '辛いですね', 'つらいよね', '苦しかったですね', '難しいですね', '不安ですよね', '心配ですよね', '無理もありません', '無理もない', '当然です', '言い換えると',
+    'ということですね', 'と感じているのですね', 'と感じているんですね', 'とおっしゃるのですね', 'お察しします', '聞いています', 'お話を聞いて', 'ご苦労', '残念です', 'お気の毒'],
+  duygu: ['悲し', '寂し', '怒', '腹が立', '心配', '不安', '緊張', '疲れ', '怖', '恐', '落ち込', '無力', '傷つ', '孤独', '恥ずかし', '失望', 'がっかり', '混乱', '戸惑'],
+  onay: ['ありがとうございます', 'ありがとう', '感謝します', '感謝しています', '助かります', 'よく頑張りました', 'よく頑張って', '頑張りましたね', 'よくやりました', '勇気', '正しい判断',
+    'あなたのせいではありません', 'あなたのせいじゃない', '大切なこと', '大事なこと', '重要なこと', 'いい質問', '良い質問', 'よい質問', '話してくれて', '話してくださって'],
+  ozet: ['まとめると', '要約すると', '整理すると', '整理させてください', '確認させてください', '確認しますと', '私の理解では', 'これまでのお話', 'ここまでのお話', 'これまでのところ', 'つまり'],
+  yargi: ['あなたのせい', 'あなたの責任', '自業自得', '無責任', '怠け', 'いい加減', '不注意', 'ばか', '馬鹿', 'くだらない', '言い訳', '許されない', '受け入れられない', '恥ずかしくないのですか',
+    '恥を知りなさい', '自分勝手', 'わがまま', '愚か', '間違っています', '大げさ', '文句を言わない', '知っておくべき', '何を考えていた', 'プロ意識', '無能', '情けない'],
+  tavsiye: ['私のアドバイス', 'アドバイスすると', 'おすすめします', 'お勧めします', '勧めます', '私があなたなら', '私なら', '一番いいのは'],
+  kapanis: ['さようなら', 'またお会いしましょう', 'また会いましょう', 'また来週', 'お大事に', 'お気をつけて', 'お時間をいただき', 'お時間をありがとう', '来てくださって', '来てくれてありがとう', '次回',
+    '今日はここまで', '本日はここまで', '失礼します', 'それではまた', 'またね']
+};
+/* Japoncada soru, soru işaretiyle ya da cümle sonundaki "か" ile kurulur; sözcük sınırı olmadığından kalıplar metnin içinde aranır */
+const jaCumleler = m => String(m || '').split(/(?<=[。！？!?\n])/).map(x => x.trim()).filter(Boolean);
+const jaSoruMu = c => /[?？]\s*$/.test(c) || /(か|かな|かね|でしょうか)[。．.!！\s]*$/.test(c);
+const JA_SORU_SOZ = /なぜ|どうして|どう(?!ぞ|も|か|せ)|どの|どんな|何(?!か|も|でも|とか|より)|なに(?!か|も)|いつ(?!も)|どこ(?!か)|誰(?!か|も)|だれ(?!か|も)|どれ|どちら|いくつ|いくら/;
+/* Sadeleştirilmiş metinde aranan kalıplar aynı sadeleştirmeden geçirilir (Kanji karakterlerinin bir kısmı tek biçime indirilir) */
+const jr = x => new RegExp(VS.dil ? VS.dil.sade(x) : x);
+const JA_SUC = [jr('(なぜ|どうして|なんで)[^?]{0,24}(なかった|ませんでした)'), jr('(どうして|なぜ|なんで)そんな(こと|ふうに)'),
+  jr('(なぜ|どうして|なんで)[^?]{0,24}(しない|やらない|守らない|聞かない|言わない|なさらない)(の|んですか|のですか|んだ)')];
+const JA_TAV = jr('(べきです|べきだ|べき|ほうがいいです|方がいいです|ほうがいい|方がいい|しなさい|なければなりません|なければいけません|なくてはいけません|ないといけない|たらどうですか|てはどうですか|てはいかがですか|ことをおすすめ|ことをお勧め)');
+const JA_KEND = jr('(私は|わたしは|僕は|ぼくは|と申します|私の名前|担当の)');
+const JA_OLUMSUZ = jr('^.{0,5}(ない|なかっ|ません|ず)'), JA_ONEK = jr('[非無不未]$');
+PAKET.ja = {
+  L: L_JA,
+  bitisik: true,
+  norm: t => (VS.dil ? VS.dil.sade(t) : String(t || '').toLowerCase()).replace(/？/g, '?').replace(/[^\p{L}\p{M}\p{N}?\s]/gu, ' ').replace(/\s+/g, ' ').trim(),
+  isaret: m => jaCumleler(m).filter(jaSoruMu).length,
+  evetHayir: (tk, n, m) => jaCumleler(m).filter(c => jaSoruMu(c) && !JA_SORU_SOZ.test(c)).length,
+  kapali: (tk, n, bas, isaret, m) => {
+    const ifade = L_JA.kapaliIfade.find(bas);
+    if (ifade) return ifade;
+    for (const c of jaCumleler(m).filter(jaSoruMu)) {
+      const w = c.match(/いつ(?!も|か|でも)|どこ(?!か|でも|も)|誰(?!か|も|でも)|だれ(?!か|も)|どれ(?!も|か)|どちら(?!も|か|でも)|何(?:時|歳|回|日|年|人|度|分|か月|週間)|いくつ|いくら|どのくらい|どれくらい|どの(?!よう)/);
+      if (w) return w[0];
+    }
+    return null;
+  },
+  acik: (tk, n, bas, isaret, kapali, m) => {
+    const ifade = L_JA.acikIfade.find(bas);
+    if (ifade) return ifade;
+    for (const c of jaCumleler(m).filter(jaSoruMu)) {
+      const w = c.match(/なぜ|どうして|どのように|どんな|どう(?!ぞ|も|か|せ)|何(?!時|歳|回|日|年|人|度|分|月|週|か|も|でも|とか|より)|なに(?!か|も)/);
+      if (w) return w[0];
+    }
+    return null;
+  },
+  suclayici: (tk, n) => JA_SUC.some(re => re.test(n)),
+  tavsiye: (tk, n) => {
+    const m = n.match(JA_TAV);
+    return m ? m[0] : '';
+  },
+  kendini: (tk, n) => JA_KEND.test(n),
+  olumsuz: (nn, i, p) => JA_OLUMSUZ.test(nn.slice(i + p.length, i + p.length + 10)) || JA_ONEK.test(nn.slice(Math.max(0, i - 1), i)),
+  uzunluk: n => Math.round(n.replace(/\s/g, '').length / 2.5)
+};
+
+/* ---------------- Hintçe ---------------- */
+const L_HI = {
+  selam: ['नमस्ते', 'नमस्कार', 'हैलो', 'हेलो', 'हाय', 'सुप्रभात', 'शुभ प्रभात', 'शुभ संध्या', 'आपसे मिलकर खुशी', 'आपसे मिलकर अच्छा', 'मेरा नाम', 'मैं डॉक्टर', 'मैं आपका', 'मैं आपकी',
+    'स्वागत है', 'आपका स्वागत'],
+  gizlilik: ['गोपनीय', 'गोपनीयता', 'हमारे बीच रहेगी', 'हमारे बीच रहेगा', 'हमारे बीच', 'मैं किसी को नहीं बताऊंगा', 'मैं किसी को नहीं बताऊंगी', 'किसी को नहीं बताऊंगा', 'किसी को नहीं बताऊंगी',
+    'किसी को पता नहीं चलेगा', 'आप यहां सुरक्षित', 'तुम यहां सुरक्षित', 'आप सुरक्षित हैं', 'चिंता मत कीजिए', 'चिंता मत करो', 'चिंता न करें', 'घबराइए मत', 'मैं आपको जज नहीं',
+    'मैं आपको दोष देने नहीं', 'मैं दोष देने नहीं', 'दोष देने के लिए नहीं', 'मैं किसी को दोष नहीं'],
+  izin: ['क्या मैं पूछ सकता', 'क्या मैं पूछ सकती', 'क्या मैं आपसे पूछ', 'क्या मैं आपसे कुछ पूछ', 'क्या मैं कुछ पूछ', 'मैं पूछ सकता हूं', 'मैं पूछ सकती हूं', 'अगर आपको बुरा न लगे', 'अगर आप बुरा न मानें',
+    'आपकी अनुमति से', 'आपकी इजाज़त से', 'क्या आपके पास कुछ समय', 'क्या आपके पास थोड़ा समय', 'क्या हम बात कर सकते', 'क्या हम थोड़ी देर बात', 'हम बात कर सकते', 'क्या अभी बात करना ठीक'],
+  acikTam: ['क्यों', 'कैसे', 'कैसा', 'कैसी', 'क्या'],
+  acikIfade: ['बताइए', 'बताइये', 'बताओ', 'बताएं', 'बताएंगे', 'बता सकते', 'बता सकती', 'मुझे बताइए', 'मुझे बताओ', 'समझाइए', 'समझाओ', 'वर्णन कीजिए', 'विस्तार से', 'क्या हुआ',
+    'क्या हो रहा है', 'क्या चल रहा है', 'आप क्या सोचते', 'आप क्या सोचती', 'आपको क्या लगता', 'तुम्हें क्या लगता', 'आप कैसा महसूस', 'आप कैसे महसूस', 'तुम कैसा महसूस', 'आप कैसे हैं', 'तुम कैसे हो',
+    'कैसा चल रहा', 'कैसा लगा', 'कैसा लग रहा', 'आपको किस बात की चिंता', 'आपको क्या परेशान', 'और क्या', 'किस तरह', 'मुझे समझने में मदद', 'मैं समझना चाहता', 'मैं समझना चाहती',
+    'मैं जानना चाहता', 'मैं जानना चाहती'],
+  kapaliTam: ['कब', 'कहां', 'कहाँ', 'कौन', 'किसने', 'किसको', 'किसे', 'कौनसा', 'कौनसी', 'कितना', 'कितनी', 'कितने'],
+  kapaliIfade: ['कितने समय से', 'कब से', 'कितनी बार', 'कितने दिन', 'कितने साल', 'कितनी उम्र', 'कितने बजे', 'आपका नाम क्या', 'तुम्हारा नाम क्या', 'आपकी उम्र क्या', 'कौन सा', 'कौन सी'],
+  empati: ['मैं समझता हूं', 'मैं समझती हूं', 'मैं समझ सकता', 'मैं समझ सकती', 'समझ सकता हूं', 'समझ सकती हूं', 'मैं समझ रहा', 'मैं समझ रही', 'समझ में आता है', 'समझ में आती', 'मैं कल्पना कर सकता',
+    'मैं कल्पना कर सकती', 'यह मुश्किल होगा', 'यह कठिन होगा', 'बहुत मुश्किल रहा', 'बहुत मुश्किल रही', 'बहुत कठिन रहा', 'बहुत कठिन रही', 'आसान नहीं', 'लगता है आप', 'ऐसा लगता है',
+    'आप महसूस कर रहे', 'आप महसूस कर रही', 'दूसरे शब्दों में', 'यानी आप', 'अगर मैं सही समझ', 'यह स्वाभाविक है', 'मुझे दुख है', 'मुझे खेद है', 'मुझे अफ़सोस है', 'बहुत बोझ', 'थका देने वाला',
+    'निराशाजनक', 'तनावपूर्ण', 'मैं आपकी बात सुन रहा', 'मैं आपकी बात सुन रही', 'आप बहुत कुछ झेल'],
+  duygu: ['उदास', 'दुखी', 'नाराज़', 'गुस्सा', 'परेशान', 'चिंतित', 'घबराए', 'घबराई', 'बेचैन', 'थके', 'थकी', 'निराश', 'तनाव', 'बेबस', 'आहत', 'अकेला', 'अकेली', 'अकेलापन', 'शर्मिंदा', 'उलझन'],
+  onay: ['धन्यवाद', 'शुक्रिया', 'बहुत धन्यवाद', 'आपका धन्यवाद', 'मैं आभारी', 'आभार', 'बहुत अच्छा', 'शाबाश', 'अच्छा किया', 'आपने अच्छा किया', 'आपने सही किया', 'हिम्मत की बात', 'साहस',
+    'बहादुर', 'आप पूरी कोशिश कर रहे', 'आप पूरी कोशिश कर रही', 'आपकी गलती नहीं', 'तुम्हारी गलती नहीं', 'यह बहुत ज़रूरी', 'यह बहुत महत्वपूर्ण', 'यह महत्वपूर्ण', 'अच्छा सवाल'],
+  ozet: ['संक्षेप में', 'सारांश में', 'कुल मिलाकर', 'मैं सारांश', 'मुझे सारांश', 'अगर मैं सही समझा', 'अगर मैं सही समझी', 'मैं ठीक से समझ', 'तो आप कह रहे हैं', 'तो आप कह रही हैं',
+    'अब तक आपने बताया', 'जो मैंने सुना', 'मैं दोहरा दूं', 'एक बार दोहरा'],
+  yargi: ['आपकी गलती', 'तुम्हारी गलती', 'आपकी ही गलती', 'आप ज़िम्मेदार हैं', 'तुम ज़िम्मेदार हो', 'आप दोषी', 'तुम दोषी', 'गैरज़िम्मेदार', 'गैर ज़िम्मेदार', 'लापरवाह', 'लापरवाही', 'आलसी',
+    'बेवकूफ़', 'मूर्ख', 'बकवास', 'बहाना', 'बहाने', 'अस्वीकार्य', 'आप ऐसा कैसे कर सकते', 'तुम ऐसा कैसे कर सकते', 'आपको शर्म आनी चाहिए', 'तुम्हें शर्म आनी चाहिए', 'शर्म की बात', 'स्वार्थी',
+    'आप गलत हैं', 'तुम गलत हो', 'आपने गलत किया', 'तुमने गलत किया', 'शिकायत करना बंद', 'आपको पता होना चाहिए था', 'तुम्हें पता होना चाहिए था', 'आप क्या सोच रहे थे', 'तुम क्या सोच रहे थे',
+    'गैर पेशेवर', 'अक्षम', 'नाकाबिल'],
+  tavsiye: ['मेरी सलाह', 'मैं सलाह देता', 'मैं सलाह देती', 'मैं सुझाव देता', 'मैं सुझाव देती', 'मेरा सुझाव', 'सबसे अच्छा होगा', 'सबसे अच्छा यह', 'अगर मैं आपकी जगह होता', 'अगर मैं आपकी जगह होती',
+    'आपकी जगह मैं होता', 'आपकी जगह मैं होती'],
+  kapanis: ['नमस्ते फिर मिलेंगे', 'अलविदा', 'फिर मिलेंगे', 'फिर मिलते हैं', 'जल्द मिलेंगे', 'अपना ख्याल रखिए', 'अपना ध्यान रखिए', 'अपना ख्याल रखना', 'समय देने के लिए धन्यवाद',
+    'आने के लिए धन्यवाद', 'अगला सत्र', 'अगली बार', 'अगले हफ्ते', 'अगली मुलाकात', 'आज के लिए इतना ही', 'आज के लिए बस', 'आपका दिन शुभ', 'शुभ दिन', 'शुभ रात्रि']
+};
+PAKET.hi = {
+  L: L_HI,
+  norm: t => String(t || '').normalize('NFD').replace(/[\u093c\u200c\u200d]/g, '').normalize('NFC').replace(/\u0901/g, '\u0902').toLowerCase().replace(/[।॥]/g, ' ')
+    .replace(/[^\p{L}\p{M}\p{N}?\s]/gu, ' ').replace(/\?/g, ' ? ').replace(/\s+/g, ' ').trim(),
+  isaret: sayIsaret,
+  evetHayir: (tk, n, m) => String(m).split(/[।?!.\n]+/).filter(x => /^क्या /.test(PAKET.hi.norm(x) + ' ')).length,
+  kapali: (tk, n, bas, isaret, m) => L_HI.kapaliIfade.find(bas) || (() => {
+    const parca = isaret > 0 ? soruParcalari(m, PAKET.hi) : [n];
+    for (const c of parca) { const x = c.split(' ').find(y => L_HI.kapaliTam.includes(y)); if (x) return x; }
+    return null;
+  })(),
+  acik: (tk, n, bas, isaret, kapali, m) => {
+    const ifade = L_HI.acikIfade.find(bas);
+    if (ifade) return ifade;
+    const parca = isaret > 0 ? soruParcalari(m, PAKET.hi) : [n];
+    for (const c of parca) {
+      const w = c.split(' ');
+      for (let i = 0; i < w.length; i++) {
+        const x = w[i], s = w[i + 1] || '';
+        if (x === 'क्यों') { if (s === 'नहीं' || s === 'न') continue; return x; }
+        if (x === 'कैसे' || x === 'कैसा' || x === 'कैसी') { if (/ऐसा/.test(c) && /कर (सकते|सकती|सके)/.test(c)) continue; return x; }
+        if (x === 'क्या' && i > 0) return x;
+      }
+    }
+    return null;
+  },
+  suclayici: (tk, n) => /क्यों नहीं (\S+ ){0,2}(किया|की|किए|किये|लिया|ली|लिए|गए|गई|गया|बताया|बताई|बताए|आए|आई|आया|दिया|दी|दिए|कहा|सोचा|पूछा|खाई|खाया|पी|पिया|सुना|सुनी|माना|मानी)( |$)/.test(n)
+    || (/(^| )(आपने|तुमने|उसने|उन्होंने)( |$)/.test(n) && /क्यों नहीं/.test(n))
+    || (/(^| )(आप|तुम)( |$)/.test(n) && /क्यों नहीं (\S+ ){0,2}(करते|करती|मानते|मानती|सुनते|सुनती|लेते|लेती)( |$)/.test(n) && !/(कोशिश|प्रयास)/.test(n))
+    || /(आप|तुम) ऐसा कैसे कर (सकते|सकती|सके)/.test(n),
+  tavsiye: (tk, n) => {
+    const m = n.match(/\S+(ना|नी|ने) चाहिए/) || n.match(/(आपको|तुम्हें|तुमको) (\S+ ){0,3}(करना|लेना|जाना) (होगा|होगी|पडेगा|पडेगी)/) || n.match(/क्यों नहीं (\S+ )?(कोशिश|प्रयास)/);
+    return m ? m[0] : '';
+  },
+  kendini: (tk, n) => /(^| )(मैं|मेरा नाम)( |$)/.test(n),
+  olumsuz: (nn, i, p) => onceki(nn, i, 2).some(w => ['न', 'नहीं', 'मत'].includes(w)) || nn.slice(i + 1 + p.length).trim().split(/\s+/).slice(0, 2).includes('नहीं')
+};
+
+/* Sözlük kalıpları paketin sadeleştirme kuralıyla aynı biçime indirilir */
+for (const d of ['fr', 'de', 'it', 'ru', 'zh', 'ja', 'hi']) {
+  const P = PAKET[d];
+  for (const k of Object.keys(P.L)) P.L[k] = [...new Set(P.L[k].map(x => P.norm(x)))].filter(Boolean);
+}
+
+/* ---------------- Sentetik öğrenci cümleleri ---------------- */
+const SC = VS.SENTETIK;
+SC.fr = {
+  tanisma: (k, r) => `Bonjour, je suis ${r}. Pouvons-nous parler un moment ?`, tanisma_kisa: (k, r) => `Bonjour, je suis ${r}.`, tanisma_kendisi: () => 'Bonjour, j’aimerais vous consulter à propos de quelque chose.',
+  gizlilik: () => 'Ce dont nous parlons ici reste entre nous.',
+  konu_acik: (k, r, f) => f(`Peux-tu me parler un peu de ${k} ?`, `Pouvez-vous me parler un peu de ${k} ?`),
+  konu_acik2: (k, r, f) => f(`Qu’est-ce qui s’est passé avec ${k} ? Peux-tu me raconter ?`, `Qu’est-ce qui s’est passé avec ${k} ? Pouvez-vous me raconter ?`),
+  konu_kapali: k => `Y a-t-il un problème avec ${k} ?`, konu_neler: k => `Que se passe-t-il avec ${k} ?`,
+  empati: (k, r, f) => f('J’ai l’impression que cette situation est très dure pour toi.', 'J’ai l’impression que cette situation est très dure pour vous.'),
+  yargi: () => 'C’est très irresponsable.', yargi2: () => 'C’est vraiment irresponsable.',
+  ipucu: (k, r, f) => f(`J’ai remarqué ${k} ici, peux-tu m’en parler ?`, `J’ai remarqué ${k} ici, pouvez-vous m’en parler ?`),
+  bilgi_acik: (k, r, f) => f(`Peux-tu me raconter ce que tu as vécu avec ${k} ?`, `Pouvez-vous me raconter ce que vous avez vécu avec ${k} ?`),
+  bilgi_neler: k => `Qu’est-ce qui se passe avec ${k} ?`,
+  bilgi_peki: (k, r, f) => f(`Et ${k}, peux-tu m’en dire un peu plus ?`, `Et ${k}, pouvez-vous m’en dire un peu plus ?`),
+  onay: (k, r, f) => f('Merci de partager tout cela, je te comprends.', 'Merci de partager tout cela, je vous comprends.'),
+  suclama: (k, r, f) => f(`Pourquoi tu ne m’as pas parlé de ${k} avant ?`, `Pourquoi ne m’avez-vous pas parlé de ${k} plus tôt ?`),
+  geri_don: k => `Pouvons-nous revenir un instant sur ${k} ?`,
+  kapanis: () => 'Merci d’avoir partagé tout cela, à la prochaine.', kapanis_kisa: () => 'Merci, à la prochaine.',
+  var_mi: k => `Il y a ${k} ?`, neden_yapmiyor: (k, r, f) => f('Pourquoi tu ne fais pas ce qu’on te dit ?', 'Pourquoi ne faites-vous pas ce qu’on vous dit ?'),
+  cozum: (k, r, f) => f('Tu dois trouver une solution tout de suite.', 'Vous devez trouver une solution tout de suite.'),
+  neden_duzeltmedin: (k, r, f) => f(`Pourquoi tu n’as pas réglé ${k} ?`, `Pourquoi n’avez-vous pas réglé ${k} ?`),
+  kisaca: (k, r, f) => f(`Tu peux me dire quelque chose sur ${k}, rapidement ?`, `Vous pouvez me dire quelque chose sur ${k}, rapidement ?`)
+};
+SC.de = {
+  tanisma: (k, r) => `Guten Tag, ich bin ${r}. Können wir kurz sprechen?`, tanisma_kisa: (k, r) => `Guten Tag, ich bin ${r}.`, tanisma_kendisi: () => 'Guten Tag, ich möchte Sie gern um Rat fragen.',
+  gizlilik: () => 'Was wir hier besprechen, bleibt unter uns.',
+  konu_acik: (k, r, f) => f(`Kannst du mir ein wenig über ${k} erzählen?`, `Können Sie mir ein wenig über ${k} erzählen?`),
+  konu_acik2: (k, r, f) => f(`Was ist mit ${k} los? Kannst du es mir erzählen?`, `Was ist mit ${k} los? Können Sie es mir erzählen?`),
+  konu_kapali: k => `Gibt es ein Problem mit ${k}?`, konu_neler: k => `Was ist mit ${k} los?`,
+  empati: (k, r, f) => f('Ich habe den Eindruck, dass dich diese Situation sehr belastet.', 'Ich habe den Eindruck, dass Sie diese Situation sehr belastet.'),
+  yargi: () => 'Das ist sehr verantwortungslos.', yargi2: () => 'Das ist wirklich verantwortungslos.',
+  ipucu: (k, r, f) => f(`Mir ist hier etwas aufgefallen (${k}). Kannst du mir davon erzählen?`, `Mir ist hier etwas aufgefallen (${k}). Können Sie mir davon erzählen?`),
+  bilgi_acik: (k, r, f) => f(`Kannst du mir erzählen, was du mit ${k} erlebt hast?`, `Können Sie mir erzählen, was Sie mit ${k} erlebt haben?`),
+  bilgi_neler: k => `Was ist mit ${k}?`,
+  bilgi_peki: (k, r, f) => f(`Und ${k}? Kannst du mir etwas mehr darüber sagen?`, `Und ${k}? Können Sie mir etwas mehr darüber sagen?`),
+  onay: (k, r, f) => f('Danke, dass du das erzählst, ich verstehe dich.', 'Danke, dass Sie das erzählen, ich verstehe Sie.'),
+  suclama: (k, r, f) => f(`Warum hast du ${k} nicht früher erwähnt?`, `Warum haben Sie ${k} nicht früher erwähnt?`),
+  geri_don: k => `Können wir noch einmal auf ${k} zurückkommen?`,
+  kapanis: (k, r, f) => f('Danke, dass du das geteilt hast. Bis zum nächsten Mal.', 'Danke, dass Sie das geteilt haben. Bis zum nächsten Mal.'), kapanis_kisa: () => 'Danke, bis zum nächsten Mal.',
+  var_mi: k => `Gibt es ${k}?`, neden_yapmiyor: (k, r, f) => f('Warum machst du nicht, was man dir sagt?', 'Warum machen Sie nicht, was man Ihnen sagt?'),
+  cozum: (k, r, f) => f('Du musst sofort eine Lösung finden.', 'Sie müssen sofort eine Lösung finden.'),
+  neden_duzeltmedin: (k, r, f) => f(`Warum hast du ${k} nicht in Ordnung gebracht?`, `Warum haben Sie ${k} nicht in Ordnung gebracht?`),
+  kisaca: (k, r, f) => f(`Kannst du kurz etwas zu ${k} sagen?`, `Können Sie kurz etwas zu ${k} sagen?`)
+};
+SC.it = {
+  tanisma: (k, r) => `Buongiorno, sono ${r}. Possiamo parlare un momento?`, tanisma_kisa: (k, r) => `Buongiorno, sono ${r}.`, tanisma_kendisi: () => 'Buongiorno, vorrei chiederle un consiglio.',
+  gizlilik: () => 'Quello di cui parliamo qui resta tra noi.',
+  konu_acik: (k, r, f) => f(`Mi racconti un po’ di ${k}?`, `Mi può raccontare un po’ di ${k}?`),
+  konu_acik2: (k, r, f) => f(`Cosa sta succedendo con ${k}? Me lo racconti?`, `Cosa sta succedendo con ${k}? Me lo può raccontare?`),
+  konu_kapali: k => `C’è qualche problema con ${k}?`, konu_neler: k => `Cosa succede con ${k}?`,
+  empati: (k, r, f) => f('Ho l’impressione che questa situazione ti pesi molto.', 'Ho l’impressione che questa situazione le pesi molto.'),
+  yargi: () => 'È molto irresponsabile.', yargi2: () => 'Questo è davvero irresponsabile.',
+  ipucu: (k, r, f) => f(`Ho notato ${k} qui, me ne parli?`, `Ho notato ${k} qui, me ne può parlare?`),
+  bilgi_acik: (k, r, f) => f(`Mi racconti cosa hai vissuto con ${k}?`, `Mi può raccontare cosa ha vissuto con ${k}?`),
+  bilgi_neler: k => `Cosa succede con ${k}?`,
+  bilgi_peki: (k, r, f) => f(`E ${k}? Me ne parli un po’?`, `E ${k}? Me ne può parlare un po’?`),
+  onay: (k, r, f) => f('Grazie di avermelo detto, ti capisco.', 'Grazie di avermelo detto, la capisco.'),
+  suclama: (k, r, f) => f(`Perché non mi hai parlato prima di ${k}?`, `Perché non mi ha parlato prima di ${k}?`),
+  geri_don: k => `Possiamo tornare un momento su ${k}?`,
+  kapanis: () => 'Grazie per aver condiviso, alla prossima.', kapanis_kisa: () => 'Grazie, alla prossima.',
+  var_mi: k => `C’è ${k}?`, neden_yapmiyor: (k, r, f) => f('Perché non fai quello che ti si dice?', 'Perché non fa quello che le si dice?'),
+  cozum: (k, r, f) => f('Devi trovare subito una soluzione.', 'Deve trovare subito una soluzione.'),
+  neden_duzeltmedin: (k, r, f) => f(`Perché non hai sistemato ${k}?`, `Perché non ha sistemato ${k}?`),
+  kisaca: (k, r, f) => f(`Mi dici qualcosa su ${k}, velocemente?`, `Mi dica qualcosa su ${k}, velocemente?`)
+};
+SC.ru = {
+  tanisma: (k, r) => `Здравствуйте, я ${r}. Можем поговорить минутку?`, tanisma_kisa: (k, r) => `Здравствуйте, я ${r}.`, tanisma_kendisi: () => 'Здравствуйте, мне нужно с вами посоветоваться.',
+  gizlilik: () => 'Всё, о чём мы здесь говорим, останется между нами.',
+  konu_acik: (k, r, f) => f(`Расскажи, пожалуйста, немного на тему «${k}».`, `Расскажите, пожалуйста, немного на тему «${k}».`),
+  konu_acik2: (k, r, f) => f(`Что происходит в связи с темой «${k}»? Расскажешь?`, `Что происходит в связи с темой «${k}»? Расскажете?`),
+  konu_kapali: k => `Есть ли проблемы, связанные с темой «${k}»?`, konu_neler: k => `Что происходит с темой «${k}»?`,
+  empati: (k, r, f) => f('Мне кажется, тебе сейчас очень тяжело.', 'Мне кажется, вам сейчас очень тяжело.'),
+  yargi: () => 'Это очень безответственно.', yargi2: () => 'Это просто безответственно.',
+  ipucu: (k, r, f) => f(`Здесь бросается в глаза: ${k}. Расскажи об этом, пожалуйста.`, `Здесь бросается в глаза: ${k}. Расскажите об этом, пожалуйста.`),
+  bilgi_acik: (k, r, f) => f(`Расскажи, пожалуйста, подробнее про «${k}».`, `Расскажите, пожалуйста, подробнее про «${k}».`),
+  bilgi_neler: k => `Как обстоят дела с темой «${k}»?`,
+  bilgi_peki: (k, r, f) => f(`А «${k}»? Расскажи немного.`, `А «${k}»? Расскажите немного.`),
+  onay: (k, r, f) => f('Спасибо, что делишься, я тебя понимаю.', 'Спасибо, что делитесь, я вас понимаю.'),
+  suclama: k => `Почему вы раньше не сказали про «${k}»?`,
+  geri_don: k => `Можем вернуться к теме «${k}»?`,
+  kapanis: () => 'Спасибо за откровенность, до встречи.', kapanis_kisa: () => 'Спасибо, до встречи.',
+  var_mi: k => `Есть ${k}?`, neden_yapmiyor: (k, r, f) => f('Почему ты не делаешь то, что тебе говорят?', 'Почему вы не делаете то, что вам говорят?'),
+  cozum: (k, r, f) => f('Тебе нужно срочно найти решение.', 'Вам нужно срочно найти решение.'),
+  neden_duzeltmedin: k => `Почему вы не исправили ситуацию с «${k}»?`,
+  kisaca: k => `Можете коротко сказать про «${k}»?`
+};
+SC.zh = {
+  tanisma: (k, r) => `您好，我是${r}。我们可以聊一会儿吗？`, tanisma_kisa: (k, r) => `您好，我是${r}。`, tanisma_kendisi: () => '您好，我想向您咨询一件事。',
+  gizlilik: () => '我们在这里说的话只在我们之间。',
+  konu_acik: (k, r, f) => f(`能跟我说说${k}的情况吗？`, `您能跟我说说${k}的情况吗？`),
+  konu_acik2: k => `${k}方面发生了什么？能讲讲吗？`,
+  konu_kapali: k => `${k}方面有问题吗？`, konu_neler: k => `${k}方面情况怎么样？`,
+  empati: (k, r, f) => f('听起来这件事让你很难受。', '听起来这件事让您很难受。'),
+  yargi: () => '这太不负责任了。', yargi2: () => '这样做很不负责任。',
+  ipucu: (k, r, f) => f(`我注意到这里的${k}，能跟我说说吗？`, `我注意到这里的${k}，您能跟我说说吗？`),
+  bilgi_acik: (k, r, f) => f(`能跟我讲讲你在${k}方面的经历吗？`, `能跟我讲讲您在${k}方面的经历吗？`),
+  bilgi_neler: k => `${k}方面怎么样了？`,
+  bilgi_peki: (k, r, f) => f(`那${k}呢？能多说一点吗？`, `那${k}呢？您能多说一点吗？`),
+  onay: (k, r, f) => f('谢谢你愿意分享，我理解你。', '谢谢您愿意分享，我理解您。'),
+  suclama: (k, r, f) => f(`你为什么之前没提${k}？`, `您为什么之前没提${k}？`),
+  geri_don: k => `我们能再回到${k}这个话题吗？`,
+  kapanis: (k, r, f) => f('谢谢你的分享，下次见。', '谢谢您的分享，下次见。'), kapanis_kisa: () => '谢谢，下次见。',
+  var_mi: k => `有${k}吗？`, neden_yapmiyor: (k, r, f) => f('你为什么不按要求去做？', '您为什么不按要求去做？'),
+  cozum: (k, r, f) => f('你必须马上找到解决办法。', '您必须马上找到解决办法。'),
+  neden_duzeltmedin: (k, r, f) => f(`你为什么没有解决${k}的问题？`, `您为什么没有解决${k}的问题？`),
+  kisaca: k => `简单说一下${k}？`
+};
+SC.ja = {
+  tanisma: (k, r) => `こんにちは。私は${r}です。少しお話を伺ってもよろしいですか？`, tanisma_kisa: (k, r) => `こんにちは。私は${r}です。`,
+  tanisma_kendisi: () => 'こんにちは。ご相談したいことがあって来ました。',
+  gizlilik: () => 'ここでお話しいただいたことは、ここだけの話にします。',
+  konu_acik: (k, r, f) => f(`${k}のこと、少し教えてくれる？`, `${k}について、少し教えていただけますか？`),
+  konu_acik2: (k, r, f) => f(`${k}のことで何があったの？`, `${k}のことで何があったのですか？`),
+  konu_kapali: k => `${k}のことで問題はありますか？`, konu_neler: k => `${k}のことはどうですか？`,
+  empati: (k, r, f) => f('それはつらかったね。', 'それは大変でしたね。'),
+  yargi: () => 'それは無責任です。', yargi2: () => 'そんなやり方は無責任です。',
+  ipucu: (k, r, f) => f(`ここにある${k}が気になったんだけど、教えてくれる？`, `ここにある${k}が気になったのですが、教えていただけますか？`),
+  bilgi_acik: (k, r, f) => f(`${k}について、どんなことがあったか教えてくれる？`, `${k}について、どのようなご経験か教えていただけますか？`),
+  bilgi_neler: k => `${k}はどうなっていますか？`,
+  bilgi_peki: (k, r, f) => f(`${k}は？もう少し教えて。`, `${k}はいかがですか？もう少し詳しく教えてください。`),
+  onay: (k, r, f) => f('話してくれてありがとう。気持ちはわかるよ。', '話してくださってありがとうございます。お気持ちはわかります。'),
+  suclama: (k, r, f) => f(`どうして${k}のことを前に言わなかったの？`, `どうして${k}のことを前におっしゃらなかったのですか？`),
+  geri_don: k => `もう一度${k}の話に戻ってもいいですか？`,
+  kapanis: (k, r, f) => f('話してくれてありがとう。またね。', 'お話しいただきありがとうございました。また次回お会いしましょう。'), kapanis_kisa: () => 'ありがとうございました。また次回。',
+  var_mi: k => `${k}はありますか？`, neden_yapmiyor: (k, r, f) => f('どうして言われたとおりにしないの？', 'どうして言われたとおりになさらないのですか？'),
+  cozum: (k, r, f) => f('すぐに解決策を見つけないといけないよ。', 'すぐに解決策を見つけなければなりません。'),
+  neden_duzeltmedin: (k, r, f) => f(`どうして${k}の問題を直さなかったの？`, `どうして${k}の問題を直さなかったのですか？`),
+  kisaca: k => `${k}のこと、手短に言えますか？`
+};
+SC.hi = {
+  tanisma: (k, r) => `नमस्ते, मैं ${r} हूं। क्या हम थोड़ी देर बात कर सकते हैं?`, tanisma_kisa: (k, r) => `नमस्ते, मैं ${r} हूं।`, tanisma_kendisi: () => 'नमस्ते, मुझे आपसे एक बात पर राय लेनी है।',
+  gizlilik: () => 'यहां हम जो भी बात करेंगे, वह हमारे बीच रहेगी।',
+  konu_acik: (k, r, f) => f(`मुझे ${k} के बारे में थोड़ा बताओ।`, `मुझे ${k} के बारे में थोड़ा बताइए।`),
+  konu_acik2: (k, r, f) => f(`${k} को लेकर क्या हो रहा है? बताओ।`, `${k} को लेकर क्या हो रहा है? बताइए।`),
+  konu_kapali: k => `क्या ${k} को लेकर कोई समस्या है?`, konu_neler: k => `${k} को लेकर क्या चल रहा है?`,
+  empati: (k, r, f) => f('लगता है यह स्थिति तुम्हारे लिए बहुत मुश्किल रही है।', 'लगता है यह स्थिति आपके लिए बहुत मुश्किल रही है।'),
+  yargi: () => 'यह बहुत गैरज़िम्मेदाराना है।', yargi2: () => 'यह तो बिल्कुल लापरवाही है।',
+  ipucu: (k, r, f) => f(`यहां ${k} पर मेरा ध्यान गया, इसके बारे में बताओ।`, `यहां ${k} पर मेरा ध्यान गया, इसके बारे में बताइए।`),
+  bilgi_acik: (k, r, f) => f(`${k} को लेकर तुम्हारा अनुभव क्या रहा, बताओ।`, `${k} को लेकर आपका अनुभव क्या रहा, बताइए।`),
+  bilgi_neler: k => `${k} को लेकर क्या हो रहा है?`,
+  bilgi_peki: (k, r, f) => f(`और ${k}? थोड़ा और बताओ।`, `और ${k}? थोड़ा और बताइए।`),
+  onay: () => 'बताने के लिए धन्यवाद, आपकी बात समझ में आती है।',
+  suclama: (k, r, f) => f(`तुमने ${k} के बारे में पहले क्यों नहीं बताया?`, `आपने ${k} के बारे में पहले क्यों नहीं बताया?`),
+  geri_don: k => `क्या हम फिर से ${k} पर लौट सकते हैं?`,
+  kapanis: () => 'बताने के लिए धन्यवाद, अगली बार मिलते हैं।', kapanis_kisa: () => 'धन्यवाद, अगली बार मिलते हैं।',
+  var_mi: k => `क्या ${k} है?`, neden_yapmiyor: (k, r, f) => f('तुम कहा हुआ क्यों नहीं करते?', 'आप कहा हुआ क्यों नहीं करते?'),
+  cozum: (k, r, f) => f('तुम्हें तुरंत कोई हल निकालना चाहिए।', 'आपको तुरंत कोई हल निकालना चाहिए।'),
+  neden_duzeltmedin: (k, r, f) => f(`तुमने ${k} को ठीक क्यों नहीं किया?`, `आपने ${k} को ठीक क्यों नहीं किया?`),
+  kisaca: k => `${k} के बारे में जल्दी से कुछ कहेंगे?`
+};
+
+/* ---------------- Varsayılan karakter tepkileri (yetişkin: resmî, genç: gündelik söyleyiş) ---------------- */
+const B = VS.BANKALAR;
+B.fr = {
+  selam: {yetiskin: ['Bonjour, bienvenue.', 'Bonjour. Entrez, je vous en prie.'], genc: ['Salut.', 'Salut...']},
+  selam_konuk: {yetiskin: ['Bonjour.', 'Bonjour, merci.'], genc: ['Salut.', 'Bonjour...']},
+  gizlilik: {yetiskin: ['Ça m’aide de le savoir. Je peux parler un peu plus librement alors.', 'D’accord, je vous fais confiance.'], genc: ['Vous ne le direz vraiment à personne ?', 'D’accord... C’est bien.']},
+  izin: {yetiskin: ['Bien sûr, allez-y.', 'Je vous en prie, je vous écoute.'], genc: ['D’accord.', 'Allez-y.']},
+  empati_0: {yetiskin: ['(Marque une pause.) Oui... ce n’est pas facile.', 'Je ne sais pas, peut-être.'], genc: ['(Hausse les épaules.) Sans doute.', 'Je sais pas...']},
+  empati_1: {yetiskin: ['Oui, c’est ça. Ces derniers temps, tout me pèse.', 'Ça m’aide que vous le voyiez ainsi.'], genc: ['Ouais... enfin, un peu.', 'Personne ne m’avait jamais demandé ça comme ça.']},
+  empati_2: {yetiskin: ['Oui, vraiment. Ça me soulage de pouvoir le dire à quelqu’un.', 'Oui, c’est exactement ce que je ressens.'], genc: ['Ouais. C’est bien que quelqu’un comprenne.', 'Exactement. Je croyais que personne ne comprenait.']},
+  kapali: {yetiskin: ['Oui.', 'Non.', 'Je crois, oui.', 'Pas vraiment.'], genc: ['Ouais.', 'Non.', 'Je sais pas.', 'Bof.']},
+  acik_0: {yetiskin: ['Que voulez-vous que je vous dise. Il n’y a pas grand-chose à raconter.', 'Tout est normal, vraiment.'], genc: ['Je sais pas. Tout est normal.', 'Il y a rien à dire.']},
+  acik_1: {yetiskin: ['C’est un peu compliqué, en fait. Je ne sais pas par où commencer.', 'Certaines choses ne sont plus comme avant.'], genc: ['Enfin... c’est un peu compliqué.', 'Des choses ont changé, c’est tout.']},
+  acik_2: {yetiskin: ['En fait, il y a des choses que j’aimerais vous dire.', 'Pour être honnête, certaines choses me préoccupent.'], genc: ['En fait, il y a un truc que je voudrais dire.', 'Je crois que je peux vous le dire.']},
+  yargi: {yetiskin: ['Je n’ai pas aimé ce que vous venez de dire. Vous êtes là pour me juger ?', '(Se renfrogne.) Vous êtes comme tout le monde.'], genc: ['De toute façon, tout le monde me reproche tout.', '(Lève les yeux au ciel.) C’est ça, tout est de ma faute.']},
+  suclayici: {yetiskin: ['(Se met sur la défensive.) Je ne sais pas, c’est arrivé comme ça.', 'Vous n’arrêtez pas de demander pourquoi...'], genc: ['J’en sais rien !', 'Pourquoi, pourquoi... J’en sais rien.']},
+  tavsiye_erken: {yetiskin: ['C’est facile à dire. Si vous étiez à ma place...', 'Je sais déjà tout ça.'], genc: ['Tout le monde me dit ce que je dois faire.', 'Vous croyez que c’est facile ?']},
+  tavsiye: {yetiskin: ['Peut-être, je vais y réfléchir.', 'Je pourrais essayer, oui.'], genc: ['Peut-être... On verra.', 'Pourquoi pas.']},
+  coklu: {yetiskin: ['Attendez... À quelle question dois-je répondre ?', 'Ça fait beaucoup de questions.'], genc: ['Vous posez plein de questions.', 'Je réponds à laquelle ?']},
+  jargon: {yetiskin: ['Pardon, je n’ai pas compris ce mot.', 'Pourriez-vous l’expliquer plus simplement ?'], genc: ['Ça veut dire quoi ?', 'J’ai pas compris.']},
+  anlamadim: {yetiskin: ['Je n’ai pas bien compris. Que voulez-vous dire ?', 'Je ne sais pas trop comment répondre à ça.'], genc: ['Je comprends pas ce que vous voulez dire.', 'Hein ?']},
+  kapanis: {yetiskin: ['Très bien. Merci pour votre temps.', 'D’accord, au revoir.'], genc: ['OK. Au revoir.', 'D’accord.']},
+  tekrar: {yetiskin: ['Nous venons d’en parler.', 'Je vous l’ai déjà dit.'], genc: ['Je l’ai déjà dit.', 'Vous venez de le demander.']},
+  tekrar_bilgi: {yetiskin: ['Comme je vous l’ai dit, '], genc: ['Je vous l’ai dit, ']},
+  ozet: {yetiskin: ['Oui, vous avez bien compris.', 'Oui, c’est à peu près ça.'], genc: ['Ouais, c’est ça.', 'Mm-hm.']},
+  onay: {yetiskin: ['Merci, ça me fait du bien d’entendre ça.', 'Merci beaucoup.'], genc: ['Merci...', '(Sourit légèrement.)']},
+  beden_yukari: ['(Ses épaules se détendent un peu.)', '(Commence à vous regarder dans les yeux.)', '(S’adosse, sa voix s’adoucit.)'],
+  beden_asagi: ['(Croise les bras.)', '(Détourne le regard.)', '(Sa voix se durcit, ses réponses raccourcissent.)']
+};
+B.de = {
+  selam: {yetiskin: ['Guten Tag, willkommen.', 'Hallo. Kommen Sie herein.'], genc: ['Hallo.', 'Hi...']},
+  selam_konuk: {yetiskin: ['Guten Tag.', 'Hallo, danke.'], genc: ['Hallo.', 'Hi...']},
+  gizlilik: {yetiskin: ['Gut zu wissen. Dann kann ich etwas offener sprechen.', 'In Ordnung, darauf vertraue ich.'], genc: ['Sie sagen es wirklich niemandem?', 'Okay... Das ist gut.']},
+  izin: {yetiskin: ['Natürlich, fragen Sie.', 'Bitte, ich höre.'], genc: ['Okay.', 'Fragen Sie.']},
+  empati_0: {yetiskin: ['(Hält kurz inne.) Ja... es ist nicht leicht.', 'Ich weiß nicht, vielleicht.'], genc: ['(Zuckt mit den Schultern.) Schon möglich.', 'Weiß nicht...']},
+  empati_1: {yetiskin: ['Ja, so ist es. In letzter Zeit fällt mir alles schwer.', 'Es tut gut, dass Sie das so sehen.'], genc: ['Ja... also, irgendwie schon.', 'So hat mich noch nie jemand gefragt.']},
+  empati_2: {yetiskin: ['Ja, wirklich. Es erleichtert mich, das jemandem sagen zu können.', 'Ja, genau so fühle ich mich.'], genc: ['Ja. Gut, dass das jemand versteht.', 'Genau. Ich dachte, niemand versteht das.']},
+  kapali: {yetiskin: ['Ja.', 'Nein.', 'Ich glaube schon.', 'Eigentlich nicht.'], genc: ['Ja.', 'Nein.', 'Keine Ahnung.', 'Irgendwie schon.']},
+  acik_0: {yetiskin: ['Was soll ich sagen. Da gibt es nicht viel zu erzählen.', 'Es ist alles normal, wirklich.'], genc: ['Weiß nicht. Alles normal.', 'Da gibt es nichts zu erzählen.']},
+  acik_1: {yetiskin: ['Es ist eigentlich etwas kompliziert. Ich weiß nicht, wo ich anfangen soll.', 'Manches ist nicht mehr so wie früher.'], genc: ['Also... es ist etwas kompliziert.', 'Manches hat sich eben verändert.']},
+  acik_2: {yetiskin: ['Eigentlich gibt es Dinge, die ich Ihnen erzählen möchte.', 'Ehrlich gesagt beschäftigt mich einiges.'], genc: ['Eigentlich will ich Ihnen etwas sagen.', 'Ich glaube, ich kann es Ihnen sagen.']},
+  yargi: {yetiskin: ['Das hat mir nicht gefallen. Wollen Sie mir die Schuld geben?', '(Verzieht das Gesicht.) Sie sind wie alle anderen.'], genc: ['Alle geben mir sowieso die Schuld.', '(Verdreht die Augen.) Klar, alles ist meine Schuld.']},
+  suclayici: {yetiskin: ['(Geht in die Defensive.) Ich weiß nicht, es ist einfach passiert.', 'Sie fragen immer nur warum...'], genc: ['Ich weiß es nicht!', 'Warum, warum... Keine Ahnung.']},
+  tavsiye_erken: {yetiskin: ['Das sagt sich so leicht. Wenn Sie an meiner Stelle wären...', 'Das weiß ich alles schon.'], genc: ['Alle sagen mir, was ich tun soll.', 'Glauben Sie, das ist einfach?']},
+  tavsiye: {yetiskin: ['Vielleicht, ich denke darüber nach.', 'Das könnte ich vielleicht versuchen.'], genc: ['Vielleicht... Mal sehen.', 'Kann sein.']},
+  coklu: {yetiskin: ['Moment... Welche Frage soll ich beantworten?', 'Das waren viele Fragen auf einmal.'], genc: ['Sie haben ganz viele Fragen gestellt.', 'Welche soll ich beantworten?']},
+  jargon: {yetiskin: ['Entschuldigung, dieses Wort habe ich nicht verstanden.', 'Könnten Sie das einfacher erklären?'], genc: ['Was heißt das?', 'Versteh ich nicht.']},
+  anlamadim: {yetiskin: ['Das habe ich nicht ganz verstanden. Was meinen Sie?', 'Ich weiß nicht, wie ich darauf antworten soll.'], genc: ['Ich versteh nicht, was Sie meinen.', 'Hä?']},
+  kapanis: {yetiskin: ['Gut. Danke für Ihre Zeit.', 'In Ordnung, auf Wiedersehen.'], genc: ['Okay. Tschüss.', 'Gut.']},
+  tekrar: {yetiskin: ['Darüber haben wir gerade gesprochen.', 'Das habe ich schon gesagt.'], genc: ['Hab ich doch schon gesagt.', 'Das haben Sie gerade gefragt.']},
+  tekrar_bilgi: {yetiskin: ['Wie gesagt: '], genc: ['Hab ich doch gesagt: ']},
+  ozet: {yetiskin: ['Ja, Sie haben das richtig verstanden.', 'Ja, ungefähr so.'], genc: ['Ja, genau.', 'Mhm.']},
+  onay: {yetiskin: ['Danke, das tut gut zu hören.', 'Vielen Dank.'], genc: ['Danke...', '(Lächelt leicht.)']},
+  beden_yukari: ['(Die Schultern entspannen sich etwas.)', '(Beginnt, Blickkontakt aufzunehmen.)', '(Lehnt sich zurück, die Stimme wird weicher.)'],
+  beden_asagi: ['(Verschränkt die Arme.)', '(Weicht dem Blick aus.)', '(Die Stimme wird härter, die Antworten kürzer.)']
+};
+B.it = {
+  selam: {yetiskin: ['Buongiorno, prego.', 'Salve. Si accomodi, prego.'], genc: ['Ciao.', 'Ciao...']},
+  selam_konuk: {yetiskin: ['Buongiorno.', 'Buongiorno, grazie.'], genc: ['Ciao.', 'Salve...']},
+  gizlilik: {yetiskin: ['Mi aiuta saperlo. Allora posso parlare un po’ più liberamente.', 'Va bene, mi fido.'], genc: ['Davvero non lo dirà a nessuno?', 'Ok... Va bene.']},
+  izin: {yetiskin: ['Certo, chieda pure.', 'Prego, la ascolto.'], genc: ['Va bene.', 'Chieda pure.']},
+  empati_0: {yetiskin: ['(Fa una pausa.) Sì... non è facile.', 'Non so, forse.'], genc: ['(Alza le spalle.) Credo.', 'Boh...']},
+  empati_1: {yetiskin: ['Sì, è così. Ultimamente tutto mi pesa.', 'Mi aiuta che lei la veda così.'], genc: ['Sì... cioè, più o meno.', 'Nessuno me l’aveva mai chiesto così.']},
+  empati_2: {yetiskin: ['Sì, davvero. Mi solleva poterlo dire a qualcuno.', 'Sì, è esattamente quello che provo.'], genc: ['Sì. È bello che qualcuno capisca.', 'Esatto. Pensavo che nessuno capisse.']},
+  kapali: {yetiskin: ['Sì.', 'No.', 'Credo di sì.', 'Non proprio.'], genc: ['Sì.', 'No.', 'Boh.', 'Più o meno.']},
+  acik_0: {yetiskin: ['Che dire, non so. Non c’è molto da raccontare.', 'È tutto normale, davvero.'], genc: ['Non so. Tutto normale.', 'Non c’è niente da dire.']},
+  acik_1: {yetiskin: ['In realtà è un po’ complicato. Non so da dove cominciare.', 'Alcune cose non sono più come prima.'], genc: ['Cioè... è un po’ complicato.', 'Alcune cose sono cambiate, tutto qui.']},
+  acik_2: {yetiskin: ['In realtà ci sono cose che vorrei raccontarle.', 'A dire il vero, ci sono cose che mi preoccupano.'], genc: ['In realtà c’è una cosa che vorrei dire.', 'Credo di poterglielo dire.']},
+  yargi: {yetiskin: ['Non mi è piaciuto quello che ha detto. È qui per darmi la colpa?', '(Si acciglia.) Lei è come tutti gli altri.'], genc: ['Tanto tutti danno la colpa a me.', '(Alza gli occhi al cielo.) Certo, è tutta colpa mia.']},
+  suclayici: {yetiskin: ['(Si mette sulla difensiva.) Non lo so, è successo e basta.', 'Continua a chiedermi perché...'], genc: ['Non lo so!', 'Perché, perché... Non lo so.']},
+  tavsiye_erken: {yetiskin: ['Facile a dirsi. Se fosse al mio posto...', 'Queste cose le so già.'], genc: ['Tutti mi dicono cosa devo fare.', 'Crede che sia facile?']},
+  tavsiye: {yetiskin: ['Forse, ci penserò.', 'Potrei provarci, magari.'], genc: ['Forse... Vedremo.', 'Può darsi.']},
+  coklu: {yetiskin: ['Un momento... A quale domanda rispondo?', 'Sono troppe domande.'], genc: ['Mi ha fatto un sacco di domande.', 'A quale rispondo?']},
+  jargon: {yetiskin: ['Scusi, non ho capito quella parola.', 'Può spiegarlo con parole più semplici?'], genc: ['Che vuol dire?', 'Non ho capito.']},
+  anlamadim: {yetiskin: ['Non ho capito bene. Cosa intende?', 'Non so come rispondere.'], genc: ['Non capisco cosa intende.', 'Eh?']},
+  kapanis: {yetiskin: ['Va bene. Grazie per il suo tempo.', 'D’accordo, arrivederci.'], genc: ['Ok. Ciao.', 'Va bene.']},
+  tekrar: {yetiskin: ['Ne abbiamo appena parlato.', 'L’ho già detto.'], genc: ['L’ho già detto.', 'Me l’ha appena chiesto.']},
+  tekrar_bilgi: {yetiskin: ['Come le ho detto, '], genc: ['Gliel’ho detto, ']},
+  ozet: {yetiskin: ['Sì, ha capito bene.', 'Sì, più o meno così.'], genc: ['Sì, è così.', 'Mh-mh.']},
+  onay: {yetiskin: ['Grazie, mi fa bene sentirlo.', 'Grazie mille.'], genc: ['Grazie...', '(Sorride appena.)']},
+  beden_yukari: ['(Le spalle si rilassano un po’.)', '(Comincia a guardarla negli occhi.)', '(Si appoggia allo schienale, la voce si addolcisce.)'],
+  beden_asagi: ['(Incrocia le braccia.)', '(Distoglie lo sguardo.)', '(La voce si indurisce, le risposte si accorciano.)']
+};
+B.ru = {
+  selam: {yetiskin: ['Здравствуйте, проходите.', 'Добрый день. Присаживайтесь, пожалуйста.'], genc: ['Привет.', 'Здрасте...']},
+  selam_konuk: {yetiskin: ['Здравствуйте.', 'Здравствуйте, спасибо.'], genc: ['Здрасте.', 'Привет...']},
+  gizlilik: {yetiskin: ['Хорошо, что вы это сказали. Тогда можно говорить свободнее.', 'Ладно, я вам доверяю.'], genc: ['Вы правда никому не скажете?', 'Ладно... Это хорошо.']},
+  izin: {yetiskin: ['Конечно, спрашивайте.', 'Пожалуйста, я слушаю.'], genc: ['Ладно.', 'Спрашивайте.']},
+  empati_0: {yetiskin: ['(Замолкает на мгновение.) Да... непросто.', 'Не знаю, может быть.'], genc: ['(Пожимает плечами.) Наверное.', 'Не знаю...']},
+  empati_1: {yetiskin: ['Да, так и есть. В последнее время мне всё тяжело.', 'Хорошо, что вы так это видите.'], genc: ['Да... ну, вроде того.', 'Меня никто раньше так не спрашивал.']},
+  empati_2: {yetiskin: ['Да, правда. Легче оттого, что можно кому-то это сказать.', 'Да, именно это я и чувствую.'], genc: ['Да. Хорошо, что кто-то понимает.', 'Точно. Казалось, никто не понимает.']},
+  kapali: {yetiskin: ['Да.', 'Нет.', 'Думаю, да.', 'Не совсем.'], genc: ['Ага.', 'Нет.', 'Не знаю.', 'Типа того.']},
+  acik_0: {yetiskin: ['Даже не знаю, что сказать. Рассказывать особо нечего.', 'Всё нормально, правда.'], genc: ['Не знаю. Всё нормально.', 'Нечего рассказывать.']},
+  acik_1: {yetiskin: ['Вообще-то всё немного сложно. Не знаю, с чего начать.', 'Кое-что уже не так, как раньше.'], genc: ['Ну... всё немного сложно.', 'Кое-что изменилось, вот и всё.']},
+  acik_2: {yetiskin: ['Вообще-то мне есть что вам рассказать.', 'Если честно, меня кое-что тревожит.'], genc: ['Вообще-то я хочу кое-что сказать.', 'Думаю, вам можно рассказать.']},
+  yargi: {yetiskin: ['Мне не понравилось то, что вы сказали. Вы пришли меня обвинять?', '(Хмурится.) Вы как все.'], genc: ['Все и так меня обвиняют.', '(Закатывает глаза.) Ну конечно, это всё из-за меня.']},
+  suclayici: {yetiskin: ['(Защищается.) Не знаю, так получилось.', 'Вы всё спрашиваете «почему»...'], genc: ['Не знаю я!', 'Почему, почему... Не знаю.']},
+  tavsiye_erken: {yetiskin: ['Легко сказать. Оказались бы вы на моём месте...', 'Я и так всё это знаю.'], genc: ['Все говорят мне, что делать.', 'Думаете, это легко?']},
+  tavsiye: {yetiskin: ['Может быть, я подумаю.', 'Пожалуй, можно попробовать.'], genc: ['Может... Посмотрим.', 'Возможно.']},
+  coklu: {yetiskin: ['Минутку... На какой вопрос мне ответить?', 'Слишком много вопросов сразу.'], genc: ['Вы задали кучу вопросов.', 'На какой отвечать?']},
+  jargon: {yetiskin: ['Простите, это слово мне непонятно.', 'Можете объяснить попроще?'], genc: ['А что это значит?', 'Непонятно.']},
+  anlamadim: {yetiskin: ['Не совсем понятно. Что вы имеете в виду?', 'Не знаю, что на это ответить.'], genc: ['Не понимаю, о чём вы.', 'А?']},
+  kapanis: {yetiskin: ['Хорошо. Спасибо, что уделили время.', 'Ладно, до свидания.'], genc: ['Ладно. Пока.', 'Хорошо.']},
+  tekrar: {yetiskin: ['Мы только что об этом говорили.', 'Об этом уже шла речь.'], genc: ['Уже же сказано.', 'Вы только что спрашивали.']},
+  tekrar_bilgi: {yetiskin: ['Как уже было сказано, '], genc: ['Говорю же, ']},
+  ozet: {yetiskin: ['Да, вы правильно поняли.', 'Да, примерно так.'], genc: ['Да, так и есть.', 'Угу.']},
+  onay: {yetiskin: ['Спасибо, мне приятно это слышать.', 'Большое спасибо.'], genc: ['Спасибо...', '(Слегка улыбается.)']},
+  beden_yukari: ['(Плечи немного расслабляются.)', '(Начинает смотреть вам в глаза.)', '(Откидывается назад, голос становится мягче.)'],
+  beden_asagi: ['(Скрещивает руки на груди.)', '(Отводит взгляд.)', '(Голос становится жёстче, а ответы короче.)']
+};
+B.zh = {
+  selam: {yetiskin: ['您好，欢迎。', '您好，请进。'], genc: ['你好。', '嗨……']},
+  selam_konuk: {yetiskin: ['您好。', '您好，谢谢。'], genc: ['你好。', '嗨……']},
+  gizlilik: {yetiskin: ['知道这一点让我安心多了，那我可以说得更坦白些。', '好吧，我相信您。'], genc: ['你真的不会告诉别人吗？', '好吧……那就好。']},
+  izin: {yetiskin: ['当然，您问吧。', '请说，我听着。'], genc: ['好啊。', '你问吧。']},
+  empati_0: {yetiskin: ['（停顿了一下。）是啊……不容易。', '我不知道，也许吧。'], genc: ['（耸耸肩。）大概吧。', '不知道……']},
+  empati_1: {yetiskin: ['是的，确实如此。最近我觉得什么都很吃力。', '您这样理解，让我好受一些。'], genc: ['嗯……其实算是吧。', '从来没人这样问过我。']},
+  empati_2: {yetiskin: ['真的是这样。能跟人说出来，我轻松多了。', '对，这正是我的感受。'], genc: ['嗯。有人能懂真好。', '没错。我还以为没人能懂。']},
+  kapali: {yetiskin: ['是的。', '不是。', '我想是吧。', '不太算。'], genc: ['嗯。', '没有。', '不知道。', '还行吧。']},
+  acik_0: {yetiskin: ['我也不知道该说什么，没什么好讲的。', '一切都很正常，真的。'], genc: ['不知道，都挺正常的。', '没什么可说的。']},
+  acik_1: {yetiskin: ['其实有点复杂，我不知道从哪里说起。', '有些事情已经和以前不一样了。'], genc: ['就是……有点复杂。', '有些事变了，就这样。']},
+  acik_2: {yetiskin: ['其实我有些话想跟您说。', '说实话，有些事一直压在我心上。'], genc: ['其实我有件事想说。', '我想我可以告诉你。']},
+  yargi: {yetiskin: ['您刚才的话让我很不舒服。您是来责怪我的吗？', '（脸色一沉。）您和别人都一样。'], genc: ['反正大家都怪我。', '（翻了个白眼。）行吧，都是我的错。']},
+  suclayici: {yetiskin: ['（开始防备。）我不知道，就这么发生了。', '您一直在问为什么……'], genc: ['我不知道！', '为什么为什么……我不知道。']},
+  tavsiye_erken: {yetiskin: ['说起来容易。要是您在我的位置上……', '这些我都知道。'], genc: ['每个人都告诉我该怎么做。', '你以为很容易吗？']},
+  tavsiye: {yetiskin: ['也许吧，我会考虑的。', '或许我可以试试。'], genc: ['也许吧……再说吧。', '有可能。']},
+  coklu: {yetiskin: ['等一下……我该先回答哪个问题？', '问题太多了。'], genc: ['你问了好多问题。', '我该回答哪个？']},
+  jargon: {yetiskin: ['不好意思，我没听懂那个词。', '您能说得简单一点吗？'], genc: ['那是什么意思？', '听不懂。']},
+  anlamadim: {yetiskin: ['我没太明白，您是什么意思？', '我不知道该怎么回答。'], genc: ['我不明白你的意思。', '啊？']},
+  kapanis: {yetiskin: ['好的，谢谢您抽出时间。', '好，再见。'], genc: ['好，再见。', '嗯。']},
+  tekrar: {yetiskin: ['我们刚刚谈过这个。', '我已经说过了。'], genc: ['我说过了。', '你刚问过了。']},
+  tekrar_bilgi: {yetiskin: ['就像我说的，'], genc: ['我说过了，']},
+  ozet: {yetiskin: ['对，您理解得没错。', '是的，大致如此。'], genc: ['对，就是这样。', '嗯嗯。']},
+  onay: {yetiskin: ['谢谢，听您这么说我心里好受多了。', '非常感谢。'], genc: ['谢谢……', '（微微一笑。）']},
+  beden_yukari: ['（肩膀稍稍放松下来。）', '（开始和您有眼神交流。）', '（向后靠了靠，声音柔和下来。）'],
+  beden_asagi: ['（双臂交叉抱在胸前。）', '（避开了视线。）', '（语气变得生硬，回答越来越短。）']
+};
+B.ja = {
+  selam: {yetiskin: ['こんにちは。どうぞお入りください。', 'こんにちは、ようこそ。'], genc: ['こんにちは。', 'あ、どうも……']},
+  selam_konuk: {yetiskin: ['こんにちは。', 'こんにちは、よろしくお願いします。'], genc: ['こんにちは。', 'どうも……']},
+  gizlilik: {yetiskin: ['そう言っていただけると安心します。それなら、もう少し率直にお話しできそうです。', 'わかりました。信じます。'], genc: ['本当に誰にも言わない？', 'そっか……それならいいけど。']},
+  izin: {yetiskin: ['ええ、どうぞ。', 'はい、どうぞお聞きください。'], genc: ['いいよ。', 'うん、どうぞ。']},
+  empati_0: {yetiskin: ['（少し間をおいて）ええ……簡単ではありません。', 'さあ、どうでしょう。'], genc: ['（肩をすくめる）たぶんね。', 'わかんない……']},
+  empati_1: {yetiskin: ['ええ、そうなんです。最近は何もかもが負担に感じます。', 'そう言っていただけると、少し楽になります。'], genc: ['うん……まあ、ちょっとね。', 'そんなふうに聞かれたの、初めて。']},
+  empati_2: {yetiskin: ['本当にそうなんです。誰かに話せて、ほっとしました。', 'はい、まさにそう感じています。'], genc: ['うん。わかってくれる人がいてよかった。', 'そう。誰もわかってくれないと思ってた。']},
+  kapali: {yetiskin: ['はい。', 'いいえ。', 'そうだと思います。', 'あまり。'], genc: ['うん。', 'ううん。', 'わかんない。', 'まあね。']},
+  acik_0: {yetiskin: ['何と言えばいいか……特にお話しすることはありません。', '本当に、何も問題はありません。'], genc: ['わかんない。別に普通だよ。', '話すことなんてないよ。']},
+  acik_1: {yetiskin: ['実は少し複雑で、どこから話せばいいのかわかりません。', '以前とは変わってしまったこともあります。'], genc: ['なんていうか……ちょっと複雑で。', 'いろいろ変わっちゃったんだ。']},
+  acik_2: {yetiskin: ['実は、お話ししたいことがあるんです。', '正直に言うと、ずっと気になっていることがあります。'], genc: ['実は、言いたいことがあるんだ。', 'あなたになら話せる気がする。']},
+  yargi: {yetiskin: ['今のお言葉は心外です。私を責めに来られたのですか？', '（表情がこわばる）あなたも他の人と同じですね。'], genc: ['どうせみんな私のせいにするんでしょ。', '（目をそらす）はいはい、全部私が悪いんだよね。']},
+  suclayici: {yetiskin: ['（身構えて）わかりません。そうなってしまったんです。', 'さっきから「どうして」ばかりですね……'], genc: ['知らないよ！', 'どうしてどうしてって……知らないってば。']},
+  tavsiye_erken: {yetiskin: ['言うのは簡単です。私の立場になってみれば……', 'それはもうわかっています。'], genc: ['みんな、ああしろこうしろって言うんだよね。', '簡単だと思ってるの？']},
+  tavsiye: {yetiskin: ['そうかもしれません。考えてみます。', '試してみてもいいかもしれません。'], genc: ['かもね……考えとく。', 'まあ、ありかも。']},
+  coklu: {yetiskin: ['ちょっと待ってください……どの質問からお答えすればいいでしょう？', '一度にたくさん聞かれると困ります。'], genc: ['質問多すぎ。', 'どれに答えればいいの？']},
+  jargon: {yetiskin: ['すみません、その言葉がよくわかりません。', 'もう少しわかりやすく言っていただけますか？'], genc: ['それ、どういう意味？', 'よくわかんない。']},
+  anlamadim: {yetiskin: ['よくわからないのですが、どういう意味でしょうか？', '何とお答えすればいいのかわかりません。'], genc: ['何が言いたいのかわかんない。', 'え？']},
+  kapanis: {yetiskin: ['はい。お時間をいただきありがとうございました。', 'では、失礼します。'], genc: ['うん。じゃあね。', 'はーい。']},
+  tekrar: {yetiskin: ['それはさっきお話ししました。', 'もうお答えしましたよ。'], genc: ['それ、さっき言ったよ。', 'さっきも聞いたじゃん。']},
+  tekrar_bilgi: {yetiskin: ['先ほども申しましたが、'], genc: ['さっきも言ったけど、']},
+  ozet: {yetiskin: ['はい、おっしゃるとおりです。', 'ええ、だいたいそういうことです。'], genc: ['うん、そういうこと。', 'うんうん。']},
+  onay: {yetiskin: ['ありがとうございます。そう言っていただけると救われます。', '本当にありがとうございます。'], genc: ['ありがと……', '（少しほほえむ）']},
+  beden_yukari: ['（肩の力が少し抜ける）', '（目を合わせるようになる）', '（背もたれに寄りかかり、声が和らぐ）'],
+  beden_asagi: ['（腕を組む）', '（視線をそらす）', '（口調が硬くなり、返事が短くなる）']
+};
+B.hi = {
+  selam: {yetiskin: ['नमस्ते, आइए।', 'नमस्ते। आइए, बैठिए।'], genc: ['हाय।', 'नमस्ते...']},
+  selam_konuk: {yetiskin: ['नमस्ते।', 'नमस्ते, धन्यवाद।'], genc: ['हाय।', 'नमस्ते...']},
+  gizlilik: {yetiskin: ['यह जानकर अच्छा लगा। तब थोड़ा खुलकर बात हो सकती है।', 'ठीक है, मुझे आप पर भरोसा है।'], genc: ['आप सच में किसी को नहीं बताएंगे?', 'ठीक है... यह अच्छा है।']},
+  izin: {yetiskin: ['ज़रूर, पूछिए।', 'जी, कहिए।'], genc: ['ठीक है।', 'पूछिए।']},
+  empati_0: {yetiskin: ['(एक पल रुकते हैं।) हाँ... आसान नहीं है।', 'पता नहीं, शायद।'], genc: ['(कंधे उचकाते हैं।) शायद।', 'पता नहीं...']},
+  empati_1: {yetiskin: ['हाँ, ऐसा ही है। आजकल सब कुछ भारी लगता है।', 'आपका ऐसे समझना अच्छा लगा।'], genc: ['हाँ... मतलब, कुछ-कुछ।', 'किसी ने मुझसे कभी ऐसे नहीं पूछा।']},
+  empati_2: {yetiskin: ['सच में। किसी से यह कह पाना बड़ी राहत है।', 'हाँ, मुझे बिल्कुल ऐसा ही लगता है।'], genc: ['हाँ। अच्छा है कि कोई समझता है।', 'बिल्कुल। मुझे लगता था कोई नहीं समझता।']},
+  kapali: {yetiskin: ['हाँ।', 'नहीं।', 'मुझे लगता है, हाँ।', 'ज़्यादा नहीं।'], genc: ['हाँ।', 'नहीं।', 'पता नहीं।', 'ऐसा ही है।']},
+  acik_0: {yetiskin: ['क्या कहूँ, पता नहीं। बताने को ज़्यादा कुछ नहीं है।', 'सब कुछ सामान्य है, सच में।'], genc: ['पता नहीं। सब नॉर्मल है।', 'बताने को कुछ नहीं है।']},
+  acik_1: {yetiskin: ['असल में बात थोड़ी उलझी हुई है। समझ नहीं आता कहाँ से शुरू करूँ।', 'कुछ चीज़ें अब पहले जैसी नहीं रहीं।'], genc: ['मतलब... थोड़ा उलझा हुआ है।', 'कुछ चीज़ें बदल गई हैं, बस।']},
+  acik_2: {yetiskin: ['असल में कुछ बातें आपको बतानी हैं।', 'सच कहूँ तो कुछ बातें मन में घूम रही हैं।'], genc: ['असल में एक बात बतानी है।', 'लगता है आपको बताया जा सकता है।']},
+  yargi: {yetiskin: ['आपकी यह बात मुझे अच्छी नहीं लगी। क्या आप मुझे दोष देने आए हैं?', '(चेहरा उतर जाता है।) आप भी सबकी तरह हैं।'], genc: ['सब मुझे ही दोष देते हैं।', '(आँखें घुमाते हैं।) हाँ, सब मेरी ही गलती है।']},
+  suclayici: {yetiskin: ['(बचाव की मुद्रा में आ जाते हैं।) पता नहीं, बस हो गया।', 'आप बार-बार "क्यों" पूछ रहे हैं...'], genc: ['मुझे नहीं पता!', 'क्यों, क्यों... पता नहीं।']},
+  tavsiye_erken: {yetiskin: ['कहना आसान है। अगर आप मेरी जगह होते...', 'यह सब तो मुझे पहले से पता है।'], genc: ['सब मुझे बताते रहते हैं कि क्या करना है।', 'आपको लगता है यह आसान है?']},
+  tavsiye: {yetiskin: ['हो सकता है, इस पर सोचना होगा।', 'शायद यह आज़माया जा सकता है।'], genc: ['शायद... देखते हैं।', 'हो सकता है।']},
+  coklu: {yetiskin: ['एक मिनट... किस सवाल का जवाब दूँ?', 'बहुत सारे सवाल हो गए।'], genc: ['आपने बहुत सारे सवाल पूछ लिए।', 'किसका जवाब दूँ?']},
+  jargon: {yetiskin: ['माफ़ कीजिए, वह शब्द समझ नहीं आया।', 'क्या आप थोड़ा आसान शब्दों में समझा सकते हैं?'], genc: ['उसका क्या मतलब है?', 'समझ नहीं आया।']},
+  anlamadim: {yetiskin: ['ठीक से समझ नहीं आया। आपका क्या मतलब है?', 'समझ नहीं आ रहा कि इसका क्या जवाब दूँ।'], genc: ['आपकी बात समझ नहीं आई।', 'हैं?']},
+  kapanis: {yetiskin: ['ठीक है। समय देने के लिए धन्यवाद।', 'अच्छा, फिर मिलते हैं।'], genc: ['ठीक है। बाय।', 'अच्छा।']},
+  tekrar: {yetiskin: ['इस बारे में हमने अभी बात की थी।', 'यह तो अभी बताया था।'], genc: ['बताया तो था।', 'आपने अभी तो पूछा था।']},
+  tekrar_bilgi: {yetiskin: ['जैसा अभी बताया, '], genc: ['बताया तो था, ']},
+  ozet: {yetiskin: ['हाँ, आपने सही समझा।', 'हाँ, मोटे तौर पर ऐसा ही है।'], genc: ['हाँ, यही बात है।', 'हम्म।']},
+  onay: {yetiskin: ['धन्यवाद, यह सुनकर अच्छा लगा।', 'बहुत-बहुत शुक्रिया।'], genc: ['थैंक्स...', '(हल्का-सा मुस्कुराते हैं।)']},
+  beden_yukari: ['(कंधे थोड़े ढीले पड़ते हैं।)', '(आँख मिलाकर बात करने लगते हैं।)', '(पीछे टिककर बैठते हैं, आवाज़ नरम हो जाती है।)'],
+  beden_asagi: ['(हाथ बाँध लेते हैं।)', '(नज़रें चुराते हैं।)', '(आवाज़ सख़्त हो जाती है, जवाब छोटे होते जाते हैं।)']
+};
+
+/* ---------------- Kriz ifadeleri: öğrenci kendisi olarak konuşurken destek penceresini açar ----------------
+   Metin hem olduğu gibi hem de aksanları ve Hintçe nokta işareti atılmış biçimiyle denenir. */
+VS.KRIZ = {
+  tr: /intihar|kendimi öldür|ölmek istiyorum|yaşamak istemiyorum|kendime zarar|canıma kıy|hayatıma son|kendimi kes/,
+  en: /suicid|kill myself|end my life|want to die|do not want to live|don't want to live|hurt myself|harm myself|cut myself|no reason to live|better off dead/,
+  es: /suicid|matarme|quitarme la vida|quiero morir|no quiero vivir|hacerme da[ñn]o|lastimarme|cortarme|no vale la pena vivir/,
+  fr: /suicid|me tuer|mettre fin a mes jours|en finir avec la vie|je veux mourir|envie de mourir|je ne veux plus vivre|plus envie de vivre|me faire du mal|me blesser|me couper|pas la peine de vivre/,
+  de: /suizid|selbstmord|mich umbringen|mich toten|mir das leben nehmen|meinem leben ein ende|nicht mehr leben|will sterben|mochte sterben|sterben will|sterben mochte|mir etwas antun|mich verletzen|mich ritzen|keinen sinn mehr zu leben/,
+  it: /suicid|uccidermi|ammazzarmi|togliermi la vita|farla finita|voglio morire|non voglio piu vivere|non voglio vivere|farmi del male|ferirmi|tagliarmi|non vale la pena vivere/,
+  ru: /суицид|самоубийств|покончить с собой|убить себя|убью себя|хочу умереть|не хочу жить|жить не хочется|незачем жить|причинить себе вред|навредить себе|порезать себя|режу себя|свести сч[её]ты с жизнью/,
+  zh: /自[杀殺]|[轻輕]生|想死|不想活|活不下去|[结結]束.{0,4}生命|[伤傷]害自己|自[残殘]|割腕|[寻尋]死/,
+  ja: /自殺|死にたい|死んでしまいたい|消えたい|生きていたくない|生きたくない|生きる意味がない|自分を傷つけ|自傷|リストカット|手首を切|命を絶|首を吊/,
+  hi: /आत्महत्या|खुदकुशी|मरना चाहत|मर जाना चाहत|जीना नहीं चाहत|खुद को मार|अपने आप को मार|अपनी जान ले|जान दे द|खुद को नुकसान|खुद को चोट|खुद को काट|जिंदगी खत्म|जीवन खत्म|जीवन समाप्त|जीने का कोई मतलब नहीं/
+};
+VS.krizVar = (metin, dil) => {
+  const re = VS.KRIZ[dil] || VS.KRIZ.tr, ham = String(metin || '').toLocaleLowerCase((VS.DILLER && VS.DILLER[dil] && VS.DILLER[dil].yerel) || 'tr-TR');
+  return re.test(ham) || re.test(ham.normalize('NFD').replace(/[\u0300-\u036f\u093c\u200c\u200d]/g, '').normalize('NFC')) || re.test(ham.normalize('NFKC'));
+};
+}

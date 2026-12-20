@@ -1,0 +1,46 @@
+cff-version: 1.2.0
+message: "If you refer to this platform, please cite it as below."
+title: "ODAK: Event Experience and Intelligent Scenario System, an Immersive Simulation Studio for Higher Education"
+abstract: >-
+  A browser-based platform in which instructors in any discipline design
+  three-dimensional scenario simulations and students experience them on the
+  desktop, on mobile devices or in virtual reality. Characters are agents of
+  four types (interlocutor, witness, passive and guide). The student's
+  conversation runs on a rule-based state engine that codes communication
+  behaviours, updates trust and tension and reveals hidden information when
+  thresholds are reached, so no language model is used during the student's
+  session. A local language model (Gemma 4 E2B with llama.cpp) drafts
+  environments, characters and dialogues from an instructor's script or a
+  photo of a place, and every item enters the scenario only after the
+  instructor's approval. The platform offers an interaction flow editor,
+  fourteen source-based pedagogical approaches, reports with PEARLS
+  debriefing questions, item analysis, KR-20 reliability, MITI-based
+  communication indicators and pilot runs with synthetic students, export as a
+  single HTML file or a SCORM 1.2 package, and an interface in ten languages.
+  Developed by the Artificial Intelligence Application and Research Center
+  (AIARC / YAZEM) of Süleyman Demirel University, Isparta, Türkiye.
+type: software
+authors:
+  - family-names: "Köse"
+    given-names: "Utku"
+    orcid: "https://orcid.org/0000-0002-9652-6415"
+    affiliation: "Süleyman Demirel University, Isparta, Türkiye"
+  - family-names: "Şenol"
+    given-names: "Enes"
+    affiliation: "Süleyman Demirel University, Isparta, Türkiye"
+version: "1.5"
+date-released: "2026-12-20"
+license-url: "https://github.com/utkukose/ODAK-Immersive-Simulation-Studio/blob/main/LICENSE"
+url: "https://github.com/utkukose/ODAK-Immersive-Simulation-Studio"
+repository-code: "https://github.com/utkukose/ODAK-Immersive-Simulation-Studio"
+keywords:
+  - simulation-based education
+  - virtual reality
+  - WebXR
+  - virtual patients
+  - agent-based simulation
+  - communication skills
+  - state engine
+  - pedagogical approaches
+  - item analysis
+  - higher education
