@@ -73,12 +73,20 @@ VS.ondalikVirgul = (d = VS.dilEtkin) => ['tr', 'es', 'fr', 'de', 'it', 'ru'].inc
 
 /* ---------- Arayüz dili: kullanıcının seçimi bu tarayıcıda saklanır ---------- */
 const ANAHTAR = 'odak-arayuz-dili';
-/* İlk açılışta arayüz Türkçedir; kullanıcı başka bir dil seçerse seçim bu tarayıcıda saklanır */
+/* Seçim yoksa tarayıcının tercih ettiği diller sırayla denenir; ODAK'ın desteklediği ilk dil seçilir, hiçbiri yoksa İngilizce kullanılır */
+const tarayiciTercihi = () => {
+  let liste = [];
+  try { liste = (navigator.languages && navigator.languages.length ? [...navigator.languages] : [navigator.language]).filter(Boolean); } catch (e) { liste = []; }
+  for (const l of liste) { const k = String(l).toLowerCase().split(/[-_]/)[0]; if (VS.DILLER[k]) return k; }
+  return 'en';
+};
+/* Kullanıcının seçtiği dil bu tarayıcıda saklanır ve tarayıcı dilinin önüne geçer */
 VS.arayuzDili = () => {
   if (VS._arayuzDili) return VS._arayuzDili;
   let d = null;
   try { d = localStorage.getItem(ANAHTAR); } catch (e) { d = null; }
-  return VS.DILLER[d] ? d : 'tr';
+  if (VS.DILLER[d]) return d;
+  return (VS._arayuzDili = typeof document === 'undefined' || typeof navigator === 'undefined' ? 'tr' : tarayiciTercihi());
 };
 VS.arayuzDiliSec = d => {
   d = VS.dilGecerli(d);
