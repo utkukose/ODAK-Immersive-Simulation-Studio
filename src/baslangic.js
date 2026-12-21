@@ -106,7 +106,7 @@ function sahne() {
       </div>
     </div>
     <div class="gs-alt koyu-alan">
-      <div class="gs-kurum">${VS.kurumLogolari()}<span>${esc(VS.t('Süleyman Demirel Üniversitesi Yapay Zekâ Uygulama ve Araştırma Merkezi'))}</span></div>
+      <div class="gs-kurum">${VS.kurumLogolari()}</div>
       <span class="gs-sayac" id="gs-sayac" hidden></span>
     </div>
   </section>`;

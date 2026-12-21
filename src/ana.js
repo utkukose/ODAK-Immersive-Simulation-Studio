@@ -6,6 +6,8 @@ const MODLAR = ['ana', 'hazirla', 'tasarla', 'oyna', 'rapor', 'panel'];
 /* Giriş yapılmamışken yalnızca örnek olaylar incelenir ve oynanır; hazırlama ve tasarım araçları girişten sonra açılır.
    Öğrenci dosyasında ve öğretim elemanına gönderilen düzenlenebilir stüdyo dosyasında giriş gerekmez. */
 VS.misafir = () => !VS.st.ogrenci && !VS.st.studyo && !(VS.sunucu && VS.sunucu.ben);
+/* Üst çubuktaki olay adı başlangıç sayfasında gösterilmez; misafir yalnızca açtığı örneğin adını görür */
+const ustVaka = () => { const uv = $('#ust-vaka'); if (uv) uv.hidden = VS.st.mod === 'ana' || (VS.misafir() && !VS.st.misafirOrnek); };
 VS.misafirUygula = () => {
   const m = VS.misafir(), ornekte = m && !!VS.st.misafirOrnek;
   $('#uyg').toggleAttribute('data-misafir', m);
@@ -13,7 +15,7 @@ VS.misafirUygula = () => {
   for (const k of ['hazirla', 'tasarla']) { $('#m-' + k).hidden = m; const b = $('#alt-nav [data-mod="' + k + '"]'); if (b) b.hidden = m; }
   for (const k of ['oyna', 'rapor']) { $('#m-' + k).hidden = m && !ornekte; const b = $('#alt-nav [data-mod="' + k + '"]'); if (b) b.hidden = m && !ornekte; }
   $('#b-dosya').hidden = m;
-  const uv = $('#ust-vaka'); if (uv) uv.hidden = m && !ornekte;
+  ustVaka();
   if (m && ['hazirla', 'tasarla'].includes(VS.st.mod)) VS.modSec('ana', false);
   if (m && ['oyna', 'rapor'].includes(VS.st.mod) && !ornekte) VS.modSec('ana', false);
 };
@@ -44,6 +46,7 @@ VS.modSec = (mod, hareketli = true) => {
   VS.st.mod = mod;
   VS.dilAyarla(mod === 'oyna' || mod === 'rapor' || VS.st.ogrenci ? VS.olayDili(VS.st.vaka) : VS.arayuzDili());
   $('#uyg').dataset.mod = mod;
+  ustVaka();
   $$('.modlar button, #alt-nav button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.mod === mod)));
   for (const m of MODLAR) $('#v-' + m).hidden = m !== mod;
   $('#b-geri').hidden = !!VS.st.ogrenci || mod !== 'tasarla' || VS.misafir();
@@ -130,6 +133,7 @@ VS.ogrenciKipi = () => {
   if (VS.sunucu && VS.sunucu.guncelle) VS.sunucu.guncelle();
   VS.dilAyarla(VS.olayDili(VS.st.vaka));
   for (const [m, ad] of [['oyna', 'Oyna'], ['rapor', 'Rapor']]) {
+    $('#m-' + m).hidden = false; const a = $('#alt-nav [data-mod="' + m + '"]'); if (a) a.hidden = false;
     const s = $('#m-' + m + ' span'); if (s) s.textContent = VS.t(ad);
     const b = $('#alt-nav [data-mod="' + m + '"]'); if (b && b.lastChild && b.lastChild.nodeType === 3) b.lastChild.textContent = VS.t(ad);
   }
