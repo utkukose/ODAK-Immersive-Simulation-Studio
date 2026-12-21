@@ -1,7 +1,7 @@
 /* ODAK: başlangıç görünümü. Üzerinde çalışılan olay, yeni olay seçenekleri, örnek olaylar ve çalışma sırası */
 {
 const VS = globalThis.VS, $ = VS.$, esc = VS.esc;
-const kap = $('#ana-ic');
+const kap = $('#ana-ic'), sahneKap = $('#ana-sahne-kap');
 const IK = {
   hazirla: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l1.9 5 5 1.9-5 1.9-1.9 5-1.9-5-5-1.9 5-1.9z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>',
   bos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M3.5 10h10v10.5M13.5 14.5h7"/></svg>',
@@ -73,21 +73,57 @@ function galeriYenile() {
     VS.planResmi(o._v, c, r.width || 132, r.height || 92, 6);
   }
 }
-function ciz() {
-  const V = VS.st.vaka;
-  if (!V) return;
-  const m = V.meta, n = sayim(V);
+/* Giriş sahnesi: örnek olayların üç boyutlu ortamlarından bulanık görüntüler sırayla değişir */
+const SAHNELER = ['danisma', 'acil', 'atolye', 'laboratuvar', 'poliklinik', 'ev', 'oryantasyon'];
+const IK2 = {
+  giris: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M14 16l4-4-4-4M18 12H8"/></svg>',
+  asagi: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>',
+  plan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>',
+  rapor: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 20h16M7 16V11M12 16V6M17 16v-3"/></svg>'
+};
+/* Kullanıcının üzerinde çalıştığı olay: değiştirilmeden açılan örnek olay çalışma sayılmaz */
+const calismaVar = () => !!VS.st.vaka && !VS.misafir() && !VS.st.misafirOrnek && !!VS.st.calisma;
+function sahne() {
+  const S = VS.sunucu || {}, misafir = VS.misafir(), a = VS.gorselAdresi;
+  const dugmeler = misafir
+    ? `<button type="button" class="d ana" data-ana="giris">${IK2.giris}${esc(VS.t('Giriş yap'))}</button><button type="button" class="d gs-ikincil" data-ana="ornekler">${IK2.asagi}${esc(VS.t('Örnek olayları incele'))}</button>`
+    : `${calismaVar() ? `<button type="button" class="d ana" data-ana="tasarla">${IK.bos}${esc(VS.t('Tasarıma devam et'))}</button>` : ''}<button type="button" class="d ${calismaVar() ? 'gs-ikincil' : 'ana'}" data-ana="hazirla">${IK.hazirla}${esc(VS.t('Yeni olay hazırla'))}</button><button type="button" class="d gs-ikincil" data-ana="ornekler">${IK2.asagi}${esc(VS.t('Örnek olaylar'))}</button>`;
+  const ad = S.ben && (S.ben.ad || S.ben.kullanici_adi);
+  return `<section class="giris-sahne" aria-labelledby="gs-baslik">
+    <div class="gs-arka" aria-hidden="true">${SAHNELER.map((k, i) => `<span style="--i:${i};background-image:url('${a('assets/sahne/' + k + '.webp')}')"></span>`).join('')}</div>
+    <div class="gs-ic">
+      <div class="gs-panel">
+        <h1 id="gs-baslik" class="gs-logo">${VS.logo('tam')}</h1>
+        ${ad ? `<p class="gs-selam">${esc(VS.t('Hoş geldiniz, {ad}.', {ad}))}</p>` : ''}
+        <p class="gs-ozet">${esc(VS.t('ODAK, öğretim elemanlarının derslerdeki, danışmanlıktaki ve oryantasyondaki olayları üç boyutlu ortamlarda kurguladığı bir benzetim sistemidir. Öğrenciler bu olayları masaüstünde, mobil cihazda ya da sanal gerçeklik gözlüğüyle deneyimler ve görüşmenin ardından ayrıntılı bir rapor alır.'))}</p>
+        <ul class="gs-ozellik">
+          <li>${IK.hazirla}<span>${esc(VS.t('Senaryodan taslak çıkaran yerel dil modeli; her öğe öğretim elemanının onayından geçer.'))}</span></li>
+          <li>${IK2.plan}<span>${esc(VS.t('Sürükle-bırak planla kurulan odalar, nesneler ve etmen karakterler.'))}</span></li>
+          <li>${IK2.rapor}<span>${esc(VS.t('Bilimsel temelli ölçme, öğrenci raporu ve öğretim elemanı için çözümlemeler.'))}</span></li>
+        </ul>
+        <div class="gs-dugmeler">${dugmeler}</div>
+        ${misafir ? `<p class="gs-not">${esc(VS.t('Örnek olayları giriş yapmadan inceleyip oynayabilirsiniz. Olay hazırlama ve tasarım araçları giriş yapıldıktan sonra açılır.'))}</p>` : ''}
+      </div>
+    </div>
+    <div class="gs-alt koyu-alan">
+      <div class="gs-kurum">${VS.kurumLogolari()}<span>${esc(VS.t('Süleyman Demirel Üniversitesi Yapay Zekâ Uygulama ve Araştırma Merkezi'))}</span></div>
+      <span class="gs-sayac" id="gs-sayac" hidden></span>
+    </div>
+  </section>`;
+}
+function calismaBolumu() {
+  const V = VS.st.vaka, m = V.meta, n = sayim(V);
   const T = VS.OLAY_TURU[m.tur] || VS.OLAY_TURU.ders, altAd = (T.alt.find(([k]) => k === m.altTur) || [])[1];
   const etiket = [altAd || T.ad, m.alan, m.konum === 'kendisi' ? 'Öğrenci kendisi olarak katılır' : m.ogrenciRolu ? VS.t('Öğrenci rolü: {r}', {r: m.ogrenciRolu}) : '', m.sureDk ? VS.t('{n} dakika', {n: m.sureDk}) : ''].filter((x, i, a) => x && a.indexOf(x) === i)
     .map(t => `<span class="rozet duz">${esc(t)}</span>`).join('');
   const brif = String(m.brifing || '').trim();
   const kisa = brif.length > 260 ? brif.slice(0, 250).replace(/\s+\S*$/, '') + '...' : brif;
-  kap.innerHTML = `
-  <section class="ana-ust" aria-label="Üzerinde çalışılan olay">
+  return `<section class="ana-bolum" aria-labelledby="ana-calisma"><h2 id="ana-calisma">${esc(VS.t('Üzerinde çalışılan olay'))}</h2>
+  <div class="ana-ust">
     <div class="ana-plan" id="ana-sahne"><div class="diorama" id="ana-diorama"><div class="diorama-taban" aria-hidden="true"></div><canvas id="ana-plan" role="img" aria-label="${esc(m.ad)} olayının ortam planı"></canvas><div class="diorama-pin" id="ana-pin" aria-hidden="true"></div></div></div>
     <div class="ana-bilgi">
-      <span class="ust-not">Üzerinde çalışılan olay${ornekMi(V) ? '<span class="rozet acc">Kurgusal örnek olay</span>' : ''}</span>
-      <h1>${esc(m.ad)}</h1>
+      <span class="ust-not">${esc(VS.t('Kaydedilmemiş değişiklikler bu tarayıcıda saklanır'))}${ornekMi(V) ? '<span class="rozet acc">Kurgusal örnek olay</span>' : ''}</span>
+      <h3 class="ana-olay-ad">${esc(m.ad)}</h3>
       ${kisa ? `<p>${esc(kisa)}</p>` : '<p>Bu olayın brifingi henüz yazılmamıştır. Olay bilgilerini tasarım görünümündeki Olay sekmesinden düzenleyebilirsiniz.</p>'}
       <div class="etiketler" style="margin:0">${etiket}</div>
       <div class="olcu"><div><b>${n.kar}</b><span>karakter</span></div><div><b>${n.bilgi}</b><span>gizli bilgi</span></div><div><b>${n.ipucu}</b><span>ipucu nesnesi</span></div></div>
@@ -97,17 +133,27 @@ function ciz() {
         <button type="button" class="d" data-ana="oyna">${IK.oyna}Oyna</button>
       </div>
     </div>
-  </section>
-  <section class="ana-bolum" aria-labelledby="ana-yeni"><h2 id="ana-yeni">Yeni olay</h2>
+  </div></section>`;
+}
+function ciz() {
+  const V = VS.st.vaka;
+  if (!V) return;
+  const misafir = VS.misafir(), calisma = calismaVar();
+  sahneKap.innerHTML = sahne();
+  kap.innerHTML = `
+  ${calisma ? calismaBolumu() : ''}
+  ${misafir ? '' : `<section class="ana-bolum" aria-labelledby="ana-yeni"><h2 id="ana-yeni">Yeni olay</h2>
     <div class="yeni-izgara">
       <button type="button" class="yeni vurgu" data-ana="hazirla">${IK.hazirla}<b>Senaryodan hazırla</b><span>Olayı birkaç cümleyle anlatınız. Dil modeli bir taslak ve diyaloglar çıkarır; her öğe sizin onayınızdan sonra olaya girer.</span></button>
       <button type="button" class="yeni" data-ana="bos">${IK.bos}<b>Boş ortamla başla</b><span>Bir oda şablonu seçip nesneleri, karakterleri ve gizli bilgileri kendiniz yerleştiriniz.</span></button>
       <button type="button" class="yeni" data-ana="foto">${IK.foto}<b>Fotoğraftan ortam</b><span>Bir mekânın fotoğrafını çekiniz ya da yükleyiniz. Oda planı ve nesneler onayınıza bir taslak olarak gelir.</span></button>
       <button type="button" class="yeni" data-ana="ac">${IK.ac}<b>Olay dosyası aç</b><span>Daha önce kaydettiğiniz .json olay dosyasını yükleyiniz.</span></button>
     </div>
-  </section>
-  <section class="ana-bolum" aria-labelledby="ana-ornek"><h2 id="ana-ornek">Örnek olaylar</h2>
-    <p class="ana-giris">Örnekler kurgusaldır ve on dilde hazırlanmıştır: Türkçe, İngilizce, İspanyolca, Fransızca, Almanca, İtalyanca, Çince, Japonca, Rusça ve Hintçe. Öğrenci olayı ve raporunu olayın dilinde görür.</p>
+  </section>`}
+  <section class="ana-bolum" id="ana-ornek-bolum" aria-labelledby="ana-ornek"><h2 id="ana-ornek">Örnek olaylar</h2>
+    <p class="ana-giris">${esc(VS.t(misafir
+      ? 'Örnekler kurgusaldır ve on dilde hazırlanmıştır. Bir örneği seçerek temel tanımlarını inceleyebilir ve oynayabilirsiniz. Önce arayüz dilindeki örnekler gösterilir; başka bir dildeki örnekleri dil süzgecinden seçebilirsiniz.'
+      : 'Örnekler kurgusaldır ve on dilde hazırlanmıştır. Bir örneği seçerek inceleyebilir, oynayabilir ya da tasarımda açıp kendi olayınıza uyarlayabilirsiniz. Önce arayüz dilindeki örnekler gösterilir; başka bir dildeki örnekleri dil süzgecinden seçebilirsiniz.'))}</p>
     <div id="ana-galeri">${galeri()}</div>
   </section>
   <section class="ana-bolum" aria-labelledby="ana-surec"><h2 id="ana-surec">Çalışma sırası</h2>
@@ -119,11 +165,75 @@ function ciz() {
     </div>
   </section>
   <section class="ana-bolum" id="ana-kurum-bolum" aria-labelledby="ana-kurum" hidden><h2 id="ana-kurum">Kurumlar</h2><p class="ana-giris" id="ana-kurum-not" hidden></p><div class="kurum-serit" id="ana-kurumlar"></div></section>
-  <footer class="ana-dip"><b>${esc(VS.MARKA.ad)}</b><span>${esc(VS.MARKA.uzun)}</span><span>Süleyman Demirel Üniversitesi Yapay Zekâ Uygulama ve Araştırma Merkezi (YAZEM)</span><span>Sürüm ${esc(VS.SURUM)}</span>
+  <footer class="ana-dip">
+    <div class="ad-logolar">${VS.logo('tam', 'ad-odak')}${VS.kurumLogolari()}</div>
+    <span>${esc(VS.MARKA.uzun)}</span><span>Süleyman Demirel Üniversitesi Yapay Zekâ Uygulama ve Araştırma Merkezi (YAZEM)</span>
+    <span class="ad-ekip"><b>${esc(VS.t('Geliştiriciler'))}</b> <span translate="no">Prof. Dr. Utku Köse</span>, <span translate="no">Enes Şenol</span></span>
+    <span>Sürüm ${esc(VS.SURUM)}</span>
     <nav class="ana-bilgi-bag" aria-label="Hakkında"><button type="button" data-ana="bilgi" data-s="kilavuz">Kullanım kılavuzu</button><button type="button" data-ana="bilgi" data-s="temel">Bilimsel temeller</button><button type="button" data-ana="bilgi" data-s="ekip">Geliştiriciler</button>${VS.sunucu && VS.sunucu.kurumVar() ? '<button type="button" data-ana="bilgi" data-s="kurumlar">Kurumlar</button>' : ''}</nav></footer>`;
   planlariCiz();
-  dioramaBagla();
+  if (calisma) dioramaBagla();
   kurumSeridi();
+  sayacGoster();
+}
+/* Ziyaretçi sayacı: bir ziyaretçi günde bir kez sayılır */
+async function sayacGoster() {
+  const S = VS.sunucu, el = $('#gs-sayac');
+  if (!el || !S || !S.var || S.tanitim) return;
+  try {
+    /* Bu açılışın ziyaret kaydı tamamlandıktan sonra sayılar alınır; ilk ziyaretçi de sayaca girer */
+    await new Promise(r => setTimeout(r, 0));
+    if (S.ziyaretSoz) await S.ziyaretSoz;
+    const d = await S.api('GET', 'api/ziyaret/sayac');
+    el.textContent = VS.t('Bugün {b}, toplam {t} ziyaret', {b: VS.sayiYaz ? VS.sayiYaz(d.bugun) : d.bugun, t: VS.sayiYaz ? VS.sayiYaz(d.toplam) : d.toplam});
+    el.hidden = false;
+  } catch (e) { /* sayaç alınamadı */ }
+}
+/* Örneğin temel tanımları: tür, alan, dil, öğrenci rolü, süre, brifing ve karakterler */
+async function ornekAyrinti(k) {
+  const o = VS.ORNEKLER[k];
+  if (!o || !o._v) return;
+  const V = o._v, m = V.meta, dil = VS.olayDili(V), n = sayim(V), OT = VS.OLAY_TURU[m.tur] || VS.OLAY_TURU.ders;
+  const altAd = (OT.alt.find(([x]) => x === m.altTur) || [])[1];
+  const rol = m.konum === 'kendisi' ? VS.t('Öğrenci kendisi olarak katılır') : m.ogrenciRolu ? VS.t('Öğrenci rolü: {r}', {r: m.ogrenciRolu}) : '';
+  const etiket = [altAd || OT.ad, VS.DILLER[dil] ? VS.DILLER[dil].ad : dil, rol, m.sureDk ? VS.t('{n} dakika', {n: m.sureDk}) : ''].filter(Boolean)
+    .map((t, i) => `<span class="rozet duz"${i === 1 ? ` translate="no" lang="${dil}"` : ''}>${esc(t)}</span>`).join('');
+  const kar = V.karakterler.map(c => `<li><b translate="no" lang="${dil}">${esc(c.ad)}</b><span translate="no" lang="${dil}">${esc(c.rol || '')}</span><span class="not">${esc(VS.t(VS.ETMEN[VS.etmenTuru(c)].uzun))}</span></li>`).join('');
+  const gorev = (m.gorevler || []).map(g => `<li translate="no" lang="${dil}">${esc(g.ad || g.metin || g)}</li>`).join('');
+  const misafir = VS.misafir();
+  const dugmeler = [{ad: VS.t('Kapat')}];
+  if (!misafir) dugmeler.push({ad: VS.t('Tasarımda aç')});
+  dugmeler.push({ad: VS.t('Oyna'), tur: 'ana'});
+  const govde = `<div class="oa-ust"><canvas class="oa-plan" aria-hidden="true"></canvas><div class="oa-bilgi">
+      <p class="oa-alan" translate="no" lang="${dil}">${esc(m.alan)}</p><div class="etiketler">${etiket}</div>
+      <div class="olcu"><div><b>${n.kar}</b><span>karakter</span></div><div><b>${n.bilgi}</b><span>gizli bilgi</span></div><div><b>${n.ipucu}</b><span>ipucu nesnesi</span></div></div></div></div>
+    <h4 class="oa-baslik">${esc(VS.t('Brifing'))}</h4><p class="oa-metin" translate="no" lang="${dil}">${esc(m.brifing || '')}</p>
+    <h4 class="oa-baslik">${esc(VS.t('Karakterler'))}</h4><ul class="oa-kar">${kar}</ul>
+    ${gorev ? `<h4 class="oa-baslik">${esc(VS.t('Görevler'))}</h4><ul class="duz">${gorev}</ul>` : ''}
+    <p class="not oa-not">${esc(VS.t(misafir ? 'Bu örnek kurgusaldır. Oynarken karakterlerle yazışarak ya da sesli konuşarak görüşürsünüz; görüşmenin sonunda raporunuz açılır. Olay giriş yapmadan değiştirilemez.' : 'Bu örnek kurgusaldır. Tasarımda açıldığında üzerinde çalıştığınız olayın yerine geçer.'))}</p>`;
+  const p = VS.modal({baslik: m.ad, govde, genis: true, dugmeler});
+  const c = document.querySelector('#modal-govde .oa-plan');
+  if (c) requestAnimationFrame(() => { const r = c.getBoundingClientRect(); VS.planResmi(V, c, r.width || 220, r.height || 160, 6); });
+  const bas = document.getElementById('modal-baslik');
+  if (bas) { bas.setAttribute('translate', 'no'); bas.setAttribute('lang', dil); }
+  const i = await p;
+  if (bas) { bas.removeAttribute('translate'); bas.removeAttribute('lang'); }
+  if (i === dugmeler.length - 1) ornekAc(k, 'oyna');
+  else if (i === 1 && !misafir) ornekAc(k, 'tasarla');
+}
+async function ornekAc(k, mod) {
+  const o = VS.ORNEKLER[k];
+  if (!o) return;
+  if (VS.misafir()) {
+    VS.st.misafirOrnek = k;
+    VS.vakaKur(o.kur(), false);
+    VS.misafirUygula();
+    VS.modSec(mod === 'tasarla' ? 'ana' : 'oyna');
+    return;
+  }
+  if (VS.st.vaka.meta.ad !== o._ad && calismaVar() && !await VS.onay(VS.t('Örnek olay açılsın mı?'), VS.t('"{ad}" örneği üzerinde çalıştığınız olayın yerine açılacaktır. Önceki olayı korumak için önce Dosya menüsünden kaydediniz.', {ad: o._ad || o.ad}), VS.t('Örneği aç'))) return;
+  if (VS.st.vaka.meta.ad !== o._ad) VS.vakaKur(o.kur());
+  VS.modSec(mod);
 }
 /* ODAK'ı kullanan ve iş birliği yapılan kurumların logoları; yönetim panelinden açılır */
 async function kurumSeridi() {
@@ -172,15 +282,18 @@ function dioramaBagla() {
   });
   sh.addEventListener('pointerleave', () => { sh.style.removeProperty('--rx'); sh.style.removeProperty('--rz'); });
 }
-VS.ana = {ciz, planlariCiz};
+VS.ana = {ciz, planlariCiz, dilSifirla: () => { suz.dil = null; }, ornekAyrinti};
 VS.kanca('ana', () => { if (VS.st.mod === 'ana') ciz(); });
 if ('ResizeObserver' in window) { gozcu = new ResizeObserver(() => { if (VS.st.mod === 'ana') planlariCiz(); }); gozcu.observe(kap); }
 
-kap.addEventListener('click', async e => {
+const tikla = async e => {
   const b = e.target.closest('[data-ana]');
   if (!b) return;
   const i = b.dataset.ana;
   if (i === 'tasarla' || i === 'oyna' || i === 'hazirla') VS.modSec(i);
+  else if (i === 'giris') { const S = VS.sunucu; if (S && S.ac) S.ac(S.var ? 'giris' : 'tanitim'); }
+  else if (i === 'ornekler') { const b = $('#ana-ornek-bolum'); if (b) b.scrollIntoView({behavior: VS.hareketAzalt() ? 'auto' : 'smooth', block: 'start'}); }
+  else if (i === 'ayrinti') ornekAyrinti(b.dataset.ad);
   else if (i === 'ac') { $('#vaka-dosya').value = ''; $('#vaka-dosya').click(); }
   else if (i === 'bilgi') { if (VS.bilgiAc) VS.bilgiAc(b.dataset.s); }
   else if (i === 'foto') { if (VS.fotoOrtam) VS.fotoOrtam.ac({hedef: 'yeni'}); }
@@ -191,12 +304,8 @@ kap.addEventListener('click', async e => {
     VS.st.sol = 'sablon'; VS.st.sag = 'vaka';
     VS.modSec('tasarla');
     if (VS.darSekme && matchMedia('(max-width: 900px)').matches) VS.darSekme('nesne');
-  } else if (i === 'ornek') {
-    const o = VS.ORNEKLER[b.dataset.ad];
-    if (!o) return;
-    if (VS.st.vaka.meta.ad !== o._ad && !await VS.onay('Örnek olay açılsın mı?', '"' + (o._ad || o.ad) + '" örneği üzerinde çalıştığınız olayın yerine açılacaktır. Önceki olayı korumak için önce Dosya menüsünden kaydediniz.', 'Örneği aç')) return;
-    if (VS.st.vaka.meta.ad !== o._ad) VS.vakaKur(o.kur());
-    VS.modSec('tasarla');
-  }
-});
+  } else if (i === 'ornek') ornekAyrinti(b.dataset.ad);
+};
+kap.addEventListener('click', tikla);
+sahneKap.addEventListener('click', tikla);
 }

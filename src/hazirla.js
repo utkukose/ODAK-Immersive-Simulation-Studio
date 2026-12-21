@@ -1112,6 +1112,7 @@ function altYenile() {
     if (sy) sayacGuncelle(sy, sayacHtml(s));
   }
 }
+let sonAdim = 0;
 function ciz() {
   if (!kap) return;
   if (H.adim > 1 && !H.t) H.adim = 1;
@@ -1120,6 +1121,7 @@ function ciz() {
   else govde = H.adim === 1 ? adim1() : H.adim === 2 ? adim2() : H.adim === 3 ? adim3() : adim4();
   kap.innerHTML = ust() + govde;
   if (duzenlenen) { const g = kap.querySelector('.oge[data-acik] [data-a]'); if (g) g.focus({preventScroll: true}); }
+  if (VS.rehber && !calisma && H.adim !== sonAdim) { sonAdim = H.adim; VS.rehber.kontrol(); }
 }
 
 /* ---------- Olaylar ---------- */

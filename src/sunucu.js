@@ -29,7 +29,7 @@ S.ziyaret = sayfa => {
   if (!S.var || S.tanitim || !sayfa || gidilen.has(sayfa)) return;
   gidilen.add(sayfa);
   try {
-    fetch('api/ziyaret', {method: 'POST', credentials: 'same-origin', keepalive: true, headers: {'X-Odak': '1', 'Content-Type': 'application/json'}, body: JSON.stringify({sayfa})}).catch(() => {});
+    S.ziyaretSoz = fetch('api/ziyaret', {method: 'POST', credentials: 'same-origin', keepalive: true, headers: {'X-Odak': '1', 'Content-Type': 'application/json'}, body: JSON.stringify({sayfa})}).catch(() => {});
   } catch (e) { /* kayıt gönderilemedi */ }
 };
 
@@ -89,7 +89,7 @@ S.basla = async () => {
 
 /* ---------- Üst çubuk ---------- */
 function basHarf(k) {
-  const a = String(k.ad || k.eposta || '?').replace(/^(Prof\.|Doç\.|Dr\.|Öğr\.|Üyesi|Gör\.|Arş\.)\s*/g, '').trim();
+  const a = String(k.ad || k.eposta || k.kullanici_adi || '?').replace(/^(Prof\.|Doç\.|Dr\.|Öğr\.|Üyesi|Gör\.|Arş\.)\s*/g, '').trim();
   return a.split(/\s+/).slice(0, 2).map(x => x.charAt(0)).join('').toLocaleUpperCase('tr-TR') || '?';
 }
 function guncelle() {
@@ -97,10 +97,12 @@ function guncelle() {
   if (!b) return;
   const uyg = $('#uyg');
   uyg.dataset.rol = S.ben ? S.ben.rol : '';
+  if (S.ben && VS.calismaGetir) VS.calismaGetir();
+  if (VS.misafirUygula) VS.misafirUygula();
   b.hidden = !S.hazir || !!VS.st.ogrenci;
   if (S.ben) {
-    b.innerHTML = `<span class="hesap-harf">${esc(basHarf(S.ben))}</span><span class="hesap-ad">${esc(S.ben.ad || S.ben.eposta)}</span>`;
-    b.setAttribute('aria-label', VS.t('Hesap: {ad}', {ad: S.ben.ad || S.ben.eposta}));
+    b.innerHTML = `<span class="hesap-harf">${esc(basHarf(S.ben))}</span><span class="hesap-ad">${esc(S.ben.ad || S.ben.eposta || S.ben.kullanici_adi)}</span>`;
+    b.setAttribute('aria-label', VS.t('Hesap: {ad}', {ad: S.ben.ad || S.ben.eposta || S.ben.kullanici_adi}));
   } else {
     b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg><span class="hesap-ad">Giriş</span>';
     b.setAttribute('aria-label', S.var ? 'Giriş yap' : 'Hesap ve yönetim');
@@ -136,7 +138,7 @@ $('#b-hesap').addEventListener('click', e => {
   const r = $('#b-hesap').getBoundingClientRect();
   hesapMenu.style.top = (r.bottom + 6) + 'px';
   hesapMenu.style.right = Math.max(8, innerWidth - r.right) + 'px';
-  hesapMenu.querySelector('.hm-ust').innerHTML = `<b>${esc(S.ben.ad || 'Adı yazılmamış')}</b><span>${esc(S.ben.eposta)}</span><span class="rozet duz" style="margin-top:6px;align-self:flex-start">${esc(ROL_AD[S.ben.rol] || S.ben.rol)}${S.tanitim ? ', tanıtım kipi' : ''}</span>`;
+  hesapMenu.querySelector('.hm-ust').innerHTML = `<b>${esc(S.ben.ad || 'Adı yazılmamış')}</b><span>${esc(S.ben.eposta || S.ben.kullanici_adi || '')}</span><span class="rozet duz" style="margin-top:6px;align-self:flex-start">${esc(ROL_AD[S.ben.rol] || S.ben.rol)}${S.tanitim ? ', tanıtım kipi' : ''}</span>`;
   hesapMenu.hidden = false;
   $('#b-hesap').setAttribute('aria-expanded', 'true');
 });
@@ -171,20 +173,25 @@ S.ac = ac;
 function kapat() { kutu.hidden = true; }
 kutu.addEventListener('click', e => { if (e.target === kutu) kapat(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !kutu.hidden) kapat(); });
-const sekme = (g, ad) => `<button type="button" class="hs-sekme" data-hs="${g}" aria-pressed="${akis.gorunum === g || (g === 'giris' && akis.gorunum === 'kod')}">${ad}</button>`;
+const sekme = (g, ad) => `<button type="button" class="hs-sekme" data-hs="${g}" aria-pressed="${akis.gorunum === g || (g === 'giris' && (akis.gorunum === 'kod' || akis.gorunum === 'parola'))}">${ad}</button>`;
 function ciz() {
   const g = akis.gorunum, d = S.durum || {};
   let h = `<button type="button" class="hs-kapat" data-hs="kapat" aria-label="Kapat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-    <div class="hs-marka"><svg class="kup" width="30" height="30" viewBox="0 0 26 26" aria-hidden="true"><path d="M13 3.5 21.2 8.2 13 12.9 4.8 8.2Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M4.8 8.2V17.6L13 22.3V12.9Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M21.2 8.2V17.6L13 22.3V12.9Z" fill="#ff4f00" stroke="#ff4f00" stroke-width="1.6" stroke-linejoin="round"/></svg><div><b>ODAK</b><span>${esc(VS.MARKA.uzun)}</span>${d.kurum ? `<span>${esc(d.kurum)}</span>` : ''}</div></div>`;
+    <div class="hs-marka">${VS.logo('tam', 'hs-logo')}${d.kurum ? `<span class="hs-kurum">${esc(d.kurum)}</span>` : ''}</div>`;
   if (g !== 'tanitim') h += `<div class="hs-sekmeler" role="group">${sekme('giris', 'Giriş')}${d.basvuru_acik === false ? '' : sekme('basvuru', 'Başvuru')}${sekme('katil', 'Derse katıl')}</div>`;
-  if (g === 'giris') h += `<h2>Giriş</h2><p class="not">Hesabınıza kayıtlı e-posta adresini yazınız. Parola kullanılmaz; her girişte adresinize tek kullanımlık bir kod gönderilir.</p>
-    <form data-form="kod-iste"><label class="alan"><span>E-posta adresi</span><input type="email" name="eposta" autocomplete="email" required value="${esc(akis.eposta)}" placeholder="ad.soyad@sdu.edu.tr"></label>
-    <div class="dugme-sira"><button class="d ana" type="submit">Kod gönder</button></div></form>
+  if (g === 'giris') h += `<h2>Giriş</h2><p class="not">Hesabınıza kayıtlı e-posta adresini ya da size verilen kullanıcı adını yazınız. E-posta adresiyle girişte adresinize tek kullanımlık bir kod gönderilir; kullanıcı adıyla girişte parola istenir.</p>
+    <form data-form="kod-iste"><label class="alan"><span>E-posta adresi ya da kullanıcı adı</span><input type="text" name="eposta" autocomplete="username" autocapitalize="none" spellcheck="false" required value="${esc(akis.eposta)}" placeholder="ad.soyad@sdu.edu.tr"></label>
+    <div class="dugme-sira"><button class="d ana" type="submit">Devam et</button></div></form>
     <p class="not hs-alt">Hesabınız yoksa öğretim elemanı başvurusu yapabilirsiniz. Başvurular merkez yöneticisi tarafından incelendikten sonra ilk giriş kodu e-postanıza gönderilir.</p>`;
   else if (g === 'kod') h += `<h2>${akis.amac === 'katil' ? 'Katılımı doğrulayın' : 'Kodu giriniz'}</h2><p class="not">${VS.t('{e} adresine altı haneli bir kod gönderildi. Kod {n} dakika geçerlidir.', {e: '<b>' + esc(akis.eposta) + '</b>', n: (S.durum && S.durum.kod_dakika) || 10})}</p>
     <form data-form="kod-dogrula"><div class="kod-kutular" role="group" aria-label="Altı haneli kod">${[0, 1, 2, 3, 4, 5].map(i => `<input inputmode="numeric" autocomplete="${i ? 'off' : 'one-time-code'}" aria-label="${i + 1}. hane" data-kh="${i}">`).join('')}</div>
     <div class="dugme-sira"><button class="d" type="button" data-hs="${akis.amac === 'katil' ? 'katil' : 'giris'}">Geri</button><button class="d ana" type="submit">${akis.amac === 'katil' ? 'Derse katıl' : 'Giriş yap'}</button></div></form>
     <p class="not hs-alt">Kod gelmediyse istenmeyen e-posta klasörünü denetleyiniz ya da birkaç dakika sonra yeniden isteyiniz.</p>`;
+  else if (g === 'parola') h += `<h2>Parola</h2><p class="not">${VS.t('{k} kullanıcı adının parolasını yazınız.', {k: '<b translate="no">' + esc(akis.eposta) + '</b>'})}</p>
+    <form data-form="parola-gir"><input type="text" name="kullanici" autocomplete="username" value="${esc(akis.eposta)}" hidden>
+    <label class="alan"><span>Parola</span><input type="password" name="parola" autocomplete="current-password" required></label>
+    <div class="dugme-sira"><button class="d" type="button" data-hs="giris">Geri</button><button class="d ana" type="submit">Giriş yap</button></div></form>
+    <p class="not hs-alt">Parolanızı unuttuysanız ODAK yöneticisine başvurunuz.</p>`;
   else if (g === 'basvuru') h += `<h2>Öğretim elemanı başvurusu</h2><p class="not">ODAK'ı derslerinde kullanmak isteyen öğretim elemanları başvurabilir. Başvurunuz yönetici tarafından incelenir; onaylanırsa ilk giriş kodu e-postanıza gönderilir.</p>
     <form data-form="basvuru" class="hs-form">
       <div class="iki"><label class="alan"><span>Unvan</span><select name="unvan">${['Prof. Dr.', 'Doç. Dr.', 'Dr. Öğr. Üyesi', 'Öğr. Gör. Dr.', 'Öğr. Gör.', 'Arş. Gör. Dr.', 'Arş. Gör.', 'Uzman'].map(u => `<option>${u}</option>`).join('')}</select></label>
@@ -255,7 +262,13 @@ ic.addEventListener('submit', async e => {
   const f = e.target, v = Object.fromEntries(new FormData(f).entries()), tur = f.dataset.form;
   bekle(f, true);
   try {
-    if (tur === 'kod-iste') {
+    if (tur === 'kod-iste' && !String(v.eposta).includes('@')) {
+      akis = Object.assign(akis, {gorunum: 'parola', eposta: String(v.eposta).trim().toLowerCase(), amac: 'giris'});
+      ciz(); return;
+    } else if (tur === 'parola-gir') {
+      const d = await S.api('POST', 'api/giris/parola', {kullanici: akis.eposta, parola: v.parola});
+      girisTamam(d);
+    } else if (tur === 'kod-iste') {
       const d = await S.api('POST', 'api/giris/kod', {eposta: v.eposta});
       akis = Object.assign(akis, {gorunum: 'kod', eposta: v.eposta.trim().toLowerCase(), amac: 'giris'});
       ciz(); VS.tost(d.mesaj, 5200);
@@ -263,12 +276,7 @@ ic.addEventListener('submit', async e => {
       const kod = [...f.querySelectorAll('[data-kh]')].map(x => x.value).join('');
       if (kod.length < 6) { bekle(f, false); return; }
       const d = await S.api('POST', 'api/giris/dogrula', {eposta: akis.eposta, kod});
-      S.ben = d.kullanici; kapat();
-      S.kurumlarSifirla();
-      try { S.durum = await S.api('GET', 'api/durum'); } catch (er) { /* durum alınamadı */ }
-      guncelle();
-      VS.tost('Hoş geldiniz' + (S.ben.ad ? ', ' + S.ben.ad : '') + '.');
-      if (S.ogrenciMi() || akis.amac === 'katil') VS.modSec('panel');
+      girisTamam(d);
     } else if (tur === 'basvuru') {
       const d = await S.api('POST', 'api/basvuru', Object.assign(v, {aydinlatma: !!v.aydinlatma}));
       ic.innerHTML = `<button type="button" class="hs-kapat" data-hs="kapat" aria-label="Kapat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
@@ -281,6 +289,16 @@ ic.addEventListener('submit', async e => {
     }
   } catch (er) { bekle(f, false); VS.tost(er.message, 5200); }
 });
+
+async function girisTamam(d) {
+  S.ben = d.kullanici; kapat();
+  S.kurumlarSifirla();
+  try { S.durum = await S.api('GET', 'api/durum'); } catch (er) { /* durum alınamadı */ }
+  guncelle();
+  VS.tost(S.ben.ad ? VS.t('Hoş geldiniz, {ad}.', {ad: S.ben.ad}) : VS.t('Hoş geldiniz.'));
+  if (S.ogrenciMi() || akis.amac === 'katil') VS.modSec('panel');
+  document.dispatchEvent(new CustomEvent('odak:oturum'));
+}
 
 /* Tanıtım kipi: sunucusuz kopyada örnek verilerle oturum */
 async function tanitimGir(rol) {

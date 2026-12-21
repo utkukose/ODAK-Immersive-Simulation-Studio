@@ -93,6 +93,7 @@ async function bolumCiz() {
     el.querySelectorAll('.pn-giris').forEach((x, i) => { x.style.setProperty('--i', i); });
     if (P.bolum === 'ozet' || (P.bolum === 'denetim' && P.kay === 'ziyaret')) grafikBagla(el);
     if (P.bolum === 'eposta' && P.ep === 'yaz') tpSayiGuncelle(0);
+    if (VS.rehber) VS.rehber.kontrol();
   } catch (e) {
     if (e.kod === 401) return;
     el.innerHTML = `<div class="pn-bos">${IK.uyari}<h2>Bölüm yüklenemedi</h2><p class="not">${esc(e.message)}</p><button class="d" data-pa="yenile">Yeniden dene</button></div>`;
@@ -461,15 +462,15 @@ CIZICI.kullanicilar = async () => {
   const d = await S.api('GET', 'api/yonetim/kullanicilar?' + q);
   kullaniciOnbellek = d.kullanicilar;
   const satirlar = d.kullanicilar.map(k => {
-    const ben = S.ben && S.ben.id === k.id;
-    return `<tr class="pn-giris${k.durum !== 'etkin' ? ' soluk' : ''}"><td><b>${esc([k.unvan, k.ad].filter(Boolean).join(' ') || 'Adı yazılmamış')}</b><span class="not">${esc(k.eposta)}</span>${k.birim ? `<span class="not">${esc(k.birim)}</span>` : ''}</td>
-      <td><select data-pa="kul-rol" data-id="${k.id}" aria-label="Rol"${ben ? ' disabled' : ''}>${Object.entries(S.ROL_AD).map(([r, a]) => `<option value="${r}"${k.rol === r ? ' selected' : ''}>${a}</option>`).join('')}</select></td>
+    const ben = S.ben && S.ben.id === k.id, kilitli = ben || k.ana;
+    return `<tr class="pn-giris${k.durum !== 'etkin' ? ' soluk' : ''}"><td><b>${esc([k.unvan, k.ad].filter(Boolean).join(' ') || 'Adı yazılmamış')}</b>${k.ana ? ' ' + rozet('Ana kullanıcı') : ''}${k.kullanici_adi ? `<span class="not">${esc(VS.t('Kullanıcı adı: {a}', {a: k.kullanici_adi}))}</span>` : ''}${k.eposta ? `<span class="not">${esc(k.eposta)}</span>` : ''}${k.birim ? `<span class="not">${esc(k.birim)}</span>` : ''}</td>
+      <td><select data-pa="kul-rol" data-id="${k.id}" aria-label="Rol"${kilitli ? ' disabled' : ''}>${Object.entries(S.ROL_AD).map(([r, a]) => `<option value="${r}"${k.rol === r ? ' selected' : ''}>${a}</option>`).join('')}</select></td>
       <td>${k.durum === 'etkin' ? rozet('Etkin', 'iyi') : rozet('Askıda', 'kotu')}</td><td>${esc(once(k.son_giris))}</td><td>${k.olay}${k.depolama ? `<span class="not">${boyut(k.depolama)}</span>` : ''}</td>
       <td>${k.rol === 'ogrenci' ? '' : `<input type="number" min="0" class="kota" data-pa="kul-kota" data-id="${k.id}" value="${k.kota == null ? '' : k.kota}" placeholder="${d.varsayilan_kota}" aria-label="Günlük dil modeli kotası"><span class="not">${esc(VS.t('{n} istek / 30 gün', {n: k.llm_30}))}</span>`}</td>
-      <td class="pn-eylem">${k.durum === 'etkin' ? `<button class="d kucuk" data-pa="kul-yaz" data-id="${k.id}">E-posta yaz</button>` : ''}${ben ? '' : `<button class="d kucuk" data-pa="kul-durum" data-id="${k.id}" data-d="${k.durum === 'etkin' ? 'askida' : 'etkin'}">${k.durum === 'etkin' ? 'Askıya al' : 'Etkinleştir'}</button><button class="d kucuk" data-pa="kul-oturum" data-id="${k.id}">Oturumları kapat</button><button class="d kucuk tehlike" data-pa="kul-sil" data-id="${k.id}">Verileri sil</button>`}</td></tr>`;
+      <td class="pn-eylem">${k.durum === 'etkin' && k.eposta ? `<button class="d kucuk" data-pa="kul-yaz" data-id="${k.id}">E-posta yaz</button>` : ''}${k.parolali && !k.ana ? `<button class="d kucuk" data-pa="kul-parola" data-id="${k.id}">Parolayı değiştir</button>` : ''}${kilitli ? '' : `<button class="d kucuk" data-pa="kul-durum" data-id="${k.id}" data-d="${k.durum === 'etkin' ? 'askida' : 'etkin'}">${k.durum === 'etkin' ? 'Askıya al' : 'Etkinleştir'}</button>`}${ben ? '' : `<button class="d kucuk" data-pa="kul-oturum" data-id="${k.id}">Oturumları kapat</button>`}${kilitli ? '' : `<button class="d kucuk tehlike" data-pa="kul-sil" data-id="${k.id}">Verileri sil</button>`}</td></tr>`;
   }).join('');
-  return ust('Kullanıcılar', 'Rolleri, hesap durumunu ve kişisel dil modeli kotalarını yönetiniz. Kota alanı boş bırakılırsa genel kota uygulanır.', `<button class="d ana" data-pa="kul-ekle">${IK.arti}Kullanıcı ekle</button>`)
-    + `<form class="pn-filtre-form" data-pf="kul-ara"><input type="search" name="ara" value="${esc(P.kul.ara)}" placeholder="Ad, e-posta ya da birim ara" aria-label="Kullanıcı ara">
+  return ust('Kullanıcılar', 'Rolleri, hesap durumunu ve kişisel dil modeli kotalarını yönetiniz. Kota alanı boş bırakılırsa genel kota uygulanır. Kullanıcı adı ve parolayla girilen hesaplar da buradan açılır; ana kullanıcı .env dosyasından yönetilir.', `<button class="d ana" data-pa="kul-ekle">${IK.arti}Kullanıcı ekle</button>`)
+    + `<form class="pn-filtre-form" data-pf="kul-ara"><input type="search" name="ara" value="${esc(P.kul.ara)}" placeholder="Ad, e-posta, kullanıcı adı ya da birim ara" aria-label="Kullanıcı ara">
       <select name="rol" aria-label="Rol"><option value="">Bütün roller</option>${Object.entries(S.ROL_AD).map(([r, a]) => `<option value="${r}"${P.kul.rol === r ? ' selected' : ''}>${a}</option>`).join('')}</select><button class="d" type="submit">Ara</button></form>`
     + (satirlar ? `<div class="pn-tablo"><table><thead><tr><th>Kullanıcı</th><th>Rol</th><th>Durum</th><th>Son giriş</th><th>Olay</th><th>Dil modeli kotası</th><th><span class="gizli">Eylemler</span></th></tr></thead><tbody>${satirlar}</tbody></table></div>` : bos('Kullanıcı bulunamadı', 'Aramanızı değiştiriniz.'));
 };
@@ -579,7 +580,17 @@ const ayrintiYaz = s => {
   if ((m = /^ders: (.+)$/.exec(s))) return VS.t('ders: {ad}', {ad: m[1]});
   if ((m = /^ders #(\d+)$/.exec(s))) return VS.t('ders #{n}', {n: m[1]});
   if ((m = /^başvuru #(\d+)$/.exec(s))) return VS.t('başvuru #{n}', {n: m[1]});
-  if ((m = /^rol: (\w+)$/.exec(s))) return VS.dilEtkin === 'tr' ? s : VS.t('rol: {r}', {r: VS.t(DENETIM_ROL[m[1]] || m[1])});
+  if (/^(rol|durum|kota): |^parola değiştirildi|kullanıcı adı ve parolayla giriş$/.test(s)) return VS.dilEtkin === 'tr' ? s : s.split(', ').map(ayrintiParca).join(', ');
+  return VS.t(s);
+};
+/* Hesap değişikliği kayıtları virgülle ayrılmış parçalardan oluşur (ör. "rol: ogretim, durum: askida") */
+const ayrintiParca = s => {
+  let m;
+  if ((m = /^rol: (\w+)$/.exec(s))) return VS.t('rol: {r}', {r: VS.t(DENETIM_ROL[m[1]] || m[1])});
+  if ((m = /^durum: (\w+)$/.exec(s))) return VS.t('durum: {0}', {0: m[1] === 'askida' ? VS.t('Askıda') : m[1] === 'etkin' ? VS.t('Etkin') : m[1]});
+  if ((m = /^kota: (.+)$/.exec(s))) return VS.t('kota: {k}', {k: m[1] === 'varsayılan' ? VS.t('Varsayılan') : m[1]});
+  if (s === 'parola değiştirildi') return VS.t('parola değiştirildi');
+  if (s === 'kullanıcı adı ve parolayla giriş') return VS.t('kullanıcı adı ve parolayla giriş');
   return VS.t(s);
 };
 /* ---------- Yönetim: e-posta ---------- */
@@ -624,7 +635,7 @@ async function tpListe(sekmeler) {
   return ust('E-posta', 'Kayıtlı kullanıcılara duyuru e-postası gönderebilir ve sistemin gönderdiği iletileri izleyebilirsiniz.', `<button class="d ana" data-pa="tp-yeni"${d.smtp ? '' : ' disabled'}>${IK.arti}Yeni e-posta</button>`)
     + `<div class="pn-filtre">${sekmeler}</div>`
     + (d.smtp ? '' : `<p class="pyl-uyari">E-posta sunucusu tanımlı olmadığından toplu e-posta gönderilemez. SMTP ayarları KURULUM.txt dosyasında açıklanmıştır.</p>`)
-    + `<p class="not tp-hiz">İletiler arka planda, dakikada en çok ${sayi(hiz.dakika)} ve günde en çok ${sayi(hiz.gunluk)} ileti olacak biçimde gönderilir. Giriş kodları her zaman önce gönderilir; büyük bir gönderim sonraki günlere kendiliğinden yayılır. Bugün ${sayi(d.bugun)} toplu ileti gönderildi.</p>`
+    + `<p class="not tp-hiz">${esc(VS.t('İletiler arka planda, dakikada en çok {d} ve günde en çok {g} ileti olacak biçimde gönderilir. Giriş kodları her zaman önce gönderilir; büyük bir gönderim sonraki günlere kendiliğinden yayılır. Bugün {b} toplu ileti gönderildi.', {d: sayi(hiz.dakika), g: sayi(hiz.gunluk), b: sayi(d.bugun)}))}</p>`
     + (kartlar ? `<div class="pn-liste">${kartlar}</div>` : bos('Henüz toplu e-posta gönderilmedi', 'Yeni e-posta düğmesiyle bütün kullanıcılara, belirli rollere ve birimlere, bir dersin öğrencilerine ya da seçtiğiniz kişilere ileti gönderebilirsiniz.'));
 }
 const tpKisiCiz = () => (P.tp.kisiler || []).map(k => `<span class="tp-kisi"><span><b>${esc(k.ad || k.eposta)}</b><small>${esc(k.eposta)}</small></span><button type="button" data-pa="tp-kisi-cikar" data-id="${k.id}" aria-label="${esc(VS.t('{ad}: alıcılardan çıkar', {ad: k.ad || k.eposta}))}">${IK.hayir}</button></span>`).join('');
@@ -810,12 +821,15 @@ async function kurumlarYenile() {
 CIZICI.hesabim = async () => {
   const d = await S.api('GET', 'api/ben');
   return ust('Hesabım', 'Hesap bilgileriniz ve e-posta tercihiniz.')
-    + `<section class="pn-kart pn-giris"><h2>Hesap</h2><dl class="pn-sistem"><div><dt>Ad</dt><dd>${esc([d.unvan, d.ad].filter(Boolean).join(' ') || 'Yazılmamış')}</dd></div><div><dt>E-posta</dt><dd>${esc(d.eposta)}</dd></div>
+    + `<section class="pn-kart pn-giris"><h2>Hesap</h2><dl class="pn-sistem"><div><dt>Ad</dt><dd>${esc([d.unvan, d.ad].filter(Boolean).join(' ') || 'Yazılmamış')}</dd></div>${d.kullanici_adi ? `<div><dt>Kullanıcı adı</dt><dd translate="no">${esc(d.kullanici_adi)}</dd></div>` : ''}${d.eposta ? `<div><dt>E-posta</dt><dd>${esc(d.eposta)}</dd></div>` : ''}
       <div><dt>Rol</dt><dd>${esc(S.ROL_AD[d.rol] || d.rol)}</dd></div>${d.birim ? `<div><dt>Birim</dt><dd>${esc(d.birim)}</dd></div>` : ''}${d.rol !== 'ogrenci' ? `<div><dt>Bugünkü dil modeli kullanımı</dt><dd>${sayi(d.llm_bugun)} / ${d.llm_kota ? sayi(d.llm_kota) : 'sınırsız'}</dd></div>` : ''}</dl>
       <p class="not">Ad, unvan ya da birim bilgisinde bir yanlışlık varsa merkez yöneticisine bildiriniz.</p></section>
     <section class="pn-kart pn-giris"><h2>E-posta tercihi</h2>
       <label class="secim"><input type="checkbox" data-pa="duyuru-tercih"${d.duyuru_kapali ? '' : ' checked'}> Merkezin duyuru e-postalarını almak istiyorum</label>
-      <p class="not">Giriş kodları, derse katılım kodları ve hesabınızla ilgili zorunlu iletiler bu tercihten etkilenmez.</p></section>`;
+      <p class="not">Giriş kodları, derse katılım kodları ve hesabınızla ilgili zorunlu iletiler bu tercihten etkilenmez.</p></section>
+    <section class="pn-kart pn-giris"><h2>Ekran rehberleri</h2>
+      <p class="not">Her görünümde ve panel bölümünde adım adım bir rehber bulunur. Kapattığınız rehberleri üst çubuktaki rehber düğmesiyle açabilir ya da hepsini yeniden etkinleştirebilirsiniz.</p>
+      <div class="dugme-sira" style="justify-content:flex-start"><button class="d" data-pa="rehber-sifirla">Bütün rehberleri yeniden göster</button></div></section>`;
 };
 
 /* ---------- Yönetim: kayıtlar ---------- */
@@ -895,6 +909,7 @@ async function eylem(b) {
   try {
     if (a === 'yenile') bolumCiz();
     else if (a === 'git') VS.modSec(b.dataset.mod);
+    else if (a === 'rehber-sifirla') { if (VS.rehber) { VS.rehber.sifirla(); VS.tost('Rehberler yeniden etkinleştirildi. Her ekranın rehberi bir sonraki açılışta görünür.'); } }
     else if (a === 'derse-katil') S.ac('katil');
     else if (a === 'odev-basla') S.odevAc(id);
     else if (a === 'acik-basla') S.acikAc(id);
@@ -964,22 +979,60 @@ async function eylem(b) {
     else if (a === 'kut-filtre') { P.kut = b.dataset.k; bolumCiz(); }
     else if (a === 'kut-onizle') await kutOnizle(id);
     else if (a === 'kut-karar') kutKarar(id, b.dataset.k);
-    else if (a === 'kul-durum') { const k = kullaniciOnbellek.find(x => String(x.id) === id); if (b.dataset.d === 'askida' && !await VS.onay('Hesap askıya alınsın mı?', (k ? k.eposta + ' ' : '') + 'hesabının açık oturumları kapatılır ve hesap yeniden etkinleştirilene kadar giriş yapılamaz.', 'Askıya al', 'tehlike')) return; await S.api('PATCH', 'api/yonetim/kullanicilar/' + id, {durum: b.dataset.d}); bolumCiz(); }
+    else if (a === 'kul-durum') { const k = kullaniciOnbellek.find(x => String(x.id) === id); if (b.dataset.d === 'askida' && !await VS.onay('Hesap askıya alınsın mı?', VS.t('{k} hesabının açık oturumları kapatılır ve hesap yeniden etkinleştirilene kadar giriş yapılamaz.', {k: k ? (k.eposta || k.kullanici_adi) : ''}), 'Askıya al', 'tehlike')) return; await S.api('PATCH', 'api/yonetim/kullanicilar/' + id, {durum: b.dataset.d}); bolumCiz(); }
     else if (a === 'kul-oturum') { const d = await S.api('DELETE', 'api/yonetim/kullanicilar/' + id + '/oturumlar'); VS.tost(d.kapatilan + ' oturum kapatıldı.'); }
     else if (a === 'kul-sil') {
       const k = kullaniciOnbellek.find(x => String(x.id) === id);
-      const i = await VS.modal({baslik: 'Kişisel veriler silinsin mi?', govde: `<p><b>${esc(k ? k.eposta : '')}</b> hesabı ile bu hesaba ait olaylar, dersler, öğrenci sonuçları, oturumlar ve dil modeli kullanım kayıtları kalıcı olarak silinir. Denetim kaydındaki e-posta adresi maskelenir.</p><p class="not">Bu işlem geri alınamaz. Onaylamak için e-posta adresini yazınız.</p><label class="alan"><span>E-posta adresi</span><input id="pk-onay" autocomplete="off"></label>`,
-        dugmeler: [{ad: 'Vazgeç'}, {ad: 'Kalıcı olarak sil', tur: 'tehlike', fn: () => { if ($('#pk-onay').value.trim().toLowerCase() !== (k ? k.eposta : '')) { VS.tost('E-posta adresi eşleşmedi.'); return false; } }}]});
+      const kim = k ? (k.eposta || k.kullanici_adi) : '', adla = k && !k.eposta;
+      const i = await VS.modal({baslik: 'Kişisel veriler silinsin mi?', govde: `<p><b>${esc(kim)}</b> hesabı ile bu hesaba ait olaylar, dersler, öğrenci sonuçları, oturumlar ve dil modeli kullanım kayıtları kalıcı olarak silinir. Denetim kaydındaki e-posta adresi maskelenir.</p><p class="not">${adla ? 'Bu işlem geri alınamaz. Onaylamak için kullanıcı adını yazınız.' : 'Bu işlem geri alınamaz. Onaylamak için e-posta adresini yazınız.'}</p><label class="alan"><span>${adla ? 'Kullanıcı adı' : 'E-posta adresi'}</span><input id="pk-onay" autocomplete="off"></label>`,
+        dugmeler: [{ad: 'Vazgeç'}, {ad: 'Kalıcı olarak sil', tur: 'tehlike', fn: () => { if ($('#pk-onay').value.trim().toLowerCase() !== kim) { VS.tost(adla ? VS.t('Kullanıcı adı eşleşmedi.') : 'E-posta adresi eşleşmedi.'); return false; } }}]});
       if (i !== 1) return;
       await S.api('DELETE', 'api/yonetim/kullanicilar/' + id); VS.tost('Kullanıcının verileri silindi.'); bolumCiz();
     } else if (a === 'kul-ekle') {
       let v = null;
-      const i = await VS.modal({baslik: 'Kullanıcı ekle', govde: `<p class="not">Başvuru beklemeden hesap açılır. Bildirim seçilirse kişiye ilk giriş kodu gönderilir.</p><div class="iki"><label class="alan"><span>Unvan</span><input id="pk-unvan"></label><label class="alan"><span>Ad soyad</span><input id="pk-ad"></label></div>
-        <label class="alan"><span>E-posta adresi</span><input id="pk-eposta" type="email"></label><div class="iki"><label class="alan"><span>Birim</span><input id="pk-birim"></label><label class="alan"><span>Rol</span><select id="pk-rol"><option value="ogretim">Öğretim elemanı</option><option value="yonetici">Yönetici</option><option value="ogrenci">Öğrenci</option></select></label></div>
-        <label class="secim"><input type="checkbox" id="pk-bildir" checked> İlk giriş kodunu e-postayla gönder</label>`,
-        dugmeler: [{ad: 'Vazgeç'}, {ad: 'Hesabı aç', tur: 'ana', fn: () => { v = {unvan: $('#pk-unvan').value, ad: $('#pk-ad').value, eposta: $('#pk-eposta').value, birim: $('#pk-birim').value, rol: $('#pk-rol').value, bildir: $('#pk-bildir').checked}; if (!v.eposta.includes('@')) { VS.tost('Geçerli bir e-posta adresi yazınız.'); return false; } }}]});
+      const enAz = 8;
+      const p = VS.modal({baslik: 'Kullanıcı ekle', govde: `<p class="not">Başvuru beklemeden hesap açılır. E-posta koduyla girilen hesaplarda bildirim seçilirse kişiye ilk giriş kodu gönderilir. Kullanıcı adı ve parolayla girilen hesaplarda e-posta gönderilmez; parolayı kişiye siz iletirsiniz.</p>
+        <label class="alan"><span>Giriş yöntemi</span><select id="pk-yontem"><option value="kod">E-posta adresine gönderilen kod</option><option value="parola">Kullanıcı adı ve parola</option></select></label>
+        <div class="iki"><label class="alan"><span>Unvan</span><input id="pk-unvan"></label><label class="alan"><span>Ad soyad</span><input id="pk-ad"></label></div>
+        <div id="pk-parolali" hidden><div class="iki"><label class="alan"><span>Kullanıcı adı</span><input id="pk-kadi" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="ornek.kullanici"></label>
+        <label class="alan"><span>Parola</span><span class="pk-parola"><input id="pk-parola" autocomplete="new-password" spellcheck="false"><button type="button" class="d kucuk" id="pk-uret">Parola üret</button></span></label></div>
+        <p class="not">${esc(VS.t('Kullanıcı adı 3-32 karakter olmalı; küçük harf, rakam, nokta, tire ve alt çizgi içerebilir.'))} ${esc(VS.t('Parola en az {n} karakter olmalıdır.', {n: enAz}))}</p></div>
+        <label class="alan"><span id="pk-eposta-ad">E-posta adresi</span><input id="pk-eposta" type="email"></label><div class="iki"><label class="alan"><span>Birim</span><input id="pk-birim"></label><label class="alan"><span>Rol</span><select id="pk-rol"><option value="ogretim">Öğretim elemanı</option><option value="yonetici">Yönetici</option><option value="ogrenci">Öğrenci</option></select></label></div>
+        <label class="secim" id="pk-bildir-sat"><input type="checkbox" id="pk-bildir" checked> İlk giriş kodunu e-postayla gönder</label>`,
+        dugmeler: [{ad: 'Vazgeç'}, {ad: 'Hesabı aç', tur: 'ana', fn: () => {
+          const parolali = $('#pk-yontem').value === 'parola';
+          v = {unvan: $('#pk-unvan').value, ad: $('#pk-ad').value, eposta: $('#pk-eposta').value.trim(), birim: $('#pk-birim').value, rol: $('#pk-rol').value, bildir: !parolali && $('#pk-bildir').checked};
+          if (parolali) {
+            Object.assign(v, {giris: 'parola', kullanici_adi: $('#pk-kadi').value.trim().toLowerCase(), parola: $('#pk-parola').value});
+            if (!/^[a-z0-9][a-z0-9._-]{2,31}$/.test(v.kullanici_adi)) { VS.tost(VS.t('Kullanıcı adı 3-32 karakter olmalı; küçük harf, rakam, nokta, tire ve alt çizgi içerebilir.')); return false; }
+            if (v.parola.length < enAz) { VS.tost(VS.t('Parola en az {n} karakter olmalıdır.', {n: enAz})); return false; }
+            if (v.eposta && !v.eposta.includes('@')) { VS.tost('Geçerli bir e-posta adresi yazınız ya da alanı boş bırakınız.'); return false; }
+          } else if (!v.eposta.includes('@')) { VS.tost('Geçerli bir e-posta adresi yazınız.'); return false; }
+        }}]});
+      const yontem = $('#pk-yontem');
+      yontem.onchange = () => {
+        const parolali = yontem.value === 'parola';
+        $('#pk-parolali').hidden = !parolali; $('#pk-bildir-sat').hidden = parolali;
+        $('#pk-eposta-ad').textContent = VS.t(parolali ? 'E-posta adresi (isteğe bağlı)' : 'E-posta adresi');
+        if (parolali && !$('#pk-parola').value) $('#pk-parola').value = VS.parolaUret();
+      };
+      $('#pk-uret').onclick = () => { $('#pk-parola').value = VS.parolaUret(); };
+      const i = await p;
       if (i !== 1) return;
-      await S.api('POST', 'api/yonetim/kullanicilar', v); VS.tost('Hesap açıldı.'); bolumCiz();
+      await S.api('POST', 'api/yonetim/kullanicilar', v);
+      if (v.giris === 'parola') await VS.modal({baslik: VS.t('Hesap açıldı'), govde: `<p>${esc(VS.t('Bu bilgileri kişiye güvenli bir yoldan iletiniz. Parola bir daha gösterilmez.'))}</p><dl class="pk-bilgi"><dt>${esc(VS.t('Kullanıcı adı'))}</dt><dd translate="no">${esc(v.kullanici_adi)}</dd><dt>${esc(VS.t('Parola'))}</dt><dd translate="no">${esc(v.parola)}</dd></dl>`});
+      else VS.tost('Hesap açıldı.');
+      bolumCiz();
+    } else if (a === 'kul-parola') {
+      const k = kullaniciOnbellek.find(x => String(x.id) === id);
+      let yeni = VS.parolaUret();
+      const p = VS.modal({baslik: 'Parolayı değiştir', govde: `<p>${esc(VS.t('{k} hesabı için yeni parola belirleyiniz. Hesabın açık oturumları kapatılır.', {k: k ? k.kullanici_adi : ''}))}</p>
+        <label class="alan"><span>Yeni parola</span><span class="pk-parola"><input id="pk-parola" autocomplete="new-password" spellcheck="false" value="${esc(yeni)}"><button type="button" class="d kucuk" id="pk-uret">Parola üret</button></span></label>`,
+        dugmeler: [{ad: 'Vazgeç'}, {ad: 'Parolayı kaydet', tur: 'ana', fn: () => { yeni = $('#pk-parola').value; if (yeni.length < 8) { VS.tost(VS.t('Parola en az {n} karakter olmalıdır.', {n: 8})); return false; } }}]});
+      $('#pk-uret').onclick = () => { $('#pk-parola').value = VS.parolaUret(); };
+      if (await p !== 1) return;
+      await S.api('PATCH', 'api/yonetim/kullanicilar/' + id, {parola: yeni});
+      await VS.modal({baslik: VS.t('Parola değiştirildi'), govde: `<p>${esc(VS.t('Bu bilgileri kişiye güvenli bir yoldan iletiniz. Parola bir daha gösterilmez.'))}</p><dl class="pk-bilgi"><dt>${esc(VS.t('Kullanıcı adı'))}</dt><dd translate="no">${esc(k ? k.kullanici_adi : '')}</dd><dt>${esc(VS.t('Parola'))}</dt><dd translate="no">${esc(yeni)}</dd></dl>`});
     } else if (a === 'eposta-dene') { const d = await S.api('POST', 'api/yonetim/eposta/dene', {}); VS.tost(d.durum === 'gonderildi' ? 'Deneme iletisi gönderildi.' : d.durum === 'hata' ? 'İleti gönderilemedi; ayrıntı listede görünür.' : 'E-posta sunucusu tanımlı olmadığından ileti listede bekletildi.', 5200); bolumCiz(); }
     else if (a === 'den-sayfa') { P.den.sayfa = Math.max(0, P.den.sayfa + Number(b.dataset.y)); bolumCiz(); }
     else if (a === 'kay-sekme') { P.kay = b.dataset.k; bolumCiz(); }

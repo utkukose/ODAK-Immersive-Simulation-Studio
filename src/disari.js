@@ -80,6 +80,10 @@ VS.disaAktar = async (ogrenci, sec = {}) => {
   const stil = await yaziTipiGom($('#ana-stil').textContent);
   const yollar = new Set(VS.dunya && VS.dunya.varlikDosyalari ? VS.dunya.varlikDosyalari(v) : []);
   if (!ogrenci) ['assets/ikonlar.json', 'assets/ikonlar.png', 'assets/plan.png', 'assets/doku/onizleme.webp'].forEach(y => yollar.add(y));
+  /* ODAK imi her dosyada; tasarım dosyasında başlangıç ekranının logoları, sahneleri ve geliştirici portreleri de gömülür */
+  yollar.add('assets/marka/odak-imza-koyu.webp'); yollar.add('assets/marka/odak-simge-64.png');
+  if (!ogrenci) ['assets/marka/odak-imza.webp', 'assets/marka/odak-logo.webp', 'assets/marka/odak-logo-koyu.webp', 'assets/marka/aiarc.png', 'assets/marka/aiarc-koyu.png', 'assets/marka/sdu.png',
+    'assets/ekip/utku-kose.webp', 'assets/ekip/enes-senol.webp'].concat(['danisma', 'acil', 'atolye', 'laboratuvar', 'poliklinik', 'ev', 'oryantasyon'].map(k => 'assets/sahne/' + k + '.webp')).forEach(y => yollar.add(y));
   const turler = {glb: 'model/gltf-binary', json: 'application/json', png: 'image/png', webp: 'image/webp'};
   const varliklar = {};
   for (const y of yollar) {

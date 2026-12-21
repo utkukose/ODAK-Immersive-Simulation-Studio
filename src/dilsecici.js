@@ -54,6 +54,7 @@ VS.arayuzDiliDegistir = d => {
   VS.arayuzDiliSec(d);
   const mod = VS.st.mod;
   VS.dilAyarla(mod === 'oyna' || mod === 'rapor' || VS.st.ogrenci ? VS.olayDili(VS.st.vaka) : d);
+  if (VS.ana && VS.ana.dilSifirla) VS.ana.dilSifirla();
   if (mod === 'ana' && VS.ana) VS.ana.ciz();
   else if (mod === 'hazirla' && VS.hazirla) VS.hazirla.ciz();
   else if (mod === 'tasarla' && VS.yenile) VS.yenile('hepsi');

@@ -16,7 +16,9 @@ abstract: >-
   fourteen source-based pedagogical approaches, reports with PEARLS
   debriefing questions, item analysis, KR-20 reliability, MITI-based
   communication indicators and pilot runs with synthetic students, export as a
-  single HTML file or a SCORM 1.2 package, and an interface in ten languages.
+  single HTML file or a SCORM 1.2 package, step-by-step screen guides,
+  interactive demonstrations of its scientific foundations and an interface in
+  ten languages.
   Developed by the Artificial Intelligence Application and Research Center
   (AIARC / YAZEM) of Süleyman Demirel University, Isparta, Türkiye.
 type: software
@@ -28,8 +30,8 @@ authors:
   - family-names: "Şenol"
     given-names: "Enes"
     affiliation: "Süleyman Demirel University, Isparta, Türkiye"
-version: "1.5"
-date-released: "2026-12-20"
+version: "1.6"
+date-released: "2026-12-21"
 license-url: "https://github.com/utkukose/ODAK-Immersive-Simulation-Studio/blob/main/LICENSE"
 url: "https://github.com/utkukose/ODAK-Immersive-Simulation-Studio"
 repository-code: "https://github.com/utkukose/ODAK-Immersive-Simulation-Studio"

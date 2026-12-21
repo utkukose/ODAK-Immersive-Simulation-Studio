@@ -54,6 +54,24 @@ function kapat(v) {
 }
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') kapat(null); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal').hidden) { e.stopPropagation(); kapat(null); } }, true);
+/* Logolar: açık zeminde özgün renkleri, koyu zeminde (koyu tema ve koyu alanlar) açık yazılı biçimleri görünür */
+VS.logo = (tur = 'tam', sinif = '') => {
+  const a = VS.gorselAdresi, alt = esc(VS.t ? VS.t('ODAK: Olay Deneyimleme ve Akıllı Kurgu Sistemi') : 'ODAK');
+  if (tur === 'simge') return `<img class="logo-simge ${sinif}" src="${a('assets/marka/odak-simge-64.png')}" alt="ODAK" width="64" height="64" decoding="async">`;
+  if (tur === 'imza') return `<img class="logo-imza ${sinif}" src="${a('assets/marka/odak-imza-koyu.webp')}" alt="ODAK" width="161" height="40" decoding="async">`;
+  return `<img class="logo lg-acik ${sinif}" src="${a('assets/marka/odak-logo.webp')}" alt="${alt}" width="1100" height="366" decoding="async"><img class="logo lg-koyu ${sinif}" src="${a('assets/marka/odak-logo-koyu.webp')}" alt="${alt}" width="1100" height="366" decoding="async">`;
+};
+VS.kurumLogolari = () => {
+  const a = VS.gorselAdresi, sdu = esc(VS.t ? VS.t('Süleyman Demirel Üniversitesi') : 'Süleyman Demirel Üniversitesi');
+  return `<span class="kurum-logolar"><img class="lg-acik" src="${a('assets/marka/aiarc.png')}" alt="SDÜ AIARC" width="420" height="157" decoding="async"><img class="lg-koyu" src="${a('assets/marka/aiarc-koyu.png')}" alt="SDÜ AIARC" width="420" height="157" decoding="async"><img class="sdu" src="${a('assets/marka/sdu.png')}" alt="${sdu}" width="120" height="120" decoding="async"></span>`;
+};
+
+/* Rastgele parola: karışabilecek karakterler (0, O, 1, l, I) kullanılmaz */
+VS.parolaUret = (n = 14) => {
+  const k = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = new Uint32Array(n);
+  crypto.getRandomValues(r);
+  return [...r].map(x => k[x % k.length]).join('');
+};
 VS.onay = async (baslik, metin, evet = 'Evet', tur = 'ana') => (await VS.modal({baslik, govde: '<p>' + esc(metin) + '</p>', dugmeler: [{ad: VS.t ? VS.t('Vazgeç') : 'Vazgeç'}, {ad: evet, tur}]})) === 1;
 
 /* Tarayıcı belleği: erişilemezse sessizce geçilir */
@@ -191,6 +209,8 @@ VS.gomuluVarlik = yol => {
 VS.varlikYolu = yol => VS.gomuluUrl(yol) || yol;
 /* Yayımlanan sayfada 3B model dosyaları platformun varlık deposundan okunur */
 VS.varlikAdresi = yol => (VS.VARLIK_URL && VS.VARLIK_URL[yol]) || yol;
+/* Görseller: dışa aktarılan dosyada gömülü kopya, yayımlanan sayfada varlık deposu, sunucuda dosya yolu */
+VS.gorselAdresi = yol => (VS.gomuluUrl && VS.gomuluUrl(yol)) || VS.varlikAdresi(yol);
 
 /* Paletteki 3B simgeler ve plandaki üstten görünüşler */
 VS.ikon = {hazir: false, ozel: new Map()};
@@ -241,12 +261,14 @@ VS.gecis = (el, ad, yon, fn) => {
 };
 VS.degisti = (ne = 'hepsi', yenileme = true) => {
   if (VS.st.vaka) VS.st.vaka.zaman = Date.now();
+  /* Kullanıcının yaptığı ilk değişiklikle olay "üzerinde çalışılan olay" sayılır; işaret tarayıcıda olayla birlikte saklanır */
+  if (VS.st.vaka && !VS.st.yukleniyor && !VS.st.calisma && !(VS.misafir && VS.misafir())) { VS.st.calisma = true; VS.depo.yaz('vs-calisma', '1'); }
   if (yenileme) VS.yenile(ne);
   clearTimeout(zam);
   zam = setTimeout(VS.sakla, 700);
 };
 VS.sakla = () => {
-  if (!VS.st.vaka || VS.st.ogrenci) return;
+  if (!VS.st.vaka || VS.st.ogrenci || (VS.misafir && VS.misafir())) return;
   if (VS.depo.yaz('vs-vaka', JSON.stringify(VS.st.vaka))) return;
   VS.depo.yaz('vs-vaka', anlik());
   if (!uyarildi && (VS.st.vaka.varliklar || []).length) {
@@ -361,7 +383,12 @@ VS.vakaKur = (v, ses = true) => {
   VS.st.sec = null;
   VS.geri.length = 0; VS.ileri.length = 0;
   VS.st.sonRapor = null;
+  /* Değiştirilmeden açılan örnek olay çalışma sayılmaz; dosyadan ya da sunucudan açılan olay sayılır */
+  VS.st.calisma = !VS.st.vaka.meta.ornek;
+  if (!(VS.misafir && VS.misafir())) VS.depo.yaz('vs-calisma', VS.st.calisma ? '1' : '');
+  VS.st.yukleniyor = true;
   VS.degisti('hepsi');
+  VS.st.yukleniyor = false;
   if (VS.planSigdir) VS.planSigdir();
   if (ses) VS.tost('"' + VS.st.vaka.meta.ad + '" açıldı.');
 };

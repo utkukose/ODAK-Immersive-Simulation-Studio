@@ -46,6 +46,7 @@ function gorunumSec(g, hareketli = true) {
   if (g === 'akis') ciz();
   else if (g === 'matris') matrisCiz();
   else { D.secili = null; cekmeceCiz(); if (VS.planSigdir) requestAnimationFrame(() => VS.yenile('plan')); }
+  if (VS.rehber) VS.rehber.kontrol();
 }
 D.gorunumSec = gorunumSec;
 document.querySelector('#orta-gor').addEventListener('click', e => { const b = e.target.closest('button[data-gor]'); if (b) gorunumSec(b.dataset.gor); });

@@ -231,7 +231,7 @@ solKap.addEventListener('drop', e => {
 });
 
 /* ---------- Sağ panel ---------- */
-VS.sagSekme = ad => { VS.st.sag = ad; sag(); };
+VS.sagSekme = ad => { VS.st.sag = ad; sag(); if (VS.rehber) VS.rehber.kontrol(); };
 const YON = [[0, 'Kuzey (planın üstü)'], [1, 'Doğu (planın sağı)'], [2, 'Güney (planın altı)'], [3, 'Batı (planın solu)']];
 
 function odaPaneli() {

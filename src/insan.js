@@ -254,6 +254,11 @@ function ikincil(mat, maske) {
 
 I.giysiler = c => {
   const g = Object.assign({ust: 'shirt', alt: 'jeans', dis: '', ayak: 'shoes'}, c.gorunum || {});
+  /* Yatan karakter etek ya da elbise giymez: etek pantolona, elbise aynı renkte gömlek ve pantolona dönüşür */
+  if (c.durus === 'yatiyor') {
+    if (g.ust === 'dress') { g.ust = 'shirt'; g.alt = 'jeans'; g.altRenk = '#3a3f47'; }
+    if (g.alt === 'skirt') g.alt = 'jeans';
+  }
   const l = [];
   if (I.GIYSI[g.ust]) l.push({id: g.ust, renk: g.ustRenk});
   if (I.GIYSI[g.alt] && !(I.GIYSI[g.ust] && I.GIYSI[g.ust].altDa)) l.push({id: g.alt, renk: g.altRenk});
@@ -382,6 +387,26 @@ I.guncelle = (H, dt, d) => {
     b.quaternion.slerp(yeni, t);
     b.updateMatrixWorld(true);
   };
+  const yer = (b, v = new T.Vector3()) => v.setFromMatrixPosition(b.matrixWorld);
+  const elUyluga = (s, isaret, t) => {
+    const ust = K['upperarm_' + s], alt = K['lowerarm_' + s], el = K['hand_' + s], kalca = K['thigh_' + s], diz = K['calf_' + s];
+    if (!ust || !alt || !el || !kalca || !diz) return;
+    ust.updateWorldMatrix(true, true); kalca.updateWorldMatrix(true, true);
+    const A = yer(ust), B = yer(alt), C = yer(el), H = yer(kalca), D = yer(diz);
+    const l1 = A.distanceTo(B), l2 = B.distanceTo(C), uyluk = D.clone().sub(H);
+    /* Bilek hedefi: uyluk kemiğinin yüzde 42'si, kemik çizgisinin 11 cm üstü, biraz içeride */
+    const hedef = H.clone().addScaledVector(uyluk, 0.42).add(tmp.yukari.clone().multiplyScalar(0.11)).addScaledVector(yon(-isaret, 0, 0), 0.015);
+    const uz = Math.min(l1 + l2 - 1e-4, Math.max(Math.abs(l1 - l2) + 1e-4, A.distanceTo(hedef)));
+    const yonAT = hedef.clone().sub(A).normalize(), kutup = yon(isaret * 0.55, -0.15, -0.8);
+    const dik = kutup.sub(yonAT.clone().multiplyScalar(kutup.dot(yonAT))).normalize();
+    const cosA = (l1 * l1 + uz * uz - l2 * l2) / (2 * l1 * uz), sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
+    const E = A.clone().addScaledVector(yonAT, l1 * cosA).addScaledVector(dik, l1 * sinA);
+    yonlendir(ust, alt, E.sub(A).normalize(), t);
+    yonlendir(alt, el, hedef.clone().sub(yer(alt)).normalize(), t);
+    /* Avuç uyluğa paralel, parmaklar dize doğru hafifçe aşağı bakar */
+    const uc = K['middle_01_' + s] || K['index_01_' + s];
+    if (uc) yonlendir(el, uc, uyluk.normalize().multiplyScalar(0.93).add(tmp.yukari.clone().multiplyScalar(-0.36)).normalize(), t);
+  };
   const oturur = d.oturur ? 1 : 0;
   if (oturur) {
     for (const s of ['l', 'r']) {
@@ -414,10 +439,8 @@ I.guncelle = (H, dt, d) => {
   const cp = H.capraz;
   for (const s of ['l', 'r']) {
     const isaret = s === 'l' ? 1 : -1;
-    if (oturur && cp < 0.99) {
-      yonlendir(K['upperarm_' + s], K['lowerarm_' + s], yon(isaret * 0.12, -0.92, 0.35), 1 - cp);
-      yonlendir(K['lowerarm_' + s], K['hand_' + s], yon(isaret * 0.05, -0.35, 1), 1 - cp);
-    }
+    /* Oturuşta eller uylukların üstünde durur: kol iki eklemli ters kinematikle bileği uyluğun orta bölümünün üstüne götürür, dirsek geriye ve yana bakar */
+    if (oturur && cp < 0.99) elUyluga(s, isaret, 1 - cp);
     if (cp > 0.01) {
       yonlendir(K['upperarm_' + s], K['lowerarm_' + s], yon(isaret * 0.2, -0.93, 0.3), cp);
       yonlendir(K['lowerarm_' + s], K['hand_' + s], yon(-isaret * 0.92, 0.12, 0.38), cp);

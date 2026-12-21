@@ -13,10 +13,12 @@ const KISILER = [
     es: 'Director de AIARC / YAZEM y profesor de Ingeniería Informática', fr: 'Directeur d’AIARC / YAZEM et enseignant-chercheur en génie informatique',
     de: 'Direktor von AIARC / YAZEM und Hochschullehrer für Computer Engineering', it: 'Direttore di AIARC / YAZEM e docente di Ingegneria informatica',
     zh: 'AIARC / YAZEM 主任，计算机工程系教师', ja: 'AIARC / YAZEM センター長、コンピュータ工学科 教員', ru: 'Директор AIARC / YAZEM, преподаватель кафедры компьютерной инженерии', hi: 'AIARC / YAZEM के निदेशक और कंप्यूटर इंजीनियरिंग संकाय सदस्य'},
+    foto: 'assets/ekip/utku-kose.webp',
     bag: [['ORCID', 'https://orcid.org/0000-0002-9652-6415'], ['utkukose.com', 'https://utkukose.com'], ['GitHub', 'https://github.com/utkukose'], ['LinkedIn', 'https://www.linkedin.com/in/utku-k%C3%B6se-97b12532/']]},
   {ad: 'Enes Şenol', bas: 'EŞ', rol: {tr: 'Araştırmacı Geliştirici & Lisans Öğrencisi', en: 'Research Developer & Undergraduate Student', es: 'Desarrollador investigador y estudiante de grado',
     fr: 'Développeur chercheur et étudiant de licence', de: 'Forschungsentwickler und Bachelorstudent', it: 'Sviluppatore ricercatore e studente di laurea triennale',
     zh: '研究型开发者，本科生', ja: '研究開発者、学部生', ru: 'Разработчик-исследователь, студент бакалавриата', hi: 'शोध डेवलपर और स्नातक छात्र'},
+    foto: 'assets/ekip/enes-senol.webp',
     bag: [['LinkedIn', 'https://www.linkedin.com/in/enes-senol-aa652b242/']]}
 ];
 
@@ -213,29 +215,37 @@ const yx = o => (dil === 'tr' ? o.tr : (o[dil] || (VS.SOZLUK[dil] || {})[o.tr] |
 let dil = 'tr', sekme = 'kilavuz', onceki = null;
 const atif = s => esc(s).replace(/\[(\d+(?:,\s*\d+)*)\]/g, (x, l) => '[' + l.split(/,\s*/).map(n => `<a href="#bk-${n}" data-bk="${n}">${n}</a>`).join(', ') + ']');
 const bolum = l => l.map(([b, p]) => `<section class="bl-bolum"><h3>${esc(b)}</h3>${p.map(x => `<p>${atif(x)}</p>`).join('')}</section>`).join('');
+VS.bilimAtif = atif;
+/* Bilimsel temeller: her bölümün ardından şekil, etkileşimli gösterim ve formüller gelir */
+const temelBolum = l => l.map(([b, p], i) => `<section class="bl-bolum"><h3>${esc(b)}</h3>${p.map(x => `<p>${atif(x)}</p>`).join('')}${VS.bilim ? VS.bilim.ek(dil, i) : ''}</section>`).join('');
+/* Ayrıntılı kılavuz başlıkları açılır kapanır bölümlerdir */
+const acilir = l => l.map(([b, p]) => `<details class="bl-acilir"><summary>${esc(b)}</summary>${p.map(x => `<p>${atif(x)}</p>`).join('')}</details>`).join('');
+const portre = k => { const a = k.foto && (VS.gomuluUrl && VS.gomuluUrl(k.foto) || (VS.varlikAdresi ? VS.varlikAdresi(k.foto) : k.foto)); return a ? `<img class="bl-portre" src="${esc(a)}" alt="" width="180" height="212" decoding="async" data-bas="${esc(k.bas)}">` : `<div class="bl-bas" aria-hidden="true">${esc(k.bas)}</div>`; };
 
 const kurumAcik = () => !!(VS.sunucu && VS.sunucu.kurumVar && VS.sunucu.kurumVar());
 function govde() {
   const T = M[dil], ogr = !!(VS.st && VS.st.ogrenci);
   if (sekme === 'kurumlar') return `<h2 id="bl-kurum-baslik">${esc(T.kurumBaslik)}</h2><div id="bl-kurumlar" aria-busy="true"><p class="not">${esc(T.kurumYukleniyor)}</p></div>`;
   if (sekme === 'temel') {
-    return `<h2>${esc(T.sekme.temel)}</h2>${bolum(T.temel)}${yaklasimBolum(T)}
+    return `<h2>${esc(T.sekme.temel)}</h2>${temelBolum(T.temel)}${yaklasimBolum(T)}
       <section class="bl-kaynak"><h3>${esc(T.kaynakca)}</h3><ol>${KAYNAK.map((k, i) => `<li id="bk-${i + 1}">${esc(k)}</li>`).join('')}</ol></section>`;
   }
   if (sekme === 'ekip') {
     return `<h2>${esc(T.sekme.ekip)}</h2><p class="bl-giris">${esc(T.ekipGiris)}</p>
-      <div class="bl-ekip">${KISILER.map(k => `<article class="bl-kisi"><div class="bl-bas" aria-hidden="true">${esc(k.bas)}</div><div>
+      <div class="bl-ekip">${KISILER.map(k => `<article class="bl-kisi">${portre(k)}<div>
         <h3>${esc(k.ad)}</h3><p>${esc(k.rol[dil] || k.rol.en)}</p>
         <div class="bl-bag">${k.bag.map(([a, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(a)}</a>`).join('')}</div></div></article>`).join('')}</div>
       <p class="bl-surum">ODAK ${esc(T.surum.toLocaleLowerCase(VS.DILLER[dil].yerel))} ${esc(VS.SURUM || '')}</p>`;
   }
   return `<h2>${esc(T.sekme.kilavuz)}</h2><p class="bl-giris">${esc(T.giris)}</p>
-    ${ogr ? '' : `<h2 class="bl-ara">${esc(T.ogretim)}</h2>${bolum(T.kilavuzOgretim)}`}
-    <h2 class="bl-ara">${esc(T.ogrenci)}</h2>${bolum(T.kilavuzOgrenci)}`;
+    ${ogr || !VS.bilim ? '' : VS.bilim.kisaTur(dil)}
+    ${ogr ? '' : `<h2 class="bl-ara">${esc(T.ogretim)}</h2>${acilir(T.kilavuzOgretim)}`}
+    <h2 class="bl-ara">${esc(T.ogrenci)}</h2>${ogr ? bolum(T.kilavuzOgrenci) : acilir(T.kilavuzOgrenci)}`;
 }
 function ciz() {
   const T = M[dil], k = $('#bilgi');
   k.lang = dil;
+  const bb = $('#bilgi-baslik'); if (bb && VS.logo && !bb.querySelector('img')) bb.innerHTML = VS.logo('imza');
   $('#bilgi-alt').textContent = T.alt;
   $('#bilgi-kapat').setAttribute('aria-label', T.kapat);
   $('#bilgi-dil').setAttribute('aria-label', T.dil);
@@ -245,6 +255,9 @@ function ciz() {
   const g = $('#bilgi-govde');
   g.innerHTML = `<div class="bl-ic">${govde()}</div>`;
   g.scrollTop = 0;
+  if (VS.bilim) VS.bilim.bagla(g, dil);
+  /* Portre yüklenemezse baş harfler gösterilir */
+  for (const im of g.querySelectorAll('img.bl-portre')) im.addEventListener('error', () => { const d = document.createElement('div'); d.className = 'bl-bas'; d.setAttribute('aria-hidden', 'true'); d.textContent = im.dataset.bas; im.replaceWith(d); }, {once: true});
   if (sekme === 'kurumlar') kurumlariDoldur();
 }
 async function kurumlariDoldur() {

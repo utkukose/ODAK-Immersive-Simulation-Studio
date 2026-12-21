@@ -1755,7 +1755,7 @@ function dongu(zaman) {
     }
     if (K2.etiket) {
       const o = W.odak === K2.c.id ? 0 : Math.max(0, Math.min(1, (mesafe - 0.9) / 0.8)), k = Math.max(0.42, Math.min(1, mesafe / 3.2));
-      K2.etiket.material.opacity = o; K2.etiket.visible = o > 0.02; K2.etiket.scale.set(0.82 * k, 0.224 * k, 1);
+      K2.etiket.material.opacity = o; K2.etiket.visible = o > 0.02 && !W.etiketsiz; K2.etiket.scale.set(0.82 * k, 0.224 * k, 1);
       K2.etiket.position.set(g.position.x, K2.boy + 0.12 + 0.18 * k, g.position.z);
       if (!g.visible) K2.etiket.visible = false;
     }
