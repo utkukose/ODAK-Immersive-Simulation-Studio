@@ -224,6 +224,7 @@ W.vrSecim = (i, metin) => {
   { const nid = (O.sonOneriler || [])[i] && O.sonOneriler[i].goster; if (nid) { nesneGoster(nid); return; } }
   const s = (O.sonOneriler || [])[i];
   if (!s) return;
+  if (s.daha) { const S = iskeleDurumu(); S.istek++; kademeAyarla(S.kademe + 1, 'istek'); oneriCiz(); vrYenile(O.vrSonMetin || ''); return; }
   const kul = O.motor._kullanilan = O.motor._kullanilan || {};
   (kul[O.aktif] = kul[O.aktif] || new Set()).add(s.metin);
   gonder(s.metin, s.ek, s.niyet, true);
@@ -589,7 +590,11 @@ const oneriAcik = () => O.konusma ? O.konusma !== 'yazi' : !!O.vaka.meta.onerile
    (Wood, Wood ve Middleton 1978; koşulluluk ve desteğin azaltılması: van de Pol, Volman ve Beishuizen 2010; Collins, Brown ve
    Holum 1991). Kademeler: 0 yalnızca "Öneri iste" düğmesi, 1 konuşmanın durumuna göre seçilen strateji ipucu, 2 ipucuna uygun
    iki örnek cümle, 3 bütün öneriler. */
-const kademeli = () => O.konusma === 'ikisi' && (O.vaka.meta.oneriKademe || 'kademeli') !== 'acik' && !(O.vrAktif && O.vrAktif());
+/* Yalnızca hazır cümlelerle konuşulan durumlarda (sanal gerçeklik gözlüğü ya da "Hazır cümlelerle" konuşma) öğrenci yazamaz; bu yüzden
+   en alt kademede de birkaç seçenek görünür: 0 üç seçenek (biri kaçınılması gereken bir söz), 1 strateji ipucu ve üç seçenek,
+   2 beş seçenek, 3 bütün öneriler. */
+const secmeli = () => O.konusma === 'oneri' || !!(O.vrAktif && O.vrAktif());
+const kademeli = () => (O.vaka.meta.oneriKademe || 'kademeli') !== 'acik' && (O.konusma === 'ikisi' || secmeli());
 let bekleId = 0;
 const iskeleDurumu = () => O.iskele || (O.iskele = {kademe: 0, zor: 0, iyi: 0, durgun: 0, enCok: 0, istek: 0, secilen: 0, yazilan: 0, gecmis: [], son: null});
 function kademeAyarla(k, neden) {
@@ -604,6 +609,8 @@ function iskeleIsle(id, r, oneri, yeniKonu) {
   const S = iskeleDurumu();
   if (oneri) S.secilen++; else S.yazilan++;
   if (!kademeli()) return;
+  /* Yalnızca seçerek konuşulduğunda seçim öğrencinin kendi kararıdır; ilerleme desteği bu durumda da azaltır */
+  const kendi = !oneri || secmeli();
   const kod = new Set(r.kod || []), D = O.motor.d[id] || {};
   S.son = {id, kod: [...kod], eslesme: r.eslesme};
   let zor = 0, iyi = 0;
@@ -617,7 +624,7 @@ function iskeleIsle(id, r, oneri, yeniKonu) {
   const ilerledi = !!r.acilan || yeniKonu || ['ima', 'hazir'].includes(r.eslesme);
   S.durgun = ilerledi || zor || kod.has('selam') || kod.has('gizlilik') ? 0 : S.durgun + 1;
   if (S.durgun >= 4) { zor += 1; S.durgun = 0; }
-  if (!oneri && !zor) {
+  if (kendi && !zor) {
     if (r.acilan) iyi = 2;
     else if (yeniKonu || r.eslesme === 'ima') iyi = 1;
     else if (r.dg > 0 && ['empati', 'acik_soru', 'ozet', 'onay', 'gizlilik'].some(k => kod.has(k))) iyi = 1;
@@ -653,14 +660,26 @@ function iskeleIpucu(id) {
 /* İkinci kademede ipucuyla uyumlu iki örnek cümle; olumsuz örnekler bu kademede gösterilmez */
 const ISKELE_TUR = {selam: ['selam', 'gizlilik'], guven: ['empati', 'gizlilik', 'onay'], yargi: ['empati', 'acik', 'konu'], acik: ['acik', 'konu', 'bilgi'], konu: ['konu', 'bilgi', 'acik'],
   dil: ['acik', 'konu', 'empati'], dinle: ['empati', 'acik', 'konu'], tek: ['acik', 'konu', 'bilgi'], ipucu: [], ortam: ['konu', 'bilgi', 'acik'], kapanis: ['ozet', 'plan', 'kapanis']};
-function ikiOneri(l, ipc, D) {
+function ipucuSirasi(l, ipc, D) {
   const k = ipc ? ipc.k : 'konu', sira = ISKELE_TUR[k] || [];
   const aday = l.filter(s => !s.olumsuz && (!s.kapanis || k === 'kapanis'));
   const puan = s => k === 'ipucu' ? (s.ipucu ? 0 : 9) : (sira.indexOf(s.kapanis ? 'kapanis' : s.tur) + 1 || 9);
   const sirali = aday.map((s, i) => [s, puan(s), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]);
   /* Henüz selamlaşılmadıysa selam cümlesi örneklerden biri olarak kalır */
   const selam = D && !D.selam ? aday.find(s => s.tur === 'selam') : null;
-  return (selam ? [selam].concat(sirali.filter(s => s !== selam)) : sirali).slice(0, 2);
+  return selam ? [selam].concat(sirali.filter(s => s !== selam)) : sirali;
+}
+const ikiOneri = (l, ipc, D) => ipucuSirasi(l, ipc, D).slice(0, 2);
+/* Aynı turda yeniden çizimde seçeneklerin yeri değişmesin diye turun ve karakterin kimliğinden türetilen sabit bir sayı kullanılır */
+const sabitSayi = (anahtar, n) => { let h = 2166136261; for (const ch of String(anahtar)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return n > 0 ? h % n : 0; };
+/* Seçmeli kademe: ipucuna uygun iki (2. kademede dört) seçeneğe, varsa kaçınılması gereken bir söz karışır */
+function secmeliListe(l, ipc, D, k) {
+  if (k >= 3) return l.slice();
+  const iyi = ipucuSirasi(l, ipc, D).slice(0, k >= 2 ? 4 : 2), neg = l.filter(s => s.olumsuz);
+  if (!neg.length) return ipucuSirasi(l, ipc, D).slice(0, k >= 2 ? 5 : 3);
+  const tur = O.motor.kayit.length + ':' + O.aktif;
+  iyi.splice(sabitSayi(tur + ':y', iyi.length + 1), 0, neg[sabitSayi(tur + ':n', neg.length)]);
+  return iyi;
 }
 /* Öğrenci uzun süre bir şey yazmazsa yalnızca strateji ipucu görünür; örnek cümleler zorlanma ya da istek gerektirir */
 function bekleKur() {
@@ -669,14 +688,16 @@ function bekleKur() {
   bekleId = setTimeout(() => {
     if (!O.aktif || O.bitti || O.mesgul || !kademeli() || $('#sohbet').hidden || document.hidden) return;
     if ($('#s-girdi').value.trim()) { bekleKur(); return; }
-    if (iskeleDurumu().kademe === 0) { kademeAyarla(1, 'bekleme'); oneriCiz(); }
+    if (iskeleDurumu().kademe === 0) { kademeAyarla(1, 'bekleme'); oneriCiz(); vrYenile(O.vrSonMetin || ''); }
   }, 40000);
 }
 /* Rapora giden özet: hangi destek biçimi kullanıldı, en yüksek kademe, istek ve öneriden seçilen cümle sayısı */
 function oneriOzeti() {
   if (!oneriAcik() || !O.vaka.karakterler.some(c => VS.etmenTuru(c) === 'muhatap')) return null;
-  const S = iskeleDurumu(), kip = O.konusma === 'oneri' ? 'yalniz' : (O.vaka.meta.oneriKademe || 'kademeli') === 'acik' ? 'acik' : 'kademeli';
-  return {kip, enYuksekKademe: kip === 'kademeli' ? S.enCok : null, istek: S.istek, secilen: S.secilen, yazilan: S.yazilan, gecmis: kip === 'kademeli' ? S.gecmis.slice() : []};
+  const S = iskeleDurumu(), acik = (O.vaka.meta.oneriKademe || 'kademeli') === 'acik';
+  const kip = acik ? (O.konusma === 'oneri' ? 'yalniz' : 'acik') : S.secmeli || O.konusma === 'oneri' ? 'kademeli_secmeli' : 'kademeli';
+  const kd = kip === 'kademeli' || kip === 'kademeli_secmeli';
+  return {kip, enYuksekKademe: kd ? S.enCok : null, istek: S.istek, secilen: S.secilen, yazilan: S.yazilan, gecmis: kd ? S.gecmis.slice() : []};
 }
 /* Öneri listesi daraltılabilir; tercih tarayıcıda saklanır. Yalnızca önerilerle konuşulan olaylarda liste hep açıktır. */
 let oneriKapali = null;
@@ -691,14 +712,15 @@ function oneriCiz() {
   const tum = oneriler(O.aktif);
   const yaz = l => { O.sonOneriler = l; kap.innerHTML = l.map((s, i) => `<button type="button" data-i="${i}" title="${esc(s.metin)}">${esc(s.metin)}</button>`).join(''); kap.classList.remove('bekle'); };
   if (kademeli()) {
-    const S = iskeleDurumu(), k = S.kademe, ipc = k >= 1 ? iskeleIpucu(O.aktif) : null;
-    const l = k >= 3 ? tum : k === 2 ? ikiOneri(tum, ipc, O.motor.d[O.aktif]) : [];
+    const S = iskeleDurumu(), k = S.kademe, sec = secmeli(), ipc0 = k >= 1 || sec ? iskeleIpucu(O.aktif) : null, ipc = k >= 1 ? ipc0 : null;
+    const l = sec ? secmeliListe(tum, ipc0, O.motor.d[O.aktif], k) : k >= 3 ? tum : k === 2 ? ikiOneri(tum, ipc, O.motor.d[O.aktif]) : [];
+    if (sec) S.secmeli = true;
     yaz(l);
     ac.hidden = true;
     ipK.hidden = !ipc;
     if (ipc) ipK.querySelector('span').textContent = ipc.m;
-    iste.hidden = k >= 3 || (k >= 1 && tum.length <= l.length);
-    iste.querySelector('span').textContent = k === 0 ? t('Öneri iste') : k === 1 ? t('Örnek cümle göster') : t('Daha fazla öneri');
+    iste.hidden = k >= 3 || ((k >= 1 || sec) && tum.length <= l.length);
+    iste.querySelector('span').textContent = sec ? t('Daha fazla seçenek') : k === 0 ? t('Öneri iste') : k === 1 ? t('Örnek cümle göster') : t('Daha fazla öneri');
     bas.hidden = ipK.hidden && iste.hidden;
     kap.hidden = !l.length;
     bekleKur();
@@ -718,6 +740,7 @@ $('#s-oneri-iste').addEventListener('click', () => {
   S.istek++;
   kademeAyarla(S.kademe + 1, 'istek');
   oneriCiz();
+  vrYenile(O.vrSonMetin || '');
   /* Düğme son kademede kaybolursa klavye odağı ilk öneriye geçer */
   if ($('#s-oneri-iste').hidden) { const b = $('#s-oneri button'); if (b) b.focus(); }
 });
@@ -736,19 +759,31 @@ $('#s-oneri').addEventListener('click', e => {
   $('#s-oneri').classList.add('bekle');
   gonder(s.metin, s.ek, s.niyet, true);
 });
+/* Sanal gerçeklik paneli en çok yedi satır gösterir. Kademeli destekte seçenekler aşama aşama açılır; strateji ipucu panelde
+   karakterin sözünün altında görünür, son satır "Daha fazla seçenek" olur. */
+function vrTumu(l) {
+  const kar = []; const neg = l.filter(s => s.olumsuz);
+  for (const s of l) if (!neg.includes(s) && kar.length < 5) kar.push(s);
+  if (neg.length) kar.splice(Math.min(3, kar.length), 0, neg[sabitSayi(O.motor.kayit.length + ':' + O.aktif + ':n', neg.length)]);
+  if (!kar.some(s => s.kapanis) && l.length) kar.push(l[l.length - 1]);
+  return kar.filter(Boolean);
+}
 function vrYenile(metin) {
   if (!O.vrAktif() || !O.aktif) return;
   O.vrMod = 'konus';
-  const l = oneriler(O.aktif);
-  const kar = []; const neg = l.filter(s => s.olumsuz);
-  for (const s of l) if (!neg.includes(s) && kar.length < 5) kar.push(s);
-  if (neg.length) kar.splice(Math.min(3, kar.length), 0, neg[Math.floor(Math.random() * neg.length)]);
-  if (!kar.some(s => s.kapanis) && l.length) kar.push(l[l.length - 1]);
-  O.sonOneriler = kar.filter(Boolean).slice(0, 7);
-  for (const nid of (O.canta || []).slice(0, 2)) O.sonOneriler.splice(Math.min(2, O.sonOneriler.length), 0, {metin: t('Göster: {ad}', {ad: nesneAdi(nid)}), goster: nid});
-  O.sonOneriler = O.sonOneriler.slice(0, 7);
-  const c = karakter(O.aktif);
-  W.vrGoster({baslik: c.ad, metin: metin || ('' + (c.rol || '')), secenekler: O.sonOneriler.map(s => s.metin)});
+  O.vrSonMetin = metin || '';
+  const l = oneriler(O.aktif), kd = kademeli(), S = iskeleDurumu(), k = S.kademe;
+  let secenek = kd && k < 3 ? secmeliListe(l, iskeleIpucu(O.aktif), O.motor.d[O.aktif], k) : vrTumu(l);
+  if (kd) S.secmeli = true;
+  const daha = kd && k < 3 && l.length > secenek.length;
+  const goster = (O.canta || []).slice(0, kd && k < 2 ? 1 : 2).map(nid => ({metin: t('Göster: {ad}', {ad: nesneAdi(nid)}), goster: nid}));
+  secenek = secenek.slice(0, 7 - goster.length - (daha ? 1 : 0));
+  secenek.splice(Math.min(2, secenek.length), 0, ...goster);
+  if (daha) secenek.push({metin: t('Daha fazla seçenek'), daha: true});
+  O.sonOneriler = secenek;
+  const c = karakter(O.aktif), ipc = kd && k >= 1 ? iskeleIpucu(O.aktif) : null;
+  W.vrGoster({baslik: c.ad, metin: metin || ('' + (c.rol || '')), ipucu: ipc ? ipc.m : '', secenekler: O.sonOneriler.map(s => s.metin)});
+  if (kd) bekleKur();
 }
 
 /* ---------- Ses: yanıtları okuma ---------- */

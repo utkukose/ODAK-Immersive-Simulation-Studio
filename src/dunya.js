@@ -2148,7 +2148,7 @@ W.uzaklik = h => {
 };
 
 /* ---------- Sanal gerçeklik ---------- */
-const vr = {panel: null, tuval: null, doku: null, satir: [], baslik: '', metin: '', ust: -1, kontrol: [], hedefPanel: false, isaret: null, perde: null, perdeO: 0, isinHedef: null};
+const vr = {panel: null, tuval: null, doku: null, satir: [], baslik: '', metin: '', ipucu: '', ust: -1, kontrol: [], hedefPanel: false, isaret: null, perde: null, perdeO: 0, isinHedef: null};
 let vrAy = {hareket: 'kayma', donus: 'adimli', durus: 'ayakta', karartma: true};
 W.vrAyar = a => { vrAy = Object.assign({}, vrAy, a || {}); };
 W.vrDestek = async () => { try { return !!(window.isSecureContext && navigator.xr && await navigator.xr.isSessionSupported('immersive-vr')); } catch (e) { return false; } };
@@ -2160,9 +2160,9 @@ function vrKur() {
     c.addEventListener('selectstart', () => vrTetik(c));
     rig.add(c); vr.kontrol.push(c);
   }
-  vr.tuval = document.createElement('canvas'); vr.tuval.width = 1024; vr.tuval.height = 800;
+  vr.tuval = document.createElement('canvas'); vr.tuval.width = 1024; vr.tuval.height = 900;
   vr.doku = new T.CanvasTexture(vr.tuval);
-  vr.panel = new T.Mesh(new T.PlaneGeometry(1.1, 0.86), new T.MeshBasicMaterial({map: vr.doku, transparent: true}));
+  vr.panel = new T.Mesh(new T.PlaneGeometry(1.1, 1.1 * 900 / 1024), new T.MeshBasicMaterial({map: vr.doku, transparent: true}));
   vr.panel.visible = false;
   rig.add(vr.panel);
   /* Işınlanma hedefi: zeminde halka */
@@ -2194,10 +2194,25 @@ function vrCiz() {
   x.fillStyle = 'rgba(20,21,23,.93)'; x.fillRect(0, 0, w, h);
   x.fillStyle = '#ff4f00'; x.fillRect(0, 0, w, 8);
   x.fillStyle = '#f2f2f3'; x.font = '600 44px ' + VS.TUVAL_YAZI; x.fillText(vr.baslik, 40, 70);
+  /* Strateji ipucu karakterin sözünün altında, turuncu tonla ve en çok iki satır olarak gösterilir; seçenekler panele sığsın diye
+     karakterin sözü kalan yükseklik kadar satıra kısaltılır */
+  x.font = '400 29px ' + VS.TUVAL_YAZI;
+  const is = vr.ipucu ? sarmala(x, vr.ipucu, w - 120).slice(0, 2) : [];
+  const ipH = is.length ? is.length * 38 + 18 : 0;
   x.font = '400 34px ' + VS.TUVAL_YAZI; x.fillStyle = '#d8dadf';
-  const ss = sarmala(x, vr.metin, w - 80).slice(0, 5);
+  const enCok = Math.max(1, Math.min(5, Math.floor((h - 148 - ipH - vr.satir.length * 74) / 44)));
+  const ss0 = sarmala(x, vr.metin, w - 80), ss = ss0.slice(0, enCok);
+  if (ss0.length > ss.length && ss.length) ss[ss.length - 1] += ' …';
   ss.forEach((s, i) => x.fillText(s, 40, 128 + i * 44));
-  const bas = 128 + Math.max(1, ss.length) * 44 + 20, yuk = 66;
+  let bas = 128 + Math.max(1, ss.length) * 44 + 20;
+  if (is.length) {
+    x.fillStyle = '#ffb36b';
+    x.beginPath(); x.arc(52, bas + 2, 9, 0, Math.PI * 2); x.fill();
+    x.font = '400 29px ' + VS.TUVAL_YAZI;
+    is.forEach((s, i) => x.fillText(s, 76, bas + 12 + i * 38));
+    bas += ipH;
+  }
+  const yuk = 66;
   vr.satirY = bas;
   vr.satir.forEach((s, i) => {
     const y = bas + i * (yuk + 8);
@@ -2209,9 +2224,9 @@ function vrCiz() {
   });
   vr.doku.needsUpdate = true;
 }
-W.vrGoster = ({baslik, metin, secenekler}) => {
+W.vrGoster = ({baslik, metin, ipucu, secenekler}) => {
   if (!renderer || !renderer.xr.isPresenting) return;
-  vr.baslik = baslik || ''; vr.metin = metin || ''; vr.satir = (secenekler || []).slice(0, 7); vr.ust = -1;
+  vr.baslik = baslik || ''; vr.metin = metin || ''; vr.ipucu = ipucu || ''; vr.satir = (secenekler || []).slice(0, 7); vr.ust = -1;
   vrCiz();
   if (!vr.panel.visible) {
     const kp = new T.Vector3(), yon = new T.Vector3();
