@@ -1,5 +1,5 @@
 /* ODAK: senaryodan olay hazırlama. Dil modeli olay taslağını ve karakter diyaloglarını üretir; her öğe öğretim elemanının
-   onayından sonra olaya girer. Öğrencinin görüşmesinde dil modeli kullanılmaz: onaylanan metinler durum motoruna aktarılır. */
+   onayından sonra olaya girer. Öğrencinin görüşmesinde karakterin sözlerini dil modeli üretmez: onaylanan metinler durum motoruna aktarılır. */
 {
 const VS = globalThis.VS, $ = VS.$, esc = VS.esc, S = VS.sihirbaz;
 const kap = $('#hz-ic'), kaydirici = $('#v-hazirla');
@@ -22,7 +22,7 @@ const ORNEK_SENARYO = [
   ['Kariyer danışmanlığı', 'Üçüncü sınıf öğrencisi, üniversitenin kariyer merkezinde kariyer danışmanı Elif Hanım ile görüşür. Öğrenci yaz stajı için nereye başvuracağını bilmemektedir. Elif Hanım, öğrenci sormadıkça zorunlu staj başvurularının bu ayın sonunda kapandığını söylemez. Ayrıca mezunlarla eşleştirme programının kontenjanının sınırlı olduğunu yalnızca öğrenci ilgi gösterirse anlatır.', 'danismanlik', 'kariyer']
 ];
 const SISTEM = 'Sen, üniversitelerde öğretim elemanlarının olay benzetimleri hazırlamasına yardım eden bir yardımcısın. Olaylar tıp, mühendislik, fen, sağlık, sosyal ve beşerî bilimler gibi alanlarda öğrencilerin mesleki ve bilimsel uygulama becerileri içindir; her olay alanın gerçek uygulamalarına dayanmalıdır. Öğrenciler sanal bir ortamda karakterlerle görüşerek, ortamı inceleyerek ve nesnelerle etkileşerek karakterlerin sakladığı bilgileri açığa çıkarmaya çalışır. '
-  + 'Görüşme sırasında dil modeli kullanılmaz: senin yazdığın metinler öğretim elemanının onayından sonra kural tabanlı bir durum motoruna aktarılır. Bu yüzden her metin kendi başına anlamlı, kısa ve doğal olmalıdır.\n'
+  + 'Görüşme sırasında karakterin sözlerini dil modeli üretmez: senin yazdığın metinler öğretim elemanının onayından sonra kural tabanlı bir durum motoruna aktarılır. Bu yüzden her metin kendi başına anlamlı, kısa ve doğal olmalıdır.\n'
   + 'Kurallar: Bütün metinler Türkçe olmalıdır. Karakter konuşmaları konuşma dilinde, birinci tekil kişiyle yazılmalı ve en fazla iki cümle olmalıdır. Karakterler öğrenciye öğrencinin rolüne uygun biçimde (ör. "hocam", "doktor bey") ve "siz" diye seslenir. 18 yaşından küçük karakterler yaşlarına uygun konuşmalıdır. '
   + 'Gerçek kişi, kurum ya da marka adı, ilaç dozu ve tanı koyan ifadeler kullanılmamalıdır. Senaryoda bulunmayan ağır olaylar (şiddet ayrıntısı, istismar, intihar) eklenmemelidir. '
   + 'Yanıt yalnızca istenen biçimde geçerli bir JSON nesnesi olmalı; JSON dışında açıklama yazılmamalıdır.';
@@ -41,6 +41,10 @@ const HITAP_KURAL = {fr: 'Karakterler öğrenciye rolüne uygun biçimde ve "vou
 for (const d of ['fr', 'de', 'it', 'zh', 'ja', 'ru', 'hi']) DIL_KURAL[d] = 'Kurallar: Senaryo metni Türkçe olabilir, ancak JSON alan adları dışındaki bütün metin değerleri (olay adı, alan, rol, brifing, karakter konuşmaları, başlıklar, anahtar sözcükler, eylem adları, ipuçları) '
   + DIL_ADI[d] + ' yazılmalıdır. Karakter konuşmaları konuşma dilinde, birinci tekil kişiyle yazılmalı ve en fazla iki cümle olmalıdır. ' + HITAP_KURAL[d] + ' Anahtar sözcükler '
   + (d === 'zh' ? 'kısa Çince sözcükler (bir ya da iki karakter) olmalıdır. ' : d === 'ja' ? 'kısa Japonca sözcükler (iki ile dört karakter arasında, Kanji ya da Kana) olmalıdır. ' : DIL_ADI[d].split(' ')[0] + ' sözcükler ya da sözcük kökleri olmalıdır. ') + '18 yaşından küçük karakterler yaşlarına uygun konuşmalıdır. ';
+/* Brifing örneği olayın dilinde verilir; Türkçe örnek, küçük modellerin başka dillerdeki olaylarda brifingi Türkçe yazmasına yol açar */
+const BRIFING_ORNEK = {tr: 'Bu görüşmede ... ile konuşacaksınız.', en: 'In this conversation you will talk with ...', es: 'En esta conversación hablará con ...',
+  fr: 'Dans cet entretien, vous parlerez avec ...', de: 'In diesem Gespräch sprechen Sie mit ...', it: 'In questo colloquio parlerà con ...',
+  zh: '在这次面谈中，您将与……交谈。', ja: 'この面談では、……と話します。', ru: 'В этой беседе вы будете говорить с ...', hi: 'इस बातचीत में आप ... से बात करेंगे।'};
 const olayDili = () => (DIL_KURAL[H.girdi.dil] ? H.girdi.dil : 'tr');
 const sistem = () => { const d = olayDili(); return d === 'tr' ? SISTEM : SISTEM.replace(/Kurallar: Bütün metinler Türkçe olmalıdır\..*?yaşlarına uygun konuşmalıdır\. /, DIL_KURAL[d]); };
 
@@ -203,7 +207,7 @@ function istemTaslak() {
     + 'İpucu nesnesi yalnızca şu türlerden seçilebilir: ' + ipucu + '. Uygun nesne yoksa "yok" yaz.\n\n'
     + 'Ortam seçenekleri: ' + ORTAM_SECENEK() + '. Senaryodaki mekâna en yakın ortamı seç. Senaryoda aksi belirtilmedikçe karakterler yetişkindir.\n\n'
     + 'JSON biçimi:\n{"ad": "olayın kısa adı", "alan": "...", "ogrenciRolu": "...", "ortam": "' + VS.ORTAM_SIRA.join('|') + '", '
-    + '"brifing": "öğrenciye siz diye seslenen 2-4 cümle (ör. Bu görüşmede ... ile konuşacaksınız.); birinci kişiyle yazılmaz, gizli bilgileri açık etmez", "jargon": "öğrencinin kaçınması gereken 3-6 teknik terim, virgülle", '
+    + '"brifing": "öğrenciye siz diye seslenen 2-4 cümle (ör. ' + (BRIFING_ORNEK[olayDili()] || BRIFING_ORNEK.en) + '); birinci kişiyle yazılmaz, gizli bilgileri açık etmez", "jargon": "öğrencinin kaçınması gereken 3-6 teknik terim, virgülle", '
     + '"karakterler": [{"ad": "ad ya da Ad Hanım/Ad Bey", "rol": "kısa rol, ör. Hasta, 58 yaşında", "yas": 58, "cinsiyet": "kadin|erkek", "guven": 40, "gerginlik": 45, "hassasiyet": 1.2, "savunma": 1.1, '
     + '"acilis": "görüşmeyi açan ilk cümlesi", "gerekce": "kişilik ayarlarının senaryodaki dayanağı, tek cümle", "etmen": "muhatap|tanik|edilgen|rehber", '
     + '"eylemler": [{"ad": "yalnızca edilgen için: uygulanacak eylemin adı", "tur": "beklenen|kacinilmali", "sira": 1}], "yonerge": "yalnızca rehber için: olay başında söylediği yönerge", "ipuclari": ["yalnızca rehber için"], "etkilenir": "yalnızca tanık için: etkilendiği karakterin adı"}], '
@@ -963,6 +967,8 @@ VS.hazirla = {
   modelVar: () => kaynaklar().some(k => k !== 'kural'),
   /* Başka bölümlerin (etkileşim önerileri) dil modelini kullanması için */
   sor: (istem, o) => modelSor(istem, o),
+  /* Görüşmede dil modeli desteği (yorum.js) claude.ai yapıtında bu bağlantıyı kullanır */
+  claude: () => ornek,
   kaynak: () => kaynak(),
   /* Fotoğraf çözümlemesi gibi işlerde, seçili kaynaktan bağımsız olarak kullanılabilecek model */
   modelKaynak: () => { const l = kaynaklar(); return l.includes('yerel') && yerelAdres() ? 'yerel' : l.includes('claude') ? 'claude' : null; },
@@ -1123,7 +1129,7 @@ function ust() {
   const hedefK = H.hedef && H.t ? H.t.karakterler.find(k => k.gid === H.hedef.kid) : null;
   const baslik = hedefK ? 'Diyalogları zenginleştir: ' + hedefK.ad : 'Senaryodan olay hazırla';
   const p = hedefK ? 'Dil modeli bu karakter için yeni konular ve söyleyiş seçenekleri önerir. Onayladığınız öğeler karaktere eklenir; onaylamadıklarınız olaya girmez.'
-    : 'Dil modeli senaryodan ortamı, karakterleri, karakterler arası etkileşimleri ve diyalogları içeren bir taslak çıkarır. Her öğe sizin onayınızdan ya da düzeltmenizden sonra olaya girer. Öğrencinin görüşmesinde dil modeli kullanılmaz; karakterler onaylanan metinlerle ve durum motoruyla yanıt verir.';
+    : 'Dil modeli senaryodan ortamı, karakterleri, karakterler arası etkileşimleri ve diyalogları içeren bir taslak çıkarır. Her öğe sizin onayınızdan ya da düzeltmenizden sonra olaya girer. Öğrencinin görüşmesinde karakterin sözlerini dil modeli üretmez; karakterler onaylanan metinlerle ve durum motoruyla yanıt verir.';
   const bas = H.t || H.hedef ? `<button type="button" class="d" data-hz="sifirla">${H.hedef ? 'Vazgeç' : 'Baştan başla'}</button>` : '';
   const adimlar = H.hedef ? [[3, 'Diyaloglar'], [4, 'Deneme ve uygulama']] : [[1, 'Senaryo'], [2, 'Taslak onayı'], [3, 'Diyaloglar'], [4, 'Deneme ve oluşturma']];
   const nav = `<nav class="adimlar" aria-label="Hazırlama adımları">${adimlar.map(([n, ad], i) => `<button type="button" data-hz="adim" data-n="${n}"${n === H.adim ? ' aria-current="step"' : ''}${n > H.enIleri || calisma ? ' disabled' : ''} class="${n < H.adim ? 'tamam' : ''}"><i>${i + 1}</i><span>${ad}</span></button>`).join('')}</nav>`;
@@ -1138,7 +1144,7 @@ function cikarimKutusu() {
     ['Etkileşim akışı', 'Olay oluşturulduktan sonra "bu olduğunda şunu yap" biçiminde kurallar önerilir: bir nesnenin bir karaktere gösterilmesi, zaman baskısı ya da bir karakterin söze girmesi gibi.']
   ];
   return `<section class="hz-kutu"><h3>Dil modelinin çıkardıkları</h3><ol class="hz-cikarim">${l.map(([b, a]) => `<li><b>${b}</b><span>${a}</span></li>`).join('')}</ol>
-    <p class="not" style="margin-bottom:0">Her öğe onayınıza gelir; onaylayabilir, düzenleyebilir ya da çıkarabilirsiniz. Öğrencinin görüşmesinde dil modeli kullanılmaz.</p></section>`;
+    <p class="not" style="margin-bottom:0">Her öğe onayınıza gelir; onaylayabilir, düzenleyebilir ya da çıkarabilirsiniz. Öğrencinin görüşmesinde karakterin sözlerini dil modeli üretmez.</p></section>`;
 }
 function kaynakKutusu() {
   const k = kaynak(), l = kaynaklar();

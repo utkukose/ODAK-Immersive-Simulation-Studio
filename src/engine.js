@@ -7,7 +7,9 @@ const VS = globalThis.VS;
 const kucuk = s => String(s || '').toLocaleLowerCase('tr-TR');
 const YEREL = {tr: 'tr-TR', en: 'en-GB', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', it: 'it-IT', zh: 'zh-CN', ja: 'ja-JP', ru: 'ru-RU', hi: 'hi-IN'};
 /* "Dediğim gibi, ..." kalıbında bilgi cümlesinin ilk harfi küçülür; İngilizcede "I" ile başlayan cümle, Almancada ise ("Wie gesagt: ...") cümle olduğu gibi kalır */
-const ilkKucuk = (m, dil) => ((dil === 'en' && /^I\b/.test(m)) || dil === 'de') ? m : m.charAt(0).toLocaleLowerCase(YEREL[dil] || 'tr-TR') + m.slice(1);
+/* Yinelenen yanıtın başı küçük harfe çevrilir ("Dediğim gibi, ..."); özel ad (olaydaki kişilerin adları) ile başlayan yanıt değişmez */
+const ilkKucuk = (m, dil, adlar) => ((dil === 'en' && /^I\b/.test(m)) || dil === 'de' || (adlar && adlar.has(String(m).split(/[\s,.;:!?’'"]/)[0])))
+  ? m : m.charAt(0).toLocaleLowerCase(YEREL[dil] || 'tr-TR') + m.slice(1);
 const norm = (t, dil = 'tr') => (PAKET[dil] || PAKET.tr).norm(t);
 const kelimeler = (t, dil = 'tr') => norm(t, dil).replace(/\?/g, ' ').split(' ').filter(Boolean);
 const sinirla = v => Math.max(0, Math.min(100, Math.round(v)));
@@ -38,6 +40,8 @@ function anahtarlar(str, dil = 'tr', es = true) {
 /* Yazım hatası toleransı: beş harfli kalıplarda bir düzeltme; dört harflide yalnızca içten bir harf eksikliği ("ilç" → "ilaç") */
 const yakin = (t, v) => {
   if (!VS.dil || t.length < 3) return false;
+  /* Dolgu sözcükleri yazım hatası sayılmaz: "does" sözcüğü "dose", "what" sözcüğü "wat" kalıbıyla eşleşmez */
+  if (VS.dil.dolguTum && VS.dil.dolguTum.has(t)) return false;
   /* İlk harf aynı olmalıdır: "dolore" ile "colore", "pasti" ile "fasti" gibi farklı sözcükler eşleşmez */
   if (v.length >= 5) return t.length >= 5 && t[0] === v[0] && (VS.dil.yakin(t.slice(0, v.length), v) || VS.dil.yakin(t.slice(0, v.length + 1), v) || VS.dil.yakin(t.slice(0, v.length - 1), v));
   if (v.length === 4) return t.startsWith(v[0] + v.slice(2)) || t.startsWith(v.slice(0, 2) + v[3]);
@@ -449,6 +453,14 @@ class Motor {
     /* Olayın dili: sözlükler, yanıt bankası ve rapor metinleri bu dilde çalışır */
     const dil = this.dil = VS.olayDili ? VS.olayDili(s) : ((s.meta && PAKET[s.meta.dil]) ? s.meta.dil : 'tr');
     this.ctx = {dil, rolKeys: anahtarlar(rol, dil), rolYalin: anahtarlar(rol, dil, false), jargon: jargonAnahtar(s.meta.jargon)};
+    /* Olaydaki kişilerin adları ve adlarda geçen sözcükler (yinelenen yanıtın başı küçük harfe çevrilirken korunur) */
+    this.adlar = new Set();
+    for (const kar of s.karakterler || []) for (const w of String(kar.ad || '').split(/\s+/)) if (w && /^\p{Lu}/u.test(w)) this.adlar.add(w.replace(/[,.;:]$/, ''));
+    /* Karakterlerin sözlerinde geçen özel adlar: cümle başı dışında büyük harfle yazılan sözcükler */
+    for (const kar of s.karakterler || []) {
+      const l = [].concat(kar.konular || [], kar.bilgiler || []).flatMap(x => [x.acik, x.temkinli, x.acilis, x.devam, x.kacamak, x.ima]).filter(Boolean).join('\n');
+      for (const m of l.matchAll(/[^\s.!?\n]\s+(\p{Lu}[\p{Ll}\p{M}’']+)/gu)) this.adlar.add(m[1].replace(/[’'].*$/, ''));
+    }
     this.ipuclari = (s.nesneler || []).filter(n => n.ipucu && n.ipucu.acik).map(n => ({id: n.id, ad: n.ipucu.baslik || n.ad || (VS.tur(n.tip) || {}).ad, _k: anahtarlar(n.ipucu.anahtar, dil)}));
     for (const kar of s.karakterler || []) {
       const ks = kar.kisilik || {};
@@ -790,25 +802,27 @@ class Motor {
     }
     return sonuc;
   }
-  /* niyet: olaya özgü hazır cümlenin amacı ({bilgi, konu}); verildiğinde eşleşme anahtar sözcüklere değil bu amaca göre yapılır */
-  isle(id, metin, niyet) {
-    if (!this.k[id] || this.tur[id] !== 'muhatap') return null;
-    const K = this.k[id], D = this.d[id], kar = K.ref, ham = String(metin || '');
-    const konuOnce = new Set(Object.keys(D.konuVer).map(k => k.split(':')[0]));
-    const g0 = D.guven, r0 = D.gerginlik;
+  /* Yazılan cümlenin eşleştirilmesi (yan etkisiz): davranış kodları, ipucu atıfları, hedeflenen bilgi ya da konu ve eşleşmenin yolu.
+     yol: 'anahtar' (anahtar sözcük), 'hazir' (hazır cümleye benzerlik), 'benzerlik' (örnek soruya benzerlik), 'niyet' (seçilen hazır cümle ya da dil modeli) */
+  cozumle(id, metin, niyet, yorum) {
+    const K = this.k[id], D = this.d[id], kar = K.ref;
     const c = kodla(metin, this.ctx);
     const kod = new Set(c.kod);
     /* Meslektaş karakterler (hekim, hemşire, öğretim üyesi) teknik terimlere olumsuz tepki vermez */
     if (kar.meslektas) kod.delete('jargon');
     const atif = this.ipuclari.filter(ip => this.ipucu[ip.id] && eslestir(c.tk, ip._k).n);
 
+    /* Anahtar sözcükle eşleşen bütün konu ve bilgiler, belirsizlik ölçümü için aday olarak tutulur */
+    const adaylar = [];
     let bilgi = null, bp = 0;
     for (const b of K.bilgi) {
       const m = eslestir(c.tk, b._k);
+      if (m.puan) adaylar.push({tur: 'bilgi', id: b.id, puan: m.puan});
       if (m.puan > bp || (m.puan && m.puan === bp && Number(b.esik) < Number(bilgi.esik))) { bilgi = b; bp = m.puan; }
     }
     let konu = null, kp = 0;
-    for (const t of K.konu) { const m = eslestir(c.tk, t._k); if (m.puan > kp) { konu = t; kp = m.puan; } }
+    for (const t of K.konu) { const m = eslestir(c.tk, t._k); if (m.puan) adaylar.push({tur: 'konu', id: t.id, puan: m.puan}); if (m.puan > kp) { konu = t; kp = m.puan; } }
+    let yol = bilgi || konu ? 'anahtar' : '';
     /* Serbest yazılan cümle karakterin olaya özgü hazır cümlelerinden birine yeterince benziyorsa o cümlenin amacıyla işlenir.
        Anahtar sözcük henüz açılmamış bir bilgiyle ya da konuşulmamış bir konuyla eşleştiğinde bu eşleşmenin önüne yalnızca çok yakın
        bir benzerlik geçer; açılmış bir bilgiye ya da konuşulmuş bir konuya değinen cümle (özet, onay, plan) düşük eşikle eşleşir. */
@@ -835,7 +849,7 @@ class Motor {
       }
       /* Olumsuz bir hazır cümleye çok benzeyen ifade, o cümlenin olumsuz davranış kodunu taşır */
       if (a.olumsuz && a.olumsuz.puan >= HAZIR_ESIK.olumsuz && !a.olumsuz.kotu.some(k => kod.has(k))) a.olumsuz.kotu.forEach(k => kod.add(k));
-      if (hazir) { c.benzerlik = hazir.puan; hazir.kod.forEach(k => kod.add(k)); }
+      if (hazir) { c.benzerlik = hazir.puan; hazir.kod.forEach(k => kod.add(k)); yol = 'hazir'; }
     }
     /* Anahtar sözcük tutmadığında, öğretim elemanının yazdığı örnek sorulara benzerlik denenir */
     if (!niyet && !kisa && !bilgi && !konu && VS.dil && c.soru !== false) {
@@ -844,14 +858,65 @@ class Motor {
       for (const b of K.bilgi) { const x = b._o.length ? VS.dil.enBenzer(vek, b._o) : 0; if (x > eb) { eb = x; if (x >= 0.5) { bilgi = b; bp = 1; } } }
       for (const t of K.konu) { const x = t._o.length ? VS.dil.enBenzer(vek, t._o) : 0; if (x > ek) { ek = x; if (x >= 0.5) { konu = t; kp = 1; } } }
       if (bilgi && konu) { if (ek > eb) bilgi = null; else konu = null; }
-      if (bilgi || konu) c.benzerlik = Math.max(eb, ek);
+      if (bilgi || konu) { c.benzerlik = Math.max(eb, ek); yol = 'benzerlik'; }
     }
     if (bilgi && konu && kp > bp) bilgi = null;
     /* Hazır cümle seçildiğinde yalnızca hedeflediği bilgi ya da konu ele alınır; hedefi olmayan cümle (selam, empati, özet, plan) başka bir bilgiyi açmaz */
     if (niyet) {
       const nb = niyet.bilgi ? K.bilgi.find(b => b.id === niyet.bilgi) : null, nk = niyet.konu ? K.konu.find(t => t.id === niyet.konu) : null;
       bilgi = nb || null; konu = nb ? null : nk || null;
+      if (yol !== 'hazir') yol = 'niyet';
     }
+    /* Dil modelinin yorumu: model bir hazır cümleyi seçtiyse o cümlenin iletişim kodları, ayrıca modelin belirlediği iletişim türü eklenir.
+       Yalnızca modelin eklediği kodlar ayrıca tutulur; bunların güven ve gerginlik etkisi yarıya iner. */
+    const modelKod = new Set();
+    if (yorum && Array.isArray(yorum.kod)) for (const k of yorum.kod) if (VS.ETKI[k] && !kod.has(k)) { kod.add(k); modelKod.add(k); }
+    return {c, kod, atif, bilgi, konu, bp, kp, hazir, kisa, niyet, yol, adaylar, modelKod};
+  }
+  /* Motorun yazılan cümleyi ne ölçüde tanıdığı (yan etkisiz). Dil modeli desteği "motor emin olmadığında" kipinde yalnızca emin olunmayan
+     cümlelerde istenir. neden: 'eslesmedi' (konu, bilgi ya da iletişim türü bulunamadı), 'hedefsiz_soru' (soru bir konuya ya da bilgiye
+     bağlanamadı), 'zayif' (yalnızca düşük benzerlikle eşleşti), 'belirsiz' (iki aday aynı ölçüde eşleşti), 'bildirim' (soru olmayan
+     cümle yalnızca anahtar sözcükle bir konuya ya da bilgiye bağlandı) */
+  tani(id, metin) {
+    if (!this.k[id] || this.tur[id] !== 'muhatap') return {emin: true, neden: '', kod: [], hedef: '', kesin: false};
+    const z = this.cozumle(id, metin, null, null), {c, kod} = z, D = this.d[id], hn = z.bilgi || z.konu;
+    const l = z.adaylar.slice().sort((a, b) => b.puan - a.puan);
+    /* kesin: ifade öğretim elemanının yazdığı bir hazır cümleye çok benziyor; bu eşleşme dil modelinin yorumundan önce gelir */
+    const kesin = !!z.hazir && z.hazir.puan >= 0.5;
+    const S = (emin, neden) => ({emin, neden, kod: [...kod], hedef: hn ? hn.id : '', kesin});
+    if (z.kisa) return S(true, 'kisa');
+    if (!(YAZI[this.dil] || YAZI.latin).test(String(metin || ''))) return S(true, 'yazi');
+    if (c.n && c.n === D.son) return S(true, 'tekrar');
+    const hedef = z.bilgi || z.konu, soru = !!c.soru || kod.has('acik_soru') || kod.has('kapali_soru');
+    /* Yargı, suçlayıcı soru, birden çok soru ve kapanış motorun yanıtını kendi başına belirler */
+    if (kod.has('yargi') || (kod.has('suclayici_soru') && !z.bilgi) || (kod.has('coklu_soru') && !hedef) || (kod.has('kapanis') && !soru)) return S(true, 'kod');
+    if (z.yol === 'hazir' || z.yol === 'niyet') return z.hazir && z.hazir.puan < 0.45 ? S(false, 'zayif') : S(true, 'hazir');
+    if (z.yol === 'benzerlik') return (c.benzerlik || 0) >= 0.62 ? S(true, 'benzerlik') : S(false, 'zayif');
+    /* Soru olmayan bir cümlenin (öneri, plan, yansıtma, değerlendirme) anahtar sözcükle bir konuya ya da bilgiye bağlanması çoğu zaman
+       cümlenin amacını karşılamaz */
+    if (z.yol === 'anahtar' && !soru) return S(false, 'bildirim');
+    if (z.yol === 'anahtar') return l.length > 1 && l[0].puan === l[1].puan ? S(false, 'belirsiz') : S(true, 'anahtar');
+    if (soru) return S(false, 'hedefsiz_soru');
+    if (['selam', 'gizlilik', 'izin', 'empati', 'onay', 'ozet', 'tavsiye', 'jargon', 'kapanis'].some(k => kod.has(k))) return S(true, 'iletisim');
+    return c.tk.filter(x => x.length >= 2).length >= 2 ? S(false, 'eslesmedi') : S(true, 'kisa_ifade');
+  }
+  /* Hazır cümlenin iletişim kodları (dil modeli bir hazır cümleyi seçtiğinde o cümlenin kodları ifadeye eklenir) */
+  cumleKodlari(s) {
+    const kd = kodla(String((s && s.metin) || ''), this.ctx).kod;
+    return s && s.olumsuz ? kd.filter(k => KOTU_KOD.has(k)) : kd.filter(k => HAZIR_KOD.has(k));
+  }
+  /* niyet: olaya özgü hazır cümlenin amacı ({bilgi, konu}); verildiğinde eşleşme anahtar sözcüklere değil bu amaca göre yapılır.
+     yorum: dil modelinin yorumu ({kod, hedef, eylem, sure}); kodlar ifadeye eklenir, yorum görüşme kaydına geçer */
+  isle(id, metin, niyet, yorum) {
+    if (!this.k[id] || this.tur[id] !== 'muhatap') return null;
+    const K = this.k[id], D = this.d[id], kar = K.ref, ham = String(metin || '');
+    const konuOnce = new Set(Object.keys(D.konuVer).map(k => k.split(':')[0]));
+    const g0 = D.guven, r0 = D.gerginlik;
+    const z = this.cozumle(id, metin, niyet, yorum);
+    const {c, kod, atif, kisa, hazir, modelKod} = z;
+    let {bilgi, konu} = z;
+    niyet = z.niyet;
+    const PK = PAKET[this.dil] || PAKET.tr;
 
     /* Plan önerisi olarak seçilen hazır cümle, kibar bir soru biçiminde kurulmuş olsa da öneri sayılır */
     if (niyet && niyet.tur === 'plan') { ['acik_soru', 'kapali_soru', 'coklu_soru', 'izin'].forEach(x => kod.delete(x)); kod.add('tavsiye'); }
@@ -877,11 +942,12 @@ class Motor {
       let m = 1;
       if (k === 'yargi' || k === 'suclayici_soru') m = has;
       if (k === 'kapali_soru' || k === 'seri_kapali' || k === 'coklu_soru') m = sav;
+      if (modelKod.has(k)) m *= 0.5;
       if (k === 'selam') D.selam = true;
       const g = Math.round(e.g * m), r = Math.round(e.r * m);
       D.guven = sinirla(D.guven + g);
       D.gerginlik = sinirla(D.gerginlik + r);
-      etkiler.push({kod: k, g, r, kanit: c.kanit[k] || (k === 'ipucu_atif' ? atif.map(a => a.ad).join(', ') : '')});
+      etkiler.push({kod: k, g, r, kanit: c.kanit[k] || (k === 'ipucu_atif' ? atif.map(a => a.ad).join(', ') : modelKod.has(k) ? (VS.td ? VS.td(this.dil, 'dil modelinin yorumu') : 'dil modelinin yorumu') : '')});
     }
     const once = (() => { const t = this.d[id]; const gg = t.guven, rr = t.gerginlik; t.guven = g0; t.gerginlik = r0; const b = this.bant(id); t.guven = gg; t.gerginlik = rr; return b; })();
 
@@ -923,7 +989,7 @@ class Motor {
           const n = D.bilgiSay[bilgi.id] || 0;
           D.bilgiSay[bilgi.id] = n + 1;
           if (n === 0 && bilgi.devam) soz(this.sec(bilgi.devam, bilgi.id + ':devam'));
-          else if (n <= 1) { const a = this.sec(bilgi.acilis, bilgi.id + ':acilis'); soz(this.banka('tekrar_bilgi', id) + ilkKucuk(a, this.dil)); }
+          else if (n <= 1) { const a = this.sec(bilgi.acilis, bilgi.id + ':acilis'); soz(this.banka('tekrar_bilgi', id) + ilkKucuk(a, this.dil, this.adlar)); }
           else genel();
         }
       } else if (D.guven >= esik && D.gerginlik < 70 && !kod.has('suclayici_soru')) {
@@ -945,7 +1011,7 @@ class Motor {
       else if (!D.konuVer[anahtar]) { D.konuVer[anahtar] = 1; soz(metin); }
       else if (destek) destekYanit();
       else if (D.konuVer[anahtar] === 1 && String(konu[ver]).split('\n').filter(x => x.trim()).length > 1) { D.konuVer[anahtar] = 2; soz(metin); }
-      else if (D.konuVer[anahtar] === 1) { D.konuVer[anahtar] = 2; soz(this.banka('tekrar_bilgi', id) + ilkKucuk(metin, this.dil)); }
+      else if (D.konuVer[anahtar] === 1) { D.konuVer[anahtar] = 2; soz(this.banka('tekrar_bilgi', id) + ilkKucuk(metin, this.dil, this.adlar)); }
       else genel();
     }
     else if (kod.has('gizlilik')) soz(this.banka('gizlilik', id));
@@ -1003,6 +1069,8 @@ class Motor {
       etkiler, dg: D.guven - g0, dr: D.gerginlik - r0, eslesme, acilan, atif: atif.map(a => a.id), satirlar: sat};
     /* Serbest cümle bir hazır cümleye benzetildiyse hangi cümleye ve ne ölçüde benzediği kayda geçer */
     if (hazir) kayit.benzer = {metin: hazir.s.metin, puan: Math.round(hazir.puan * 100) / 100};
+    /* Dil modelinin yorumuyla işlenen ifade kayıtta işaretlenir */
+    if (yorum && yorum.kaynak) kayit.yorum = {kaynak: yorum.kaynak, hedef: yorum.hedef || '', eylem: yorum.eylem || '', sure: yorum.sure || 0};
     this.kayit.push(kayit);
     /* Olaya özgü ölçekler: bu turdaki davranış kodları, açılan bilgi ve ilk kez konuşulan konular */
     if (this.olcekler.length) {

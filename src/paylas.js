@@ -4,7 +4,7 @@
 const VS = globalThis.VS, $ = VS.$, esc = VS.esc;
 const S = VS.sunucu;
 const MOD = [
-  ['kapali', 'Kapalı', 'Bağlantı yoktur; olay yalnızca sizde görünür.'],
+  ['kapali', 'Paylaşım kapalı', 'Bağlantı yoktur; olay yalnızca sizde görünür.'],
   ['gizli', 'Gizli', 'Yalnızca eklediğiniz e-posta adresleri ve seçtiğiniz derslerin öğrencileri giriş yaparak açabilir.'],
   ['herkes', 'Bağlantıya sahip olan herkes', 'Hesap gerekmez. Giriş yapmadan oynayanların sonuçları ad olmadan sayılır; giriş yapanların sonuçları adıyla kaydedilir.']
 ];

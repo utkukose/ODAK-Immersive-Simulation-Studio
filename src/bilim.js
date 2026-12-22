@@ -401,10 +401,10 @@ function akis(dil) {
     <rect x="${kx(0) - 2}" y="18" width="${kx(3) - kx(0) - ara + 4}" height="114" rx="10" class="bm-bolge"/>
     <text x="${kx(0) + 6}" y="33" class="bm-y2">${esc(td(dil, 'Dil modeli öneri getirir'))}</text>
     <rect x="${kx(3) - 2}" y="18" width="${kx(4) + w - kx(3) + 4}" height="114" rx="10" class="bm-bolge bm-bolge2"/>
-    <text x="${kx(3) + 6}" y="33" class="bm-y2">${esc(td(dil, 'Dil modeli yok'))}</text>
+    <text x="${kx(3) + 6}" y="33" class="bm-y2">${esc(td(dil, 'Yanıtları motor belirler'))}</text>
     ${k.map((s, i) => { const l = sar(s); return `<rect x="${kx(i)}" y="${y}" width="${w}" height="${h}" rx="7" class="bm-kutu${i === 2 ? ' bm-kutu-acc' : ''}"/>${l.map((t, j) => `<text x="${kx(i) + w / 2}" y="${y + h / 2 + 4 + (j - (l.length - 1) / 2) * 13}" text-anchor="middle" class="bm-y3">${esc(t)}</text>`).join('')}${i < 4 ? `<line x1="${kx(i) + w + 1}" x2="${kx(i + 1) - 2}" y1="${y + h / 2}" y2="${y + h / 2}" class="bm-okcizgi" marker-end="url(#bm-ok2)"/>` : ''}`; }).join('')}
     <text x="${kx(0) + 6}" y="122" class="bm-y2">${esc(td(dil, 'Her öğe onaydan geçer'))}</text><text x="${kx(3) + 6}" y="122" class="bm-y2">${esc(td(dil, 'Kural tabanlı durum motoru'))}</text>
-  </svg><figcaption>${esc(td(dil, 'Dil modeli yalnızca olay hazırlanırken öneri getirir; öğrencinin görüşmesi onaylanmış metinlerle ve durum motoruyla yürür.'))}</figcaption></figure>`;
+  </svg><figcaption>${esc(td(dil, 'Dil modeli olay hazırlanırken öneri getirir. Öğrencinin görüşmesinde karakterin yanıtlarını onaylanmış metinler ve durum motoru belirler; öğretim elemanı izin verirse dil modeli yalnızca motorun tanıyamadığı cümleleri yorumlar.'))}</figcaption></figure>`;
 }
 
 /* ---------- Bölümlere eklenenler ---------- */

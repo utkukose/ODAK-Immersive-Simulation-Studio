@@ -11,7 +11,8 @@ const IK = {
   yz: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l1.9 5 5 1.9-5 1.9-1.9 5-1.9-5-5-1.9 5-1.9z"/></svg>'
 };
 const KAYNAK_AD = {claude: 'Claude', yerel: 'kurum sunucusundaki yerel dil modeli', kural: 'kural tabanlı ayrıştırıcı'};
-VS.kaynakAdi = (k, model) => (KAYNAK_AD[k] || 'dil modeli') + (k === 'yerel' && model ? ' (' + model + ')' : '');
+/* Kaynak adı arayüz diline çevrilerek cümlenin içine yerleştirilir */
+VS.kaynakAdi = (k, model) => { const ad = KAYNAK_AD[k] || 'dil modeli'; return (VS.t ? VS.t(ad) : ad) + (k === 'yerel' && model ? ' (' + model + ')' : ''); };
 
 function sayim(V) {
   const bilgi = V.karakterler.reduce((a, k) => a + k.bilgiler.length, 0);

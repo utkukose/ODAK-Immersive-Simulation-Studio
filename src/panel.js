@@ -509,20 +509,32 @@ async function kutKarar(id, k) {
 /* ---------- Yönetim: dil modeli ---------- */
 CIZICI.model = async () => {
   const d = await S.api('GET', 'api/yonetim/model');
-  const sg = d.saglik;
-  const kisi = d.kisi.map(k => `<tr class="pn-giris"><td><b>${esc(k.ad || k.eposta)}</b><span class="not">${esc(k.eposta)}</span></td><td>${k.istek}</td><td>${esc(VS.t('{n} sn', {n: VS.sayiYaz(k.ort_sn, 1, 0)}))}</td><td>${esc(VS.t('{n} sn', {n: VS.sayiYaz(k.bekleme_sn, 1, 0)}))}</td></tr>`).join('');
-  return ust('Dil modeli', 'Senaryodan taslak ve diyalog üreten yerel modelin durumu. Öğrencilerin görüşmelerinde dil modeli kullanılmaz; model yalnızca öğretim elemanlarının olay hazırlamasında çalışır.')
+  const sg = d.saglik, K = d.kuyruk, YK = K.yorum || {};
+  const sn = n => esc(VS.t('{n} sn', {n: VS.sayiYaz(n, 1, 0)}));
+  const kisi = d.kisi.map(k => `<tr class="pn-giris"><td><b>${esc(k.ad || k.eposta)}</b><span class="not">${esc(k.eposta)}</span></td><td>${k.istek}</td><td>${sn(k.ort_sn)}</td><td>${sn(k.bekleme_sn)}</td></tr>`).join('');
+  const sunucular = (d.sunucular || []).map((x, i) => { const h = (K.sunucular || [])[i] || {};
+    const fark = x.yuva && h.eszamanli && x.yuva !== h.eszamanli ? `<span class="not">${esc(VS.t('Model sunucusunda {m} yuva bulunmaktadır; ODAK_LLM_ESZAMANLI değeri {n}. İki değerin aynı olması gerekir.', {m: x.yuva, n: h.eszamanli}))}</span>` : '';
+    return `<tr><td><b>${esc(x.adres)}</b>${h.sorunlu ? `<span class="not">${esc(h.son_hata || 'Bağlantı kurulamadı.')}</span>` : ''}${fark}</td><td>${x.durum === 200 ? rozet('Çalışıyor', 'iyi') : rozet('Yanıt yok', 'kotu')}</td><td>${esc(x.model ? String(x.model).split('/').pop() : '-')}</td><td>${h.aktif || 0} / ${h.eszamanli || '-'}</td><td>${h.toplam || 0}</td></tr>`; }).join('');
+  const yorumDurum = !d.oyun_llm ? rozet('Devre dışı', 'kotu') : d.oyun_llm_misafir ? rozet('Bütün kullanıcılara', 'iyi') : rozet('Yalnızca oturum açanlara', 'iyi');
+  return ust('Dil modeli', 'Senaryodan taslak ve diyalog üreten, görüşmelerde de öğrencinin yazdığı cümleleri yorumlayan yerel modelin durumu.')
     + `<div class="pn-kpi pn-giris"><div><span>Durum</span><b class="${sg && sg.durum === 200 ? 'iyi' : 'kotu'}">${sg && sg.durum === 200 ? 'Çalışıyor' : 'Yanıt yok'}</b></div><div><span>Model</span><b class="kucuk-b">${esc(sg && sg.model ? String(sg.model).split('/').pop() : 'Bilinmiyor')}</b></div>
-      <div><span>Kuyruk</span><b>${d.kuyruk.aktif} / ${d.kuyruk.bekleyen}</b><small>çalışan / bekleyen</small></div><div><span>Genel günlük kota</span><b>${d.kota}</b><small>istek, kişi başına</small></div></div>
-    <section class="pn-kart pn-giris"><h2>Son yedi gün</h2>${kisi ? `<div class="pn-tablo"><table><thead><tr><th>Kullanıcı</th><th>İstek</th><th>Ortalama süre</th><th>Ortalama bekleme</th></tr></thead><tbody>${kisi}</tbody></table></div>` : '<p class="not">Son yedi günde istek yapılmadı.</p>'}
-    <p class="not">Model adresi: ${esc(d.adres)}. Aynı anda çalışan istek sayısı sunucu belleğine göre ODAK_LLM_ESZAMANLI ortam değişkeniyle ayarlanır; fazlası sıraya alınır ve öğretim elemanı sıradaki yerini görür.</p></section>`;
+      <div><span>Olay hazırlama</span><b>${K.aktif} / ${K.bekleyen}</b><small>çalışan / bekleyen</small></div><div><span>Bugünkü görüşme yorumu</span><b>${YK.yanit || 0} / ${YK.istek || 0}</b><small>${YK.yanit ? esc(VS.t('ortalama {n} sn', {n: VS.sayiYaz((YK.ort_ms || 0) / 1000, 1, 1)})) : 'yanıtlanan / istenen'}</small></div>
+      <div><span>Genel günlük kota</span><b>${d.kota}</b><small>olay hazırlama isteği, kişi başına</small></div></div>
+    <section class="pn-kart pn-giris"><h2>Model sunucuları</h2><div class="pn-tablo"><table><thead><tr><th>Adres</th><th>Durum</th><th>Model</th><th>Çalışan / yuva</th><th>Toplam istek</th></tr></thead><tbody>${sunucular}</tbody></table></div>
+      <p class="not">Toplam ${K.eszamanli} yuva bulunmaktadır. ${K.eszamanli >= 2 && d.oyun_llm ? `Olay hazırlama istekleri en fazla ${K.hazirla_siniri} yuvayı kullanır; bir yuva görüşme yorumlarına ayrılır.` : 'Olay hazırlama ve görüşme yorumları aynı yuvaları paylaşır; olay hazırlama sürerken görüşme yorumları yanıtsız kalabilir.'} Birden çok model sunucusu ODAK_LLM satırına virgülle ayrılarak yazılır; istekler boş yuvası olan, en az yüklü sunucuya gider ve yanıt vermeyen sunucu bir süre atlanır.</p></section>
+    <section class="pn-kart pn-giris"><h2>Görüşmelerde dil modeli desteği</h2><dl class="pn-sistem"><div><dt>Durum</dt><dd>${yorumDurum}</dd></div><div><dt>Bugünkü istek</dt><dd>${YK.istek || 0}</dd></div>
+      <div><dt>Yanıtlanan</dt><dd>${YK.yanit || 0}</dd></div><div><dt>Boş yuva bulunamayan</dt><dd>${YK.mesgul || 0}</dd></div><div><dt>Hata ya da zaman aşımı</dt><dd>${YK.hata || 0}</dd></div></dl>
+      <p class="not">Kural tabanlı motor öğrencinin yazdığı cümleyi açıkça tanıyamadığında model, cümlenin karakterin hangi konusuna ya da bilgisine yöneldiğini ve iletişim türünü seçer. Karakterin yanıtını ve puanları motor belirler. Öğrencinin cümlesi yalnızca yorum için modele gönderilir ve kaydedilmez. Boş yuva bulunamazsa ya da model yedi saniye içinde yanıt vermezse görüşme motorla sürer. Destek Ayarlar bölümünden kapatılabilir.</p></section>
+    <section class="pn-kart pn-giris"><h2>Son yedi gün: olay hazırlama</h2>${kisi ? `<div class="pn-tablo"><table><thead><tr><th>Kullanıcı</th><th>İstek</th><th>Ortalama süre</th><th>Ortalama bekleme</th></tr></thead><tbody>${kisi}</tbody></table></div>` : '<p class="not">Son yedi günde istek yapılmadı.</p>'}
+    <p class="not">Her model sunucusunun aynı anda işleyeceği istek sayısı ODAK_LLM_ESZAMANLI ortam değişkeniyle ayarlanır ve llama.cpp sunucusunun -np değeriyle aynı olmalıdır. Sıradaki olay hazırlama isteğinin sahibi sıradaki yerini görür.</p></section>`;
 };
 
 /* ---------- Yönetim: ayarlar ---------- */
 const AYAR_ALAN = [
   ['Başvuru ve katılım', [['basvuru_acik', 'Öğretim elemanı başvuruları açık', 'bool'], ['ogretim_alanlari', 'Kurum e-posta alanları (başvuru doğrulaması)', 'liste', 'Virgülle ayırınız. Ör. sdu.edu.tr'], ['ogrenci_alanlari', 'Öğrenci e-posta alanları (derse katılım)', 'liste', 'Ör. ogr.sdu.edu.tr, sdu.edu.tr']]],
   ['Giriş ve güvenlik', [['kod_dakika', 'Giriş kodunun geçerlilik süresi (dakika)', 'sayi'], ['ilk_kod_saat', 'Onay iletisindeki ilk giriş kodunun geçerlilik süresi (saat)', 'sayi'], ['oturum_saat', 'Oturum süresi (saat)', 'sayi']]],
-  ['Kaynaklar', [['gunluk_llm_kota', 'Kişi başına günlük dil modeli isteği', 'sayi'], ['kullanici_depolama_mb', 'Kişi başına olay depolama alanı (MB)', 'sayi']]],
+  ['Kaynak sınırları', [['gunluk_llm_kota', 'Kişi başına günlük dil modeli isteği', 'sayi'], ['kullanici_depolama_mb', 'Kişi başına olay depolama alanı (MB)', 'sayi']]],
+  ['Görüşmelerde dil modeli', [['oyun_llm', 'Öğrencinin yazdığı cümleleri motor tanıyamadığında dil modeli yorumlasın', 'bool'], ['oyun_llm_misafir', 'Oturum açmadan örnek olayları deneyen ziyaretçiler de bu destekten yararlansın', 'bool']]],
   ['Paylaşım', [['herkese_acik_baglanti', 'Öğretim elemanları olayları bağlantıya sahip olan herkesle paylaşabilir (kapatılırsa yalnızca gizli bağlantı kullanılır)', 'bool']]],
   ['E-posta gönderim hızı', [['eposta_dakika', 'E-posta sunucusunun dakikada kabul ettiği ileti sayısı (giriş kodları dâhil)', 'sayi', 'Kurum e-posta sunucusunun sınırını aşmayınız. Exchange, oturum açarak gönderen bir hesaptan varsayılan olarak dakikada 5 ileti kabul eder.'],
     ['toplu_dakika', 'Toplu e-postanın dakikalık payı', 'sayi', 'Giriş kodları her zaman önce gönderilir; toplu e-posta yalnızca dakikada artan payı kullanır.'], ['toplu_gunluk', 'Toplu e-postanın günlük payı', 'sayi', 'Bu sayıyı aşan gönderim ertesi güne kendiliğinden devreder.']]],

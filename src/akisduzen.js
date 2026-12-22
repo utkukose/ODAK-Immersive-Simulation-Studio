@@ -131,7 +131,7 @@ function ciz() {
     const kartlar = gorunur.filter(k => turler.includes((k.tetik || {}).tur)).map(k => kartHtml(k, sorunlar[k.id])).join('');
     return `<section class="ak-serit" data-s="${id}"><h3>${esc(ad)}</h3>${kartlar || '<p class="not ak-bos-serit">Bu şeritte etkileşim yoktur.</p>'}</section>`;
   }).join('');
-  const bos = !l.length ? `<div class="ak-bos"><h3>Ortamı canlandırınız</h3><p>Etkileşimler; nesneleri, karakterleri ve zamanı birbirine bağlar. Öğrenci bir kanıtı yanlış kişiye gösterdiğinde, tehlikeli bir makineye yaklaştığında ya da görüşmenin ortasında telefon çaldığında ne olacağını burada tanımlarsınız. Öğrencinin görüşmesinde dil modeli kullanılmaz; bütün etkileşimler sizin onayınızla çalışır.</p>
+  const bos = !l.length ? `<div class="ak-bos"><h3>Ortamı canlandırınız</h3><p>Etkileşimler; nesneleri, karakterleri ve zamanı birbirine bağlar. Öğrenci bir kanıtı yanlış kişiye gösterdiğinde, tehlikeli bir makineye yaklaştığında ya da görüşmenin ortasında telefon çaldığında ne olacağını burada tanımlarsınız. Etkileşimleri dil modeli çalıştırmaz; bütün etkileşimler sizin onayınızla çalışır.</p>
     <div class="dugme-sira" style="justify-content:flex-start"><button type="button" class="d ana" data-ad="oner">Olaya göre öneri al</button>${modelVar ? '<button type="button" class="d" data-ad="yz-oner">Dil modeliyle öner</button>' : ''}<button type="button" class="d" data-ad="yeni">Boş etkileşim ekle</button></div></div>` : '';
   kap.innerHTML = `<div class="ak-ust">
       <div><h2>Etkileşim akışı</h2><p class="not">Kartlar tetik türüne göre şeritlere ayrılır. Bir etkileşimin sonucu başka bir etkileşimi başlatıyorsa aralarında çizgi görünür.</p></div>

@@ -85,7 +85,8 @@ const R = {
     ['#sag-ic', T('Olay sekmesi'), T('Bu sekmede olayın adı, türü, alanı, dili, kullanım biçimleri ve öğrencinin olaydaki konumu düzenlenir.')],
     ['', T('Brifing'), T('Brifing, öğrenciye olayın başında gösterilen metindir. Öğrencinin rolünü, ortamı ve görevini kısa ve açık biçimde yazınız; gizli bilgileri brifinge yazmayınız.')],
     ['', T('Pedagojik yaklaşım'), T('Yaklaşım seç düğmesi kaynaklarla desteklenen bir öğretim yaklaşımı uygular. Sihirbaz yaklaşımın adımlarını, brifing ekini, konuşma konularını ve etkileşim önerilerini olaya ekler; hangi öğelerin ekleneceğini tek tek seçebilirsiniz.')],
-    ['', T('Görevler ve değerlendirme'), T('Görevler öğrencinin oyunda gördüğü yapılacaklardır. Değerlendirme biçimi puanlı, görev temelli ya da yalnızca yansıtma olarak seçilebilir. Puan ağırlıkları bilgi, ipucu, iletişim ve uygulama bileşenlerinin toplam puandaki payını belirler.')]
+    ['', T('Görevler ve değerlendirme'), T('Görevler öğrencinin oyunda gördüğü yapılacaklardır. Değerlendirme biçimi puanlı, görev temelli ya da yalnızca yansıtma olarak seçilebilir. Puan ağırlıkları bilgi, ipucu, iletişim ve uygulama bileşenlerinin toplam puandaki payını belirler.')],
+    ['', T('Dil modeli desteği'), T('Görüşme sırasında bölümündeki Dil modeli desteği ayarı, öğrencinin yazdığı cümleleri kural tabanlı motor tanıyamadığında dil modelinin yorumlayıp yorumlamayacağını belirler. Model yalnızca cümlenin hangi konuya ya da bilgiye yöneldiğini ve iletişim türünü seçer; karakterin yanıtını ve puanları motor belirler. Yazılan her cümlede kullanılan destek daha isabetlidir, ancak yanıtları yavaşlatır.')]
   ]},
   'tasarla-test': {ad: T('Test'), adimlar: [
     ['#sag-ic', T('Metin provası'), T('Metin provasında bir karaktere öğrenci gibi yazarak tek tek cümleler denenir. Her cümlenin davranış kodları, güven ve gerginlik değişimi ve açılan bilgi hemen görünür.')],
@@ -105,6 +106,7 @@ const R = {
     ['#sahne', T('Ortamda dolaşma'), T('Masaüstünde W, A, S ve D tuşlarıyla yürüyünüz ve fareyi sürükleyerek bakınız. Telefonda ve tablette sol alttaki çubuğu kullanınız. Bir karakterle konuşmak ya da bir nesneyi incelemek için E tuşuna basınız ya da üzerine tıklayınız.')],
     ['#hud-ust', T('Üst bilgi'), T('Üst bölümde olayın adı, rolünüz, incelenen ipucu ve geçen süre yer alır. Tam ekran düğmesi görünümü genişletir.')],
     ['#sohbet', T('Görüşme paneli'), T('Bir karaktere yaklaştığınızda görüşme paneli açılır. Yazarak, mikrofonla ya da hazır cümleleri seçerek konuşabilirsiniz. Öneri iste düğmesi önce bir strateji ipucu, ardından örnek cümleler getirir; zorlandığınızda bu destek kendiliğinden de belirir. Güven ve gerginlik göstergeleri karakterin size ne ölçüde açıldığını gösterir.')],
+    ['#s-yorum', T('Dil modeli desteği'), T('Bu düğme görüşmede dil modeli desteğini açar ya da kapatır. Destek açıkken motorun tanıyamadığı cümleler dil modeliyle yorumlanır ve karakterin yanıtı birkaç saniye gecikebilir. Kapalıyken cümleleri yalnızca kural tabanlı motor yorumlar.')],
     ['#canta, #gorev-hud', T('Çanta ve görevler'), T('İncelediğiniz nesneler çantaya girer. Çantadaki bir nesneyi görüşme sırasında bir karaktere gösterebilirsiniz. Görevler listesi tamamlanması beklenen işleri gösterir.')],
     ['#b-bitir', T('Görüşmenin bitirilmesi'), T('Görüşmeyi bitir düğmesi oturumu kapatır ve rapor görünümüne geçer.')],
     ['#b-geri-oyun', T('Tasarıma dönüş'), T('Bu düğme denemeyi bırakıp Tasarla görünümüne döner.'), ogretim]
@@ -181,7 +183,9 @@ const R = {
     ['[data-pa="kr-ekle"]', T('Kurum ekleme'), T('Kurum ekle düğmesiyle ad, bağlantı ve logo girilir. Listede kutusu kurumun sayfada görünüp görünmeyeceğini, oklar ise sırasını belirler.')]
   ]},
   'panel-model': {ad: T('Dil modeli'), adimlar: [
-    ['.pn-ust', T('Dil modeli'), T('Bu bölüm senaryodan taslak ve diyalog üreten yerel modelin durumunu gösterir. Öğrencilerin görüşmelerinde dil modeli kullanılmaz; model yalnızca öğretim elemanlarının olay hazırlamasında çalışır.')]
+    ['.pn-ust', T('Dil modeli'), T('Bu bölüm, senaryodan taslak ve diyalog üreten, görüşmelerde de öğrencinin yazdığı cümleleri yorumlayan yerel modelin durumunu gösterir.')],
+    ['', T('Model sunucuları'), T('Tablo her model sunucusunun durumunu, çalışan istekleri ve yuva sayısını gösterir. Birden çok sunucu tanımlandığında istekler boş yuvası olan, en az yüklü sunucuya gider; yanıt vermeyen sunucu bir süre atlanır. Toplam yuva sayısı en az ikiyse bir yuva görüşme yorumlarına ayrılır.')],
+    ['', T('Görüşmelerde dil modeli desteği'), T('Bu bölüm günün görüşme yorumu isteklerini gösterir: Yanıtlanan istekler, boş yuva bulunamadığı için yanıtsız kalanlar ve zaman aşımına uğrayanlar. Yanıtsız kalan isteklerde görüşme kural tabanlı motorla sürer.')]
   ]},
   'panel-eposta': {ad: T('E-posta'), adimlar: [
     ['.pn-ust', T('E-posta'), T('Kayıtlı kullanıcılara duyuru e-postası gönderebilir ve sistemin gönderdiği iletileri izleyebilirsiniz.')],
@@ -189,7 +193,8 @@ const R = {
     ['[data-pa="eposta-dene"]', T('Sunucu denemesi'), T('Deneme iletisi gönder düğmesi e-posta sunucusu ayarlarının çalışıp çalışmadığını sınar.')]
   ]},
   'panel-ayarlar': {ad: T('Ayarlar'), adimlar: [
-    ['.pn-ust', T('Ayarlar'), T('Ayarlardaki değişiklikler kaydedildiği anda bütün kullanıcılar için geçerli olur ve denetim kaydına işlenir.')]
+    ['.pn-ust', T('Ayarlar'), T('Ayarlardaki değişiklikler kaydedildiği anda bütün kullanıcılar için geçerli olur ve denetim kaydına işlenir.')],
+    ['', T('Görüşmelerde dil modeli'), T('Bu bölümden görüşmelerde dil modeli desteği bütün olaylar için ya da yalnızca oturum açmamış ziyaretçiler için kapatılabilir. Destek kapatıldığında modelin bütün yuvaları olay hazırlamaya açılır.')]
   ]},
   'panel-denetim': {ad: T('Kayıtlar'), adimlar: [
     ['.pn-ust', T('Kayıtlar'), T('Girişler, başvuru kararları, rol ve ayar değişiklikleri, e-posta gönderimleri, silme ve yedekleme işlemleri değiştirilemez biçimde kaydedilir.')],

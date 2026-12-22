@@ -211,6 +211,8 @@ const DOLGU = {
   ja: new Set('はがをにでともへやかねよ'.split('')),
   hi: new Set(('का की के को में से पर है हैं था थी थे और या भी तो ही यह वह ये वे आप आपका आपकी आपके तुम मैं मेरा मेरी मुझे हम हमें क्या कि ने एक कुछ बहुत नहीं हो रहा रही रहे').split(' ').map(w => D.sade(w)))
 };
+/* Bütün dillerin dolgu sözcükleri: yazım hatası toleransı bu sözcüklere uygulanmaz (İngilizcede "does" ile "dose" eşleşmez) */
+D.dolguTum = new Set(Object.values(DOLGU).flatMap(x => [...x]));
 const GENEL_KOK = {
   tr: new Set(['yap', 'ol', 'et', 'ne', 'nel', 'neler', 'var', 'yok', 'nasil', 'kac', 'iste', 'bil', 'soyle', 'anlat', 'dusun', 'gel', 'git']),
   en: new Set(['make', 'get', 'know', 'think', 'say', 'want', 'happen', 'thing', 'tell', 'describ', 'explain', 'like', 'going']),

@@ -38,6 +38,8 @@ function yeniOturum() {
   O.surum = VS.st.vaka.zaman;
   O.aktif = null; O.basladi = false; O.bitti = false; O.tanisilan = new Set(); O.mesgul = false; O.destekGosterildi = false; sureUyari = false;
   O.iskele = null; clearTimeout(bekleId);
+  O.acilis = {}; O.yorumOzet = null;
+  if (VS.yorum) VS.yorum.sifirla();
   $('#s-akis').innerHTML = '';
   $('#sohbet').hidden = true;
   cantaCiz(); $('#bildirim').hidden = true; $('#altyazi').hidden = true;
@@ -116,6 +118,8 @@ function brifing() {
   $('#br-ogrenci').value = VS.st.ogrenciAdi || '';
   const P = VS.platformDuzelt(m.platform), AD = {masaustu: t('masaüstü bilgisayar'), mobil: t('telefon ve tablet'), vr: t('sanal gerçeklik gözlüğü')};
   O.platform = dokunmatik ? 'mobil' : 'masaustu';
+  /* Dil modeli desteği: öğrenci, yazdığı cümlelerin bir dil modeliyle yorumlanabileceğini görüşmeden önce öğrenir */
+  $('#br-yorum').hidden = !(VS.yorum && VS.yorum.sunulur(O.vaka) && O.vaka.karakterler.some(c => VS.etmenTuru(c) === 'muhatap') && (P.konusma[O.platform] || 'ikisi') !== 'oneri');
   $('#br-platform').innerHTML = [['masaustu', t('Masaüstü')], ['mobil', t('Telefon ve tablet')], ['vr', t('Sanal gerçeklik')]].filter(([k]) => P[k])
     .map(([k, a]) => `<span class="rozet ${k === P.onerilen ? 'acc' : 'duz'}">${esc(k === P.onerilen ? t('Önerilen: {ad}', {ad: a}) : a)}</span>`).join('');
   const izin = P[O.platform];
@@ -348,8 +352,11 @@ function konus(id) {
   oneriCiz();
   gosterDugme();
   if (O.akis) setTimeout(() => O.akis.olay('konus', {karakter: id}), yeni ? 1400 : 200);
+  if (VS.yorum && O.konusma !== 'oneri' && !O.vrAktif()) VS.yorum.isit(O, id);
+  yorumDugme();
   if (yeni) {
     const satir = O.motor.tanis(id);
+    (O.acilis = O.acilis || {})[id] = satir.filter(s => s.tur !== 'beden').map(s => s.metin).join(' ');
     setTimeout(gorevCiz, 0);
     O.mesgul = true;
     (async () => {
@@ -444,12 +451,17 @@ function balon(tur, metin, kim) {
   a.scrollTop = a.scrollHeight;
   return d;
 }
-async function satirGoster(s, gecikme) {
-  const a = $('#s-akis');
-  const yz = document.createElement('div'); yz.className = 'yaziyor'; yz.innerHTML = '<i></i><i></i><i></i>';
-  if (s.tur !== 'beden') { a.appendChild(yz); a.scrollTop = a.scrollHeight; }
-  await bekle(s.tur === 'beden' ? 250 : Math.min(1700, gecikme + s.metin.length * 14));
-  yz.remove();
+function yaziyorGoster() {
+  const a = $('#s-akis'), yz = document.createElement('div');
+  yz.className = 'yaziyor'; yz.innerHTML = '<i></i><i></i><i></i>';
+  a.appendChild(yz); a.scrollTop = a.scrollHeight;
+  return yz;
+}
+/* onceden: yanıttan önce zaten beklenen süre (dil modelinin yorumu); yazıyor göstergesi bu süre kadar kısalır */
+async function satirGoster(s, gecikme, onceden = 0) {
+  const yz = s.tur !== 'beden' ? yaziyorGoster() : null;
+  await bekle(s.tur === 'beden' ? 250 : Math.max(150, Math.min(1700, gecikme + s.metin.length * 14) - onceden));
+  if (yz) yz.remove();
   const c = karakter(s.kim);
   const ad = s.tur === 'araya' || s.kim !== O.aktif ? (c ? c.ad : '') : '';
   balon(s.tur, s.metin, ad);
@@ -457,6 +469,18 @@ async function satirGoster(s, gecikme) {
     W.konusuyor(s.kim, Math.max(1.2, s.metin.split(/\s+/).length * 0.33));
     if (O.ses) seslendir(s.metin, c);
   }
+}
+/* Dil modeline bağlam olarak verilen son satırlar: karakterin karşılaması, öğrencinin cümleleri ve karakterin yanıtları */
+function yorumGecmis(id) {
+  const l = [];
+  if (O.acilis && O.acilis[id]) l.push({kim: 'kar', metin: O.acilis[id]});
+  for (const k of O.motor.kayit) {
+    if (k.kime !== id || k.eylem) continue;
+    l.push({kim: 'ogr', metin: k.metin});
+    const y = (k.satirlar || []).filter(s => s.kim === id && s.tur === 'soz').map(s => s.metin).join(' ');
+    if (y) l.push({kim: 'kar', metin: y});
+  }
+  return l.slice(-4);
 }
 async function gonder(metin, ek = '', niyet = null, oneri = false) {
   metin = String(metin || '').trim();
@@ -475,14 +499,27 @@ async function gonder(metin, ek = '', niyet = null, oneri = false) {
   destekKontrol(metin);
   O.mesgul = true;
   const id = O.aktif;
+  /* Dil modeli desteği: yazılan cümleyi motor tanıyamadığında (ya da öğretim elemanı istediyse her yazılan cümlede) dil modeli cümlenin
+     yöneldiği konu, bilgi ya da hazır cümleyle iletişim türünü seçer; yanıtı ve puanları motor belirler. Model yanıt vermezse motor sürdürür. */
+  let yorum = null, beklendi = 0;
+  if (!niyet && !oneri && !ek && VS.yorum && VS.yorum.etkin(O.vaka)) {
+    const tn = O.motor.tani(id, metin);
+    if (VS.yorum.kip(O.vaka) === 'her' ? !['kisa', 'yazi', 'tekrar'].includes(tn.neden) : !tn.emin) {
+      const yz = yaziyorGoster(), t0 = performance.now();
+      const y = await VS.yorum.iste(O, id, metin, tn, yorumGecmis(id));
+      beklendi = performance.now() - t0;
+      yz.remove();
+      if (y) { niyet = y.niyet || null; yorum = y.yorum; }
+    }
+  }
   const once = acikBilgiler(), konuOnce = Object.keys((O.motor.d[id] || {}).konuVer || {}).length;
-  const r = O.motor.isle(id, ek ? metin + ' ' + ek : metin, niyet);
+  const r = O.motor.isle(id, ek ? metin + ' ' + ek : metin, niyet, yorum);
   r.metin = metin;
   if (oneri) r.oneri = true;
   /* Yazılan cümle bir hazır cümleye benzetildiyse o cümle de söylenmiş sayılır ve öneri listesinden çıkar */
   if (r.benzer && r.benzer.metin) { const kul = O.motor._kullanilan = O.motor._kullanilan || {}; (kul[id] = kul[id] || new Set()).add(r.benzer.metin); }
   iskeleIsle(id, r, oneri, Object.keys((O.motor.d[id] || {}).konuVer || {}).length > konuOnce);
-  for (const s of r.satirlar) await satirGoster(s, 450);
+  for (const [i, s] of r.satirlar.entries()) await satirGoster(s, 450, i ? 0 : beklendi);
   O.vaka.karakterler.forEach(k => ruhGuncelle(k.id));
   O.motor.degisenAl();
   O.mesgul = false;
@@ -820,6 +857,25 @@ VS.cap.tts.then(t => {
   if (t) { ttsY = t; $('#s-ses').hidden = false; }
   else if (!VS.icerde && 'speechSynthesis' in window) $('#s-ses').hidden = false;
 });
+/* Dil modeli desteği düğmesi: olayda destek açıksa ve model erişilebilirse görünür; öğrenci desteği kapatabilir */
+function yorumDugme() {
+  const d = $('#s-yorum');
+  if (!d) return;
+  const var_ = !!(VS.yorum && VS.yorum.sunulur(O.vaka)) && O.konusma !== 'oneri' && !O.vrAktif();
+  d.hidden = !var_;
+  if (!var_) return;
+  const acik = !VS.yorum.ogrenciKapatti();
+  d.setAttribute('aria-pressed', String(acik));
+  d.classList.toggle('ana', acik);
+  d.title = t(acik ? 'Dil modeli desteği açık' : 'Dil modeli desteği kapalı');
+}
+O.yorumDugme = yorumDugme;
+$('#s-yorum').onclick = () => {
+  const acik = VS.yorum.ogrenciKapatti();
+  VS.yorum.ogrenciAyar(acik);
+  yorumDugme();
+  VS.tost(t(acik ? 'Yazdığınız cümleler gerektiğinde dil modeliyle yorumlanacak.' : 'Dil modeli desteği kapatıldı. Yazdığınız cümleleri yalnızca kural tabanlı motor yorumlayacak.'), 3200);
+};
 $('#s-ses').onclick = () => {
   O.ses = !O.ses;
   $('#s-ses').setAttribute('aria-pressed', String(O.ses));
@@ -1018,7 +1074,8 @@ O.bitir = () => {
   if (O.basladi) hedefGecmis(r.yaklasim);
   if (O.akis) O.akis.durdur();
   VS.st.sonRapor = {r, vaka: O.vaka, ogrenci: VS.st.ogrenciAdi, tarih: Date.now(), sure: O.basladi ? Date.now() - O.baslaZaman : 0,
-    akis: O.akis ? O.akis.ozet() : null, sonuc: O.sonuc || '', platform: O.platform || 'masaustu', oneri: oneriOzeti()};
+    akis: O.akis ? O.akis.ozet() : null, sonuc: O.sonuc || '', platform: O.platform || 'masaustu', oneri: oneriOzeti(),
+    yorum: O.yorumOzet && O.yorumOzet.istek ? Object.assign({}, O.yorumOzet) : null};
   if ((VS.st.odev || VS.st.acikOlay || VS.st.paylasim) && VS.sunucu) VS.sunucu.sonucGonder(VS.st.sonRapor);
   if (VS.scorm && VS.scorm.etkin) VS.scorm.bitir(VS.st.sonRapor);
   VS.modSec('rapor');
