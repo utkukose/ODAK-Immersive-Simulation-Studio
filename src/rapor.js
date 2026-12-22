@@ -63,6 +63,9 @@ function icerik(R, canli) {
   const akisKart = A && A.kayit && A.kayit.length ? `<section class="r-kart"><h2>${esc(t('Olay akışı'))}</h2><ol class="akis-zaman">${A.kayit.map(k => `<li><time>${dk(k.sn)}</time><span>${esc(k.ad)}</span></li>`).join('')}</ol></section>` : '';
   const adimToplam = A && A.adimlar ? A.adimlar.reduce((a, x) => a + x.puan, 0) : 0;
   const adimKart = A && A.adimlar && A.adimlar.length ? `<section class="r-kart"><h2>${esc(t('Kritik adımlar'))}</h2>${A.adimlar.map(x => `<div class="durum"><div><b style="font-weight:500">${esc(x.ad)}</b><br><small style="color:var(--soft)">${dk(x.sn)}</small></div><span class="rozet ${x.puan >= 0 ? 'iyi' : 'kotu'}">${esc(t('{n} puan', {n: (x.puan > 0 ? '+' : '') + x.puan}))}</span></div>`).join('')}<p class="not" style="margin:8px 0 0">${esc(t('Kritik adımların toplamı: {n} puan. Bu puan toplam puana eklenmez; öğretim elemanının değerlendirmesine bilgi olarak sunulur.', {n: (adimToplam > 0 ? '+' : '') + adimToplam}))}</p></section>` : '';
+  /* Çözüm odakları: olaya özgü ulaşılması gereken noktalar ve iyi bir çözümün tarifi */
+  const CZ = r.cozum;
+  const cozumKart = CZ && CZ.odaklar && CZ.odaklar.length ? `<section class="r-kart r-cozum" style="margin-bottom:12px"><h2>${esc(t('Çözüm odakları'))}</h2>${CZ.ozet ? `<p style="margin-top:0">${esc(CZ.ozet)}</p>` : ''}${CZ.odaklar.map(o => `<div class="durum"><div><b style="font-weight:500">${esc(o.ad)}</b>${o.tamam === false && o.yol ? `<br><small style="color:var(--soft)">${esc(o.yol)}</small>` : ''}</div>${o.tamam === null ? '' : `<span class="rozet ${o.tamam ? 'iyi' : 'kotu'}">${esc(t(o.tamam ? 'ulaşıldı' : 'ulaşılmadı'))}</span>`}</div>`).join('')}${CZ.iyi ? `<p class="not" style="margin:10px 0 0"><b style="font-weight:500;color:var(--ink)">${esc(t('İyi bir çözüm'))}:</b> ${esc(CZ.iyi)}</p>` : ''}</section>` : '';
   const sonucKart = R.sonuc ? `<section class="r-kart" style="margin-bottom:12px"><h2>${esc(t('Olayın sonucu'))}</h2><p>${esc(R.sonuc)}</p></section>` : '';
   const tile = (ad, d, alt, ana) => `<div class="puan${ana ? ' ana' : ''}"><span>${esc(ad)}</span><b>${d}</b>${alt}</div>`;
   const cub = x => `<div class="cubuk"><i style="width:${x}%"></i></div>`;
@@ -116,6 +119,7 @@ function icerik(R, canli) {
     ${canli ? `<div class="dugme-sira" style="margin:0">${VS.st.ogrenci || VS.misafir() ? '' : `<button class="d" data-r="tasarla">${esc(t('Tasarıma dön'))}</button>`}<button class="d" data-r="json">${esc(t('Verileri indir (.json)'))}</button><button class="d" data-r="html">${esc(t('Raporu indir (.html)'))}</button><button class="d ana" data-r="yeniden">${esc(t('Yeniden oyna'))}</button></div>` : ''}</div>
     ${tiles ? `<div class="puanlar">${tiles}</div>` : ''}
     <p class="not" style="margin:-4px 0 14px">${esc(aciklama)}</p>
+    ${cozumKart}
     <div class="r-izgara">
       ${seriler.length || muhatapVar ? `<section class="r-kart"><h2>${esc(t('Güven ve gerginlik'))}</h2><div class="lejant"><span><i style="background:var(--s1)"></i>${esc(t('Güven'))}</span><span><i style="background:var(--s2)"></i>${esc(t('Gerginlik (kesikli)'))}</span></div>${grafikler}</section>` : ''}
       <section class="r-kart"><h2>${esc(t('Öneriler'))}</h2>${oneri}</section>

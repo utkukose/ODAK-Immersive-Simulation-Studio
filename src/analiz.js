@@ -211,6 +211,7 @@ VS.raporNesnesi = R => {
     ogrenci: R.ogrenci || '', tarih: new Date(R.tarih).toISOString(), sureSn: Math.round(R.sure / 1000),
     yaklasim: r.yaklasim ? Object.assign({}, r.yaklasim, {sorular: ((R.vaka.meta && R.vaka.meta.yaklasim) || {}).sorular || []}) : null,
     puan: r.puan, akis: R.akis || null, sonuc: R.sonuc || '', platform: R.platform || '', iletisimParcalari: r.parca, davranislar: r.say, bilgiler: r.bilgiler, ipuclari: r.ipuc, oneriler: r.oneriler,
+    cozum: r.cozum ? {ozet: r.cozum.ozet, odaklar: r.cozum.odaklar.map(o => ({ad: o.ad, ulasildi: o.tamam}))} : null,
     gecmis: Object.fromEntries(Object.entries(r.gecmis).map(([id, g]) => [g.ad, g.veri])),
     dokum: r.kayit.map(k => ({tur: k.sira, saniye: Math.round(k.zaman / 1000), kime: adlar[k.kime], soylenen: k.metin, davranislar: k.kod, guvenDegisimi: k.dg, gerginlikDegisimi: k.dr,
       yanit: k.satirlar.map(s => ({kim: adlar[s.kim], tur: s.tur, metin: s.metin})), acilanBilgi: k.acilan, eslesme: k.eslesme || '', eylem: !!k.eylem}))

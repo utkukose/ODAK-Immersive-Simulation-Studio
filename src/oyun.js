@@ -213,7 +213,10 @@ W.vrSecim = (i, metin) => {
   }
   { const nid = (O.sonOneriler || [])[i] && O.sonOneriler[i].goster; if (nid) { nesneGoster(nid); return; } }
   const s = (O.sonOneriler || [])[i];
-  if (s) gonder(s.metin, s.ek);
+  if (!s) return;
+  const kul = O.motor._kullanilan = O.motor._kullanilan || {};
+  (kul[O.aktif] = kul[O.aktif] || new Set()).add(s.metin);
+  gonder(s.metin, s.ek, s.niyet);
 };
 W.vrBitti = () => { O.vrMod = null; };
 
@@ -342,6 +345,10 @@ function konus(id) {
       for (const s of satir) await satirGoster(s, 500);
       O.mesgul = false;
       vrYenile(satir.length ? satir[satir.length - 1].metin : '');
+      /* Karşılama sürerken seçilen ya da yazılan cümle karşılama bitince gönderilir */
+      const sonraki = O.sira && O.sira.shift();
+      if (sonraki && sonraki[2] === O.aktif && !O.bitti) gonder(sonraki[0], sonraki[1], sonraki[3]);
+      else { if (O.sira) O.sira.length = 0; if (O.aktif === id) oneriCiz(); }
     })();
   } else {
     balon('sistem', t('{ad} ile görüşme sürmektedir.', {ad: c.ad}));
@@ -440,12 +447,12 @@ async function satirGoster(s, gecikme) {
     if (O.ses) seslendir(s.metin, c);
   }
 }
-async function gonder(metin, ek = '') {
+async function gonder(metin, ek = '', niyet = null) {
   metin = String(metin || '').trim();
   if (!metin || !O.aktif || O.bitti) return;
   if (O.mesgul) {
     /* Karakter yanıt verirken yazılan cümle sıraya alınır ve yanıt bitince gönderilir */
-    (O.sira = O.sira || []).push([metin, ek, O.aktif]);
+    (O.sira = O.sira || []).push([metin, ek, O.aktif, niyet]);
     const g0 = $('#s-girdi'); g0.value = ''; boyutla();
     return;
   }
@@ -458,7 +465,7 @@ async function gonder(metin, ek = '') {
   O.mesgul = true;
   const id = O.aktif;
   const once = acikBilgiler();
-  const r = O.motor.isle(id, ek ? metin + ' ' + ek : metin);
+  const r = O.motor.isle(id, ek ? metin + ' ' + ek : metin, niyet);
   r.metin = metin;
   for (const s of r.satirlar) await satirGoster(s, 450);
   O.vaka.karakterler.forEach(k => ruhGuncelle(k.id));
@@ -474,7 +481,7 @@ async function gonder(metin, ek = '') {
   oneriCiz();
   vrYenile(r.satirlar.filter(s => s.tur !== 'beden').map(s => s.metin).join(' '));
   const sonraki = O.sira && O.sira.shift();
-  if (sonraki && sonraki[2] === O.aktif && !O.bitti) gonder(sonraki[0], sonraki[1]);
+  if (sonraki && sonraki[2] === O.aktif && !O.bitti) gonder(sonraki[0], sonraki[1], sonraki[3]);
   else if (O.sira) O.sira.length = 0;
 }
 function boyutla() { const g = $('#s-girdi'); g.style.height = 'auto'; g.style.height = Math.min(132, g.scrollHeight + 2) + 'px'; }
@@ -498,9 +505,35 @@ document.addEventListener('keydown', e => {
 });
 
 /* ---------- Hazır cümle önerileri: olayın dilinde kurulur ---------- */
+/* Olaya özgü cümleler konuşmanın durumuna göre süzülür: selam bir kez, açılmış bilginin sorusu gösterilmez,
+   ipucuna dayanan cümle ipucu bulununca, özet ve plan cümleleri ilgili bilgi açılınca görünür; kullanılan cümle listeden çıkar */
+function ozelOneriler(c, D) {
+  const kul = (O.motor._kullanilan = O.motor._kullanilan || {})[c.id] || new Set();
+  const konusuldu = x => Object.keys(D.konuVer || {}).some(k => k.startsWith(x + ':'));
+  const ust = [], orta = [], neg = [], kap = [];
+  for (const s of c.cumleler) {
+    const metin = String((s && s.metin) || '').trim();
+    if (!metin || kul.has(metin)) continue;
+    const n = s.ipucu ? nesne(s.ipucu) : null, b = s.bilgi ? (c.bilgiler || []).find(x => x.id === s.bilgi) : null, k = s.konu ? (c.konular || []).find(x => x.id === s.konu) : null;
+    /* Olay sonradan düzenlenip dayandığı bilgi, konu ya da ipucu kaldırılmışsa cümle önerilmez */
+    const sonra = VS.cumleSonra(s);
+    if ((s.ipucu && !n) || (s.bilgi && !b) || (s.konu && !k) || sonra.some(x => !(c.bilgiler || []).some(y => y.id === x))) continue;
+    if (s.tur === 'selam' && D.selam) continue;
+    if (s.bilgi && D.acilan[s.bilgi]) continue;
+    if (s.ipucu && !O.motor.ipucu[s.ipucu]) continue;
+    if (sonra.some(x => !D.acilan[x])) continue;
+    if (s.konu && konusuldu(s.konu)) continue;
+    /* Gizli ek, ipucuna yapılan atfın tanınması içindir; hedeflenen bilgi ya da konu, cümlenin amacı (niyet) ile iletilir */
+    const ek = s.ek !== undefined ? String(s.ek) : (n && n.ipucu ? ilk(n.ipucu.anahtar) : '');
+    const o = {metin, ek, niyet: VS.cumleNiyeti(s), olumsuz: !!s.olumsuz, kapanis: !!s.kapanis || s.tur === 'kapanis'};
+    (o.olumsuz ? neg : o.kapanis ? kap : (s.tur === 'selam' || s.ipucu || sonra.length) ? ust : orta).push(o);
+  }
+  return [...ust, ...orta].slice(0, 7).concat(neg.slice(0, 2), kap.slice(0, 1));
+}
 function oneriler(id) {
   const c = karakter(id), D = O.motor.d[id];
   if (!c) return [];
+  if (Array.isArray(c.cumleler) && c.cumleler.length) return ozelOneriler(c, D);
   const sen = c.uslup === 'genc', f = (a, b) => t(sen ? a : b);
   const d = dil(), rol0 = O.vaka.meta.ogrenciRolu || VS.varsayilanRol(d), rol = d === 'de' ? rol0 : rol0.toLocaleLowerCase(yerel());
   const l = [];
@@ -541,12 +574,18 @@ function oneriCiz() {
   const l = oneriler(O.aktif);
   O.sonOneriler = l;
   kap.innerHTML = l.map((s, i) => `<button type="button" data-i="${i}" title="${esc(s.metin)}">${esc(s.metin)}</button>`).join('');
+  kap.classList.remove('bekle');
   kap.hidden = false;
 }
 $('#s-oneri').addEventListener('click', e => {
   const b = e.target.closest('button[data-i]');
   const s = b && (O.sonOneriler || [])[Number(b.dataset.i)];
-  if (s) gonder(s.metin, s.ek);
+  if (!s) return;
+  const kul = O.motor._kullanilan = O.motor._kullanilan || {};
+  (kul[O.aktif] = kul[O.aktif] || new Set()).add(s.metin);
+  /* Karakter yanıt verirken öneriler beklemeye alınır; yanıt bitince güncel liste çizilir */
+  $('#s-oneri').classList.add('bekle');
+  gonder(s.metin, s.ek, s.niyet);
 });
 function vrYenile(metin) {
   if (!O.vrAktif() || !O.aktif) return;

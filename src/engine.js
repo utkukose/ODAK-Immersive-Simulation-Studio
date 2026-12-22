@@ -16,7 +16,8 @@ const sinirla = v => Math.max(0, Math.min(100, Math.round(v)));
    Türkçede sözcük sonundaki p, ç, t, k ek alınca yumuşayabilir (kitap → kitabı). */
 const sade = s => (VS.dil ? VS.dil.sade(s) : kucuk(s));
 const YUMUSA = {p: ['b'], c: ['c'], t: ['d'], k: ['g']};
-function varyant(k, dil = 'tr') {
+/* es: eş anlamlılar eklensin mi (teknik terim listesinde eklenmez; "Gefährdungsbeurteilung" gibi bir terimin eş anlamlısı günlük bir sözcük olabilir) */
+function varyant(k, dil = 'tr', es = true) {
   const w = sade(k).trim();
   if (!w) return [];
   const b = w.length > 5 ? w.slice(0, 5) : w;
@@ -24,14 +25,14 @@ function varyant(k, dil = 'tr') {
   const s = b[b.length - 1];
   /* Tek heceli kısa köklerde yumuşama yapılmaz ("hap" → "hapı"); "hab" gibi bir varyant "haber" ile karışır */
   if (dil === 'tr' && w.length <= 5 && YUMUSA[s] && b.length >= 4) YUMUSA[s].forEach(x => { const y = b.slice(0, -1) + x; if (!v.includes(y)) v.push(y); });
-  if (VS.dil) for (const e of VS.dil.esAnlam(w, dil)) if (!v.includes(e)) v.push(e);
+  if (VS.dil && es) for (const e of VS.dil.esAnlam(w, dil)) if (!v.includes(e)) v.push(e);
   return v;
 }
 /* "ilaç, ağrı kesici" → her ifade için sözcük kökleri listesi */
-function anahtarlar(str, dil = 'tr') {
+function anahtarlar(str, dil = 'tr', es = true) {
   const arr = Array.isArray(str) ? str : String(str || '').split(',');
   /* Kesme işareti ve kısa çizgi, öğrencinin metninde olduğu gibi sözcük ayırıcı sayılır ("s'est-il" → "s", "est", "il") */
-  return arr.map(s => s.trim()).filter(Boolean).map(p => p.split(/[\s’‘'`´ʼ"“”\-]+/).map(w => varyant(w, dil)).filter(v => v.length)).filter(p => p.length);
+  return arr.map(s => s.trim()).filter(Boolean).map(p => p.split(/[\s’‘'`´ʼ"“”\-]+/).map(w => varyant(w, dil, es)).filter(v => v.length)).filter(p => p.length);
 }
 /* İfadenin bütün sözcükleri metinde geçiyorsa eşleşme sayılır; çok sözcüklü ifade daha yüksek puan alır */
 /* Yazım hatası toleransı: beş harfli kalıplarda bir düzeltme; dört harflide yalnızca içten bir harf eksikliği ("ilç" → "ilaç") */
@@ -53,6 +54,17 @@ function eslestir(tk, keys) {
     if (ok) { n++; puan += ph.length; hits.push(ph.map(vs => vs[0]).join(' ')); }
   }
   return {n, puan, hits};
+}
+/* Teknik terim listesi eş anlamlı ve yazım hatası toleransı olmadan, uzun bir kökle aranır:
+   "consignation" terimi "conseiller" ile, "Entscheidungsbalance" terimi "Entscheidung" ile, "psikososyal" terimi "psikolojik" ile eşleşmez */
+function jargonAnahtar(str) {
+  return String(str || '').split(',').map(x => x.trim()).filter(Boolean)
+    .map(p => p.split(/[\s’‘'`´ʼ"“”\-]+/).map(w => { const x = sade(w).trim(); return x.length <= 7 ? x : x.slice(0, Math.max(7, x.length - 3)); }).filter(Boolean)).filter(p => p.length);
+}
+function jargonBul(tk, keys) {
+  const ts = tk.map(sade);
+  for (const ph of keys) if (ph.every(v => ts.some(t => CJK.test(v) ? t.includes(v) : v.length <= 2 ? t === v : t.startsWith(v)))) return ph.join(' ');
+  return '';
 }
 VS.anahtarlar = anahtarlar;
 VS.eslestir = eslestir;
@@ -303,7 +315,13 @@ function kodla(metin, ctx) {
   const soru = isaret > 0 || miSay > 0 || !!acik || !!kapali;
 
   /* İngilizce ve İspanyolcada vedalaşma kalıbının içindeki selam sözcüğü ("que tenga un buen día") selam sayılmaz */
-  const s = bul(L.selam), kp = dil !== 'tr' && s ? bul(L.kapanis) : null;
+  /* Kısa selam kalıpları ("hi", "hey") yalnızca tam sözcük olarak sayılır: "his", "him", "history" selam değildir */
+  const tamBas = p => {
+    if (P.bitisik || p.length > 3) return bas(p);
+    for (let i = nn.indexOf(' ' + p); i >= 0; i = nn.indexOf(' ' + p, i + 1)) { const c = nn[i + 1 + p.length]; if (!c || !/[\p{L}\p{N}]/u.test(c)) return true; }
+    return false;
+  };
+  const s = L.selam.find(tamBas), kp = dil !== 'tr' && s ? bul(L.kapanis) : null;
   if (s && !(kp && kp.includes(s))) ekle('selam', s);
   if (ctx && ctx.rolKeys && ctx.rolKeys.length && P.kendini(tk, n) && eslestir(tk, ctx.rolKeys).n) ekle('selam', td('kendini tanıtma'));
   const i = bul(L.izin); if (i) ekle('izin', i);
@@ -324,7 +342,11 @@ function kodla(metin, ctx) {
   const tvRe = P.tavsiye(tk, n);
   const tv = bul(L.tavsiye);
   if (tvRe || (tv && !soru)) ekle('tavsiye', tvRe || tv);
-  if (ctx && ctx.jargon && ctx.jargon.length) { const j = eslestir(tk, ctx.jargon); if (j.n) ekle('jargon', j.hits[0]); }
+  if (ctx && ctx.jargon && ctx.jargon.length) {
+    /* Öğrencinin kendi rol adı (ör. "psikolojik danışman", "Sicherheitsingenieur") teknik terim sayılmaz */
+    const tj = ctx.rolYalin && ctx.rolYalin.length ? tk.filter(x => CJK.test(x) || !eslestir([x], ctx.rolYalin).n) : tk;
+    const j = jargonBul(tj, ctx.jargon); if (j) ekle('jargon', j);
+  }
   const uzunluk = P.uzunluk ? P.uzunluk(n, tk) : tk.length;
   if (uzunluk > 45) ekle('uzun', td('{n} sözcük', {n: uzunluk}));
   return {kod: [...kod], kanit, tk, n, soru};
@@ -350,7 +372,7 @@ class Motor {
     const rol = String(s.meta.ogrenciRolu || '').split(/\s+/).filter(w => w.length > 3).join(',');
     /* Olayın dili: sözlükler, yanıt bankası ve rapor metinleri bu dilde çalışır */
     const dil = this.dil = VS.olayDili ? VS.olayDili(s) : ((s.meta && PAKET[s.meta.dil]) ? s.meta.dil : 'tr');
-    this.ctx = {dil, rolKeys: anahtarlar(rol, dil), jargon: anahtarlar(s.meta.jargon || '', dil)};
+    this.ctx = {dil, rolKeys: anahtarlar(rol, dil), rolYalin: anahtarlar(rol, dil, false), jargon: jargonAnahtar(s.meta.jargon)};
     this.ipuclari = (s.nesneler || []).filter(n => n.ipucu && n.ipucu.acik).map(n => ({id: n.id, ad: n.ipucu.baslik || n.ad || (VS.tur(n.tip) || {}).ad, _k: anahtarlar(n.ipucu.anahtar, dil)}));
     for (const kar of s.karakterler || []) {
       const ks = kar.kisilik || {};
@@ -378,6 +400,17 @@ class Motor {
     return l[i];
   }
   banka(kat, id) {
+    /* Karaktere özgü tepki varsa genel bankanın önüne geçer; bant eki olmayan anahtar da denenir (empati_1 yoksa empati) */
+    const kt = this.k[id] && this.k[id].ref && this.k[id].ref.tepkiler;
+    if (kt) {
+      const o = kt[kat] !== undefined ? kt[kat] : kt[kat === 'selam_konuk' ? 'selam' : kat.replace(/_\d$/, '')];
+      const l = (Array.isArray(o) ? o : String(o || '').split('\n')).map(x => String(x).trim()).filter(Boolean);
+      if (l.length) {
+        const anahtar = id + ':' + kat, i = this.say[anahtar] || 0;
+        this.say[anahtar] = i + 1;
+        return l[i % l.length];
+      }
+    }
     const B = (VS.BANKALAR && VS.BANKALAR[this.dil]) || VS.BANKA;
     const b = B[kat] || VS.BANKA[kat];
     if (!b) return '';
@@ -569,7 +602,8 @@ class Motor {
     const D = this.d[id];
     return this.k[id].bilgi.find(b => b.ima && !D.acilan[b.id] && !D.ima[b.id] && D.guven >= this.esik(b, atif) - 20);
   }
-  isle(id, metin) {
+  /* niyet: olaya özgü hazır cümlenin amacı ({bilgi, konu}); verildiğinde eşleşme anahtar sözcüklere değil bu amaca göre yapılır */
+  isle(id, metin, niyet) {
     if (!this.k[id] || this.tur[id] !== 'muhatap') return null;
     const K = this.k[id], D = this.d[id], kar = K.ref, ham = String(metin || '');
     const g0 = D.guven, r0 = D.gerginlik;
@@ -577,9 +611,15 @@ class Motor {
     const kod = new Set(c.kod);
     /* Meslektaş karakterler (hekim, hemşire, öğretim üyesi) teknik terimlere olumsuz tepki vermez */
     if (kar.meslektas) kod.delete('jargon');
+    /* Plan önerisi olarak seçilen hazır cümle, kibar bir soru biçiminde kurulmuş olsa da öneri sayılır */
+    if (niyet && niyet.tur === 'plan') { ['acik_soru', 'kapali_soru', 'coklu_soru', 'izin'].forEach(x => kod.delete(x)); kod.add('tavsiye'); }
+    /* Haber verme ya da açıklama olarak seçilen hazır cümle öneri sayılmaz */
+    if (niyet && niyet.tur === 'aciklama') kod.delete('tavsiye');
     if (kod.has('tavsiye') && D.guven < 50) { kod.delete('tavsiye'); kod.add('erken_tavsiye'); }
     if (kod.has('selam') && D.selam) kod.delete('selam');
     const yeniSelam = kod.has('selam');
+    /* Görüşmenin başındaki "geldiğiniz için teşekkürler" bir karşılamadır, vedalaşma sayılmaz */
+    if (yeniSelam) kod.delete('kapanis');
     if (kod.has('kapali_soru')) { D.kapaliSeri++; if (D.kapaliSeri >= 3) kod.add('seri_kapali'); }
     else if (c.soru || kod.has('empati')) D.kapaliSeri = 0;
     if (c.n && c.n === D.son) kod.add('tekrar');
@@ -595,7 +635,7 @@ class Motor {
     let konu = null, kp = 0;
     for (const t of K.konu) { const m = eslestir(c.tk, t._k); if (m.puan > kp) { konu = t; kp = m.puan; } }
     /* Anahtar sözcük tutmadığında, öğretim elemanının yazdığı örnek sorulara benzerlik denenir */
-    if (!bilgi && !konu && VS.dil && c.soru !== false) {
+    if (!niyet && !bilgi && !konu && VS.dil && c.soru !== false) {
       const vek = VS.dil.vektor(metin, this.dil);
       let eb = 0, ek = 0;
       for (const b of K.bilgi) { const x = b._o.length ? VS.dil.enBenzer(vek, b._o) : 0; if (x > eb) { eb = x; if (x >= 0.5) { bilgi = b; bp = 1; } } }
@@ -604,6 +644,11 @@ class Motor {
       if (bilgi || konu) c.benzerlik = Math.max(eb, ek);
     }
     if (bilgi && konu && kp > bp) bilgi = null;
+    /* Hazır cümle seçildiğinde yalnızca hedeflediği bilgi ya da konu ele alınır; hedefi olmayan cümle (selam, empati, özet, plan) başka bir bilgiyi açmaz */
+    if (niyet) {
+      const nb = niyet.bilgi ? K.bilgi.find(b => b.id === niyet.bilgi) : null, nk = niyet.konu ? K.konu.find(t => t.id === niyet.konu) : null;
+      bilgi = nb || null; konu = nb ? null : nk || null;
+    }
 
     const ks = kar.kisilik || {};
     const has = Number(ks.hassasiyet ?? 1), sav = Number(ks.savunma ?? 1);
@@ -624,12 +669,17 @@ class Motor {
 
     const sat = [];
     const soz = t => { if (t) sat.push({kim: id, metin: t, tur: 'soz'}); };
-    const destek = !c.soru && (kod.has('empati') || kod.has('onay') || kod.has('ozet'));
-    const destekYanit = () => soz(kod.has('empati') ? this.banka('empati_' + this.bant(id), id) : kod.has('onay') ? this.banka('onay', id) : this.banka('ozet', id));
+    /* Açılmış bilgiye ya da konuşulmuş konuya değinen destekleyici ifade ve öneri, bilginin yinelenmesiyle değil, ifadenin kendisine verilen yanıtla karşılanır */
+    const destek = !c.soru && ['empati', 'onay', 'ozet', 'tavsiye', 'erken_tavsiye'].some(x => kod.has(x));
+    const destekYanit = () => soz(kod.has('empati') ? this.banka('empati_' + this.bant(id), id) : kod.has('onay') ? this.banka('onay', id) : kod.has('ozet') ? this.banka('ozet', id)
+      : this.banka(kod.has('erken_tavsiye') ? 'tavsiye_erken' : 'tavsiye', id));
     const genel = () => soz(kod.has('kapali_soru') ? this.banka('kapali', id) : this.banka('acik_' + this.bant(id), id));
     let acilan = null, eslesme = 'genel';
     const selamYaniti = yeniSelam && !kod.has('yargi');
-    if (kod.has('yargi')) { soz(this.banka('yargi', id)); eslesme = 'yargi'; }
+    /* Hazır cümlenin olaya özgü yanıtı varsa (plan, açıklama, izleyen açık soru) karakter o yanıtı verir; olumsuz bir davranış kodu bu yanıtın önüne geçer */
+    const hazirYanit = niyet && niyet.yanit && !['yargi', 'suclayici_soru', 'erken_tavsiye'].some(x => kod.has(x));
+    if (hazirYanit) { soz(this.sec(niyet.yanit, id + ':y:' + niyet.yanit.slice(0, 40))); eslesme = 'hazir'; }
+    else if (kod.has('yargi')) { soz(this.banka('yargi', id)); eslesme = 'yargi'; }
     else if (kod.has('kapanis')) soz(this.banka('kapanis', id));
     else if (kod.has('suclayici_soru') && !bilgi) { soz(this.banka('suclayici', id)); eslesme = 'suclayici'; }
     else if (kod.has('coklu_soru') && !bilgi && !konu) soz(this.banka('coklu', id));
@@ -670,7 +720,7 @@ class Motor {
     }
     else if (kod.has('gizlilik')) soz(this.banka('gizlilik', id));
     else if (kod.has('empati')) { soz(this.banka('empati_' + this.bant(id), id)); eslesme = 'empati'; }
-    else if (kod.has('onay')) soz(this.banka('onay', id));
+    else if (kod.has('onay') && !yeniSelam) soz(this.banka('onay', id));
     else if (kod.has('ozet')) soz(this.banka('ozet', id));
     else if (kod.has('izin')) { if (!yeniSelam) soz(this.banka('izin', id)); }
     else if (kod.has('erken_tavsiye')) soz(this.banka('tavsiye_erken', id));
@@ -739,7 +789,7 @@ class Motor {
     }
     const ipuc = this.ipuclari.map(n => ({id: n.id, ad: n.ad, bulundu: !!this.ipucu[n.id], atif: this.kayit.some(r => r.atif.includes(n.id))}));
     const konular = [];
-    for (const kar of s.karakterler || []) if (this.tur[kar.id] === 'muhatap') for (const t of kar.konular || []) konular.push({kim: kar.ad, ad: t.ad, konusuldu: Object.keys(this.d[kar.id].konuVer).some(x => x.startsWith(t.id + ':'))});
+    for (const kar of s.karakterler || []) if (this.tur[kar.id] === 'muhatap') for (const t of kar.konular || []) konular.push({id: t.id, kim: kar.ad, ad: t.ad, konusuldu: Object.keys(this.d[kar.id].konuVer).some(x => x.startsWith(t.id + ':'))});
     const muhatapVar = (s.karakterler || []).some(k => this.tur[k.id] === 'muhatap'), uzman = (s.meta.konum || 'uzman') !== 'kendisi';
     const bilgiOran = bilgiler.length ? bilgiler.filter(b => b.acildi).length / bilgiler.length : 0;
     const ipOran = ipuc.length ? ipuc.filter(i => i.bulundu).length / ipuc.length : 0;
@@ -793,6 +843,22 @@ class Motor {
       .map(k => ({kim: k.id, ad: k.ad, kullanilan: this.ipucuSay[k.id] || 0, toplam: ((k.rehber && k.rehber.ipuclari) || []).length, ceza: Number(k.rehber && k.rehber.ceza) || 0}));
     const ceza = rehber.reduce((x, r) => x + r.kullanilan * r.ceza, 0);
     const gorev = this.gorevler(ek), mod = s.meta.degerlendirme || 'puanli';
+    /* Çözüm odakları: olaya özgü ulaşılması gereken noktalar; açılan bilgi, bulunan ipucu ve uygulanan eylemlerle değerlendirilir */
+    const cz = s.meta.cozum;
+    let cozum = null;
+    if (cz && Array.isArray(cz.odaklar) && cz.odaklar.length) {
+      const bAcik = x => bilgiler.some(b => b.id === x && b.acildi), iBul = x => ipuc.some(i => i.id === x && i.bulundu);
+      const eYap = x => uygulama.some(u => u.adimlar.some(a => a.id === x && a.yapildi)), kAc = x => konular.some(k => k.id === x && k.konusuldu);
+      /* Olay sonradan düzenlenip bir bilgi, ipucu, eylem ya da konu kaldırılmışsa o koşul yok sayılır; koşulu kalmayan odak rapora girmez */
+      const varB = x => bilgiler.some(b => b.id === x), varI = x => ipuc.some(i => i.id === x), varK = x => konular.some(k => k.id === x);
+      const varE = x => uygulama.some(u => u.adimlar.some(a => a.id === x));
+      const odaklar = cz.odaklar.map(o => {
+        const kos = [...(o.bilgi || []).filter(varB).map(bAcik), ...(o.ipucu || []).filter(varI).map(iBul), ...(o.eylem || []).filter(varE).map(eYap),
+          ...(o.konu || []).filter(varK).map(kAc), ...(o.kacin || []).filter(varE).map(x => !eYap(x))];
+        return kos.length ? {id: o.id, ad: o.ad, yol: o.yol || '', tamam: kos.every(Boolean)} : null;
+      }).filter(Boolean);
+      if (odaklar.length) cozum = {ozet: cz.ozet || '', iyi: cz.iyi || '', odaklar};
+    }
     /* Olayda bulunmayan bileşenler toplam puana girmez */
     const w = Object.assign({bilgi: 40, ipucu: 20, iletisim: 40, uygulama: 30}, s.meta.agirlik || {});
     const parca = [];
@@ -817,7 +883,7 @@ class Motor {
     if (this.kayit.length && !say.gizlilik && !say.izin) on.push(t('Gizlilik ya da izin konusunu açmak, hassas bilgilerin paylaşılmasını kolaylaştırır.'));
     if (ipuc.length && ipOran < 1) on.push(t('Ortamdaki bazı ipuçları gözden kaçtı. Görüşmeden önce ortamı dikkatle inceleyiniz.'));
     if (ipuc.some(i => i.bulundu && !i.atif)) on.push(t('Bulduğunuz ipuçlarını uygun bir dille görüşmeye taşımak bilgilerin açılmasını kolaylaştırır.'));
-    if (bilgiler.length && bilgiOran < 1) on.push(t('Bazı önemli bilgiler açığa çıkmadı. Güven arttıkça ilgili konulara açık uçlu sorularla geri dönünüz.'));
+    if (bilgiler.length && bilgiOran < 1 && !cozum) on.push(t('Bazı önemli bilgiler açığa çıkmadı. Güven arttıkça ilgili konulara açık uçlu sorularla geri dönünüz.'));
     if (say.jargon) on.push(t('Teknik terimler anlaşılmayı zorlaştırdı. Günlük dille konuşunuz.'));
     if (this.kayit.length && !say.kapanis) on.push(t('Görüşmeyi bir kapanış cümlesiyle bitirmeniz önerilir.'));
     } else {
@@ -843,13 +909,16 @@ class Motor {
     }
     const gecmis = {};
     for (const kar of s.karakterler || []) if (this.tur[kar.id] === 'muhatap' || this.tur[kar.id] === 'tanik') gecmis[kar.id] = {ad: kar.ad, tur: this.tur[kar.id], veri: this.d[kar.id].gecmis, ruh: this.ruh(kar.id)};
-    return {say, soru, acikOran, destek, bilgiler, ipuc, iletisim, parca: {a, b, c, d}, oneriler: on, gecmis, uygulama, rehber, gorev, mod, ceza, konular, muhatapVar, uzman, nesne, yaklasim: yk,
+    return {say, soru, acikOran, destek, bilgiler, ipuc, iletisim, parca: {a, b, c, d}, oneriler: on, gecmis, uygulama, rehber, gorev, mod, ceza, konular, muhatapVar, uzman, nesne, cozum, yaklasim: yk,
       puan: {toplam: mod === 'yansitma' ? null : toplam, bilgi: Math.round(bilgiOran * 100), ipucu: Math.round(ipOran * 100), iletisim,
         uygulama: uygulama.length ? Math.round(uygulama.reduce((x, u) => x + u.puan, 0) / uygulama.length) : null, iletisimVar: muhatapVar && uzman},
       kayit: this.kayit, eslesmeyen: this.kayit.filter(r => r.eslesme === 'eslesmedi').map(r => r.metin), sure: Date.now() - this.t0};
   }
 }
 VS.Motor = Motor;
+/* Olaya özgü hazır cümlenin amacı: hedeflediği bilgi ya da konu. Açık soru, ilgili (sonra) bilginin devamını hedefler. */
+VS.cumleNiyeti = s => ({tur: (s && s.tur) || '', bilgi: (s && s.bilgi) || (s && s.tur === 'acik' ? [].concat(s.sonra || [])[0] || '' : ''), konu: (s && s.konu) || '', yanit: (s && !s.olumsuz && s.yanit) || ''});
+VS.cumleSonra = s => [].concat((s && s.sonra) || []).filter(Boolean);
 
 /* Sentetik öğrencilerin cümleleri: olay hangi dildeyse cümleler de o dilde kurulur (k: anahtar sözcük, r: öğrenci rolü, f: sen/siz seçimi) */
 const SC = {
