@@ -27,7 +27,16 @@ function varyant(k, dil = 'tr', es = true) {
   const s = b[b.length - 1];
   /* Tek heceli kısa köklerde yumuşama yapılmaz ("hap" → "hapı"); "hab" gibi bir varyant "haber" ile karışır */
   if (dil === 'tr' && w.length <= 5 && YUMUSA[s] && b.length >= 4) YUMUSA[s].forEach(x => { const y = b.slice(0, -1) + x; if (!v.includes(y)) v.push(y); });
-  if (VS.dil && es) for (const e of VS.dil.esAnlam(w, dil)) if (!v.includes(e)) v.push(e);
+  /* Kökten türetilen biçimlerin sayısı, sözcüğün tamamı ve dili: yazım hatası toleransı kökle değil sözcüğün tamamıyla karşılaştırılır */
+  Object.assign(v, {kok: v.length, tam: w, dil});
+  /* Eş anlamlının tamamı da saklanır: Türkçe dışındaki dillerde yazım hatası toleransı eş anlamlının tamamıyla karşılaştırılır
+     ("presión" sözcüğü "prensa" ile eşleşmez) */
+  if (VS.dil && es) for (const x of VS.dil.esAnlam(w, dil)) {
+    const e = x.slice(0, 5);
+    if (v.includes(e)) continue;
+    v.push(e);
+    if (dil !== 'tr' && !CJK.test(x)) (v.esTam || (v.esTam = []))[v.length - 1] = x;
+  }
   return v;
 }
 /* "ilaç, ağrı kesici" → her ifade için sözcük kökleri listesi */
@@ -38,14 +47,35 @@ function anahtarlar(str, dil = 'tr', es = true) {
 }
 /* İfadenin bütün sözcükleri metinde geçiyorsa eşleşme sayılır; çok sözcüklü ifade daha yüksek puan alır */
 /* Yazım hatası toleransı: beş harfli kalıplarda bir düzeltme; dört harflide yalnızca içten bir harf eksikliği ("ilç" → "ilaç") */
+const DEVANAGARI = /[\u0900-\u097F]/;
 const yakin = (t, v) => {
   if (!VS.dil || t.length < 3) return false;
   /* Dolgu sözcükleri yazım hatası sayılmaz: "does" sözcüğü "dose", "what" sözcüğü "wat" kalıbıyla eşleşmez */
   if (VS.dil.dolguTum && VS.dil.dolguTum.has(t)) return false;
+  if (VS.dil.yakinDisi && VS.dil.yakinDisi.has(t)) return false;
   /* İlk harf aynı olmalıdır: "dolore" ile "colore", "pasti" ile "fasti" gibi farklı sözcükler eşleşmez */
   if (v.length >= 5) return t.length >= 5 && t[0] === v[0] && (VS.dil.yakin(t.slice(0, v.length), v) || VS.dil.yakin(t.slice(0, v.length + 1), v) || VS.dil.yakin(t.slice(0, v.length - 1), v));
-  if (v.length === 4) return t.startsWith(v[0] + v.slice(2)) || t.startsWith(v.slice(0, 2) + v[3]);
+  /* Devanagari yazısında ünlü işaretleri ayrı karakter sayıldığı için dört karakterli kalıpta harf eksikliği toleransı uygulanmaz
+     ("दाईं" sözcüğü "दवाई" kalıbıyla eşleşmez) */
+  if (v.length === 4) return !DEVANAGARI.test(v) && (t.startsWith(v[0] + v.slice(2)) || t.startsWith(v.slice(0, 2) + v[3]));
   return false;
+};
+/* Anahtar sözcüğün kendisiyle (eş anlamlılarıyla değil) karşılaştırma. Yazım hatası toleransı sözcüğün ilk yedi harfiyle uygulanır
+   ("yönlendirsek" sözcüğü "yönetici" kalıbıyla eşleşmez); "söyle", "anlat", "tell" gibi genel fiillere uygulanmaz ("söyle" ile "sözleşme").
+   Türkçede yazım hatası toleransı en az yedi harfli sözcüklerde ya da beş harfli anahtar sözcüğün yaklaşık aynı uzunluktaki biçiminde aranır. */
+const kokUyar = (t, v, vs) => {
+  const w = vs.tam || v, tr = vs.dil === 'tr';
+  /* Türkçede beş harfli kök uzun sözcüklerde başka sözcüklerle çakışır ("vardır" ile "vardiya", "hastane" ile "hastalık"); beş harften uzun
+     anahtar sözcükte ilk altı harf aranır */
+  if (tr && w.length > 5) { const n = Math.min(6, w.length, t.length); if (n >= 5 && t.slice(0, n) === w.slice(0, n)) return true; }
+  else if (t.startsWith(v)) return true;
+  if (!VS.dil || (VS.dil.dolguTum && VS.dil.dolguTum.has(t)) || (VS.dil.yakinDisi && VS.dil.yakinDisi.has(t)) || (VS.dil.genelMi && VS.dil.genelMi(t)) || w.length < 4 || t[0] !== w[0]) return false;
+  /* Kısa anahtar sözcükte yazım hatası yalnızca yaklaşık aynı uzunluktaki sözcükte aranır ("kaydımı" ile "kaygı", "başkalarını" ile "baskı") */
+  if (w.length <= 5) return (w.length < 5 || t.length <= w.length + 1) && yakin(t, v);
+  const k = Math.min(7, w.length, t.length);
+  if (k < (tr ? 7 : 5)) return false;
+  const h = w.slice(0, k);
+  return VS.dil.yakin(t.slice(0, k), h) || VS.dil.yakin(t.slice(0, k + 1), h) || VS.dil.yakin(t.slice(0, k - 1), h);
 };
 /* Boşluksuz yazılan dillerde (Çince, Japonca) kalıp, sözcük başında değil metnin içinde aranır; yazım hatası toleransı uygulanmaz */
 const CJK = /[\u3040-\u30ff\u31f0-\u31ff\u3400-\u9fff\uf900-\ufaff\uff66-\uff9f]/;
@@ -54,7 +84,8 @@ function eslestir(tk, keys) {
   const hits = [];
   const ts = tk.map(sade);
   for (const ph of keys) {
-    const ok = ph.every(vs => ts.some(t => vs.some(v => CJK.test(v) ? t.includes(v) : v.length <= 2 ? t === v : t.startsWith(v) || yakin(t, v))));
+    const ok = ph.every(vs => ts.some(t => vs.some((v, i) => CJK.test(v) ? t.includes(v) : v.length <= 2 ? t === v
+      : vs.tam !== undefined && i < vs.kok ? kokUyar(t, v, vs) : vs.esTam && vs.esTam[i] ? kokUyar(t, v, {tam: vs.esTam[i], dil: vs.dil}) : t.startsWith(v) || yakin(t, v))));
     if (ok) { n++; puan += ph.length; hits.push(ph.map(vs => vs[0]).join(' ')); }
   }
   return {n, puan, hits};
@@ -120,7 +151,31 @@ const L_TR = {
     'utanmalı', 'ayıp', 'kabul edilemez', 'yalan söylü', 'bencil', 'aptal', 'yanlış yapıyor', 'yanlış yaptın', 'yanlış yaptınız', 'hata yaptın', 'hata yaptınız',
     'kendi hatan', 'kendi hatanız', 'umursamıyor', 'sızlan'],
   tavsiye: ['tavsiye', 'öneririm', 'önerim şu', 'bence hemen', 'hemen şunu'],
-  kapanis: ['görüşmek üzere', 'hoşça kal', 'hoşçakal', 'zaman ayırdığ', 'bir sonraki görüşme', 'tekrar görüş', 'yeniden görüş', 'yine görüş', 'haftaya görüş', 'haftaya yeniden', 'haftaya tekrar', 'şimdilik bu kadar', 'kendine iyi bak', 'kendinize iyi bak', 'bitirelim', 'bitirebiliriz', 'noktalayalım', 'noktalayabiliriz']
+  kapanis: ['görüşmek üzere', 'hoşça kal', 'hoşçakal', 'zaman ayırdığ', 'bir sonraki görüşme', 'tekrar görüş', 'yeniden görüş', 'yine görüş', 'haftaya görüş', 'haftaya yeniden', 'haftaya tekrar', 'şimdilik bu kadar', 'kendine iyi bak', 'kendinize iyi bak', 'bitirelim', 'bitirebiliriz', 'noktalayalım', 'noktalayabiliriz'],
+  /* Konuşma durumu sözlükleri: karakterin bir önceki sözüne yönelen kısa sorular (takip), anlatmaya izin ve güvence (razi), geri çevirme (ret),
+     görüş sorma (isbirligi), yardım ve destek sunma (destek), duygu sorma (duyguSor), soru biçiminde öneri (oneri) ve içerik taşımayan genel adlar (genelAd) */
+  baska: ['başka bir şey', 'başka ne', 'başka neler', 'eklemek istediğiniz', 'eklemek istediğin', 'eklemek ister', 'başka eklemek', 'başka söylemek', 'başka anlatmak'],
+  takip: ['ne gibi', 'nasıl yani', 'ne anlamda', 'ne demek', 'mesela', 'örneğin', 'örnek verir', 'örnek verebilir', 'neler', 'nedir', 'neymiş', 'neydi', 'neden', 'niye', 'niçin', 'nasıl', 'sonra',
+    'ardından', 'devam', 'anlat', 'anlatır', 'anlatın', 'anlatınız', 'anlatsana', 'açar mısınız', 'açar mısın', 'açabilir misiniz', 'açıklar mısınız', 'açıklar mısın', 'açıklayabilir', 'biraz daha',
+    'daha fazla', 'başka', 'kim', 'kimler', 'ne zaman', 'hangi', 'hangisi', 'gerçekten mi', 'sahi mi', 'öyle mi', 'yani', 'ne oldu', 'ne olmuş', 'ne var', 'ne kastediyorsunuz', 'ne kastediyorsun',
+    'kastınız', 'kastın', 'ayrıntı', 'detay'],
+  razi: ['tamam', 'tamamdır', 'olur', 'peki', 'tabii', 'tabi', 'elbette', 'evet', 'söyle', 'söyleyin', 'söyleyiniz', 'söyleyebilirsin', 'söyleyebilirsiniz', 'anlat', 'anlatın', 'anlatınız',
+    'anlatabilirsin', 'anlatabilirsiniz', 'dinliyorum', 'buyurun', 'söz', 'söz veriyorum', 'kimseye söylemem', 'kimseye söylemeyeceğim', 'kimseye söylemeyiz', 'aramızda kalır', 'aramızda kalacak',
+    'güvenebilirsin', 'güvenebilirsiniz', 'merak etme', 'merak etmeyin', 'bir şey olmaz', 'birşey olmaz', 'sorun olmaz', 'lütfen', 'hadi', 'çekinmeyin', 'çekinme'],
+  ret: ['gerek yok', 'boş ver', 'boşver', 'istemiyorum', 'şimdi değil', 'sonra konuşuruz', 'kalsın', 'gerek görmüyorum'],
+  isbirligi: ['sizce', 'sence', 'ne düşünüyorsunuz', 'ne düşünüyorsun', 'fikriniz', 'fikrin', 'görüşünüz', 'görüşün', 'ne yapmalıyız', 'ne yapmamız', 'ne yapalım', 'ne yapabiliriz', 'ne önerirsiniz',
+    'ne önerirsin', 'ne yapardınız', 'ne yapardın', 'nasıl bir yol', 'hangi yolu', 'nasıl ilerleyelim', 'birlikte karar', 'birlikte düşün', 'ne dersiniz', 'ne dersin'],
+  destek: ['yardımcı olabilirim', 'yardımcı olurum', 'yardım edebilirim', 'destek olabilirim', 'destek olurum', 'yanınızdayım', 'size yardım edebilirim', 'sana yardım edebilirim', 'size yardım etmek ister', 'sana yardım etmek ister', 'size yardımcı olabilirim', 'sana yardımcı olabilirim', 'yardımcı olmak ister',
+    'yardımcı olayım', 'yardım edeyim', 'yardım edelim', 'yardım edecek', 'yardımcı olacak', 'yardım alabilirsiniz', 'yardım alabilirsin', 'yardım almanız', 'destek olabilirim', 'destek olurum',
+    'destek olmak ister', 'destek alabilirsiniz', 'destek alabilirsin', 'destek almanız', 'size destek', 'sana destek', 'yanınızdayım', 'yanındayım', 'yanınızda olacağım', 'yanında olacağım',
+    'yalnız değilsiniz', 'yalnız değilsin', 'elimden geleni', 'birlikte çözeriz', 'birlikte çözebiliriz', 'birlikte çözelim', 'birlikte bakabiliriz', 'birlikte bir yol', 'yönlendirebilirim', 'yönlendirelim',
+    'yönlendirsek', 'yönlendireyim'],
+  duyguSor: ['nasıl hissediyorsunuz', 'nasıl hissediyorsun', 'ne hissediyorsunuz', 'ne hissediyorsun', 'nasıl hissettiniz', 'nasıl hissettin', 'ne hissettiniz', 'ne hissettin', 'sizi nasıl etkil',
+    'seni nasıl etkil', 'nasılsınız', 'nasılsın', 'iyi misiniz', 'iyi misin', 'moraliniz', 'moralin', 'içinizden neler', 'içinden neler', 'nasıl gidiyor', 'ne durumdasınız', 'ne durumdasın'],
+  oneri: ['ister misiniz', 'ister misin', 'nasıl olur', 'olur mu', 'olmaz mı'],
+  genelAd: ['şey', 'şeyler', 'şeyi', 'şeyleri', 'şeyden', 'şeylerden', 'durum', 'durumu', 'durumlar', 'konu', 'konuyu', 'olay', 'olayı', 'mesele', 'meseleyi', 'bu', 'şu', 'o', 'bunu', 'şunu', 'onu',
+    'bunlar', 'şunlar', 'onlar', 'bunları', 'onları', 'bunun', 'onun', 'öyle', 'böyle', 'şöyle', 'biraz', 'peki', 'acaba', 'ki', 'siz', 'sen', 'size', 'sana', 'bana', 'ben', 'bir', 'mi', 'mı', 'mu', 'mü',
+    'misiniz', 'mısınız', 'musunuz', 'müsünüz', 'misin', 'mısın', 'musun', 'müsün']
 };
 const MI = /^m[ıiuü](s[ıiuü]n([ıiuü]z)?|y[ıiuü]m|y[ıiuü]z|d[ıiuü]r|yd[ıiuü]|ym[ıiuü]ş)?$/;
 const TAVSIYE_RE = /(m[ae]l[ıi]s[ıi]n|zorundas[ıi]n|mecbursun)/;
@@ -129,6 +184,8 @@ const GEREK_RE = /(^| )\S+m[ae]n([ıi]z)? (gerek|laz[ıi]m)/;
 /* İstek kökünden sonra geçmiş zaman, ortaç, olumsuzluk, şimdiki ya da gelecek zaman eki gelirse cümle soru sayılmaz */
 const ISTEK_DISI = /^([dt][ıiuü]|m[ae]($|[^k])|[ıiuü]?yor|y?[ae]c[ae][kğ]|m[ıiuü]ş)/;
 const UNLEM = ['ne güzel', 'ne yazık', 'ne hoş', 'ne iyi', 'ne kötü'];
+const ONERI_TR = /^\S{2,}(?:[ae]l[ıi]m|y[ae]l[ıi]m|s[ae]k|[ae]y[ıi]m|y[ae]y[ıi]m)$/;
+const ONERI_DISI = new Set(['yüksek', 'yasak', 'aksak', 'kaçak', 'durak', 'erkek', 'köpek', 'ısırsak']);
 
 
 /* İngilizce sözlükler: kısaltmalar açılır ("don't" → "do not"), aksanlar kaldırılır; eşleşme sözcük başından yapılır */
@@ -157,7 +214,26 @@ const L_EN = {
     'you should have known', 'you should have', 'what were you thinking', 'unprofessional', 'incompetent', 'pathetic'],
   tavsiye: ['my advice', 'i advise', 'i recommend', 'i would recommend', 'i suggest', 'i would suggest', 'the best thing is', 'what you need to do', 'what you should do', 'if i were you'],
   kapanis: ['goodbye', 'bye', 'see you', 'take care', 'thank you for your time', 'thanks for your time', 'thank you for coming', 'thanks for coming', 'we will meet again', 'next session', 'next time', 'that is all for today',
-    'for today', 'talk soon', 'have a good day', 'have a nice day', 'our next meeting', 'until next time']
+    'for today', 'talk soon', 'have a good day', 'have a nice day', 'our next meeting', 'until next time'],
+  baska: ['anything else', 'something else', 'anything more', 'anything to add', 'like to add', 'want to add', 'anything you want to add'],
+  takip: ['what do you mean', 'what does that mean', 'how so', 'in what way', 'like what', 'such as', 'for example', 'for instance', 'what kind of', 'what sort of', 'tell me more', 'say more', 'go on',
+    'and then', 'then what', 'what happened then', 'what else', 'why', 'why is that', 'how come', 'meaning', 'can you explain', 'could you explain', 'explain', 'elaborate', 'what things', 'which things',
+    'who', 'when', 'what', 'how', 'really', 'exactly', 'more', 'details'],
+  razi: ['ok', 'okay', 'sure', 'of course', 'go ahead', 'go on', 'please go on', 'tell me', 'please tell me', 'i am listening', 'i promise', 'promise', 'i will not tell', 'it stays between us',
+    'you can tell me', 'you can trust me', 'trust me', 'please', 'yes', 'alright', 'all right', 'absolutely', 'definitely', 'no worries', 'do not worry'],
+  ret: ['no need', 'never mind', 'not now', 'no thanks', 'no thank you', 'i do not want', 'let us not', 'forget it', 'not necessary', 'leave it'],
+  isbirligi: ['what do you think we should', 'what should we do', 'what do you think', 'in your opinion', 'your opinion', 'what would you suggest', 'what do you suggest', 'what would you do', 'how do you see',
+    'what are your thoughts', 'your thoughts', 'what would help', 'what would work for you', 'what do you want to do', 'what would you like to do', 'how would you like to', 'any ideas', 'decide together',
+    'work together', 'what can we do'],
+  destek: ['i can help', 'i could help', 'i would like to help', 'i want to help', 'let me help', 'can i help you', 'how can i help', 'how can we help', 'we can help you', 'i will help you',
+    'i can support you', 'we can support you', 'i will support you', 'i am here for you', 'here to help you', 'here to support you', 'you are not alone', 'we can work this out', 'we can work on this',
+    'work this out together', 'figure this out together', 'refer you', 'put you in touch', 'connect you with', 'someone who can help you', 'get you some help', 'get you support', 'i will do my best'],
+  duyguSor: ['how do you feel', 'how are you feeling', 'how does that make you feel', 'how did that make you feel', 'how did you feel', 'what are you feeling', 'what do you feel', 'how is this affecting you',
+    'how has this affected you', 'how are you coping', 'how are you holding up', 'how are you doing', 'are you ok', 'are you okay', 'are you alright', 'are you all right'],
+  oneri: ['should we', 'shall we', 'shall i', 'how about', 'what about', 'what if we', 'would it help if', 'would you like me to', 'do you want me to', 'would you like us to', 'could we', 'why do not we', 'let us',
+    'would you be open to', 'would it be ok if we', 'would it be okay if we'],
+  genelAd: ['thing', 'things', 'stuff', 'something', 'situation', 'matter', 'that', 'this', 'it', 'those', 'these', 'them', 'so', 'then', 'oh', 'well', 'mean', 'do', 'you', 'me', 'i', 'is', 'are', 'was', 'were',
+    'the', 'a', 'an', 'of', 'about', 'to', 'can', 'could', 'would', 'will', 'please', 'did', 'does', 'have', 'has', 'had', 'kind', 'sort', 'way', 'like', 'happened', 'happen']
 };
 /* İspanyolca sözlükler: aksanlar kaldırılmış biçimde yazılır ("qué" → "que"); soru işaretleri (¿ ?) sayılır */
 const L_ES = {
@@ -190,7 +266,24 @@ const L_ES = {
   tavsiye: ['le recomiendo', 'te recomiendo', 'le aconsejo', 'te aconsejo', 'mi consejo', 'le sugiero', 'te sugiero', 'lo mejor es', 'lo que tiene que hacer', 'lo que tienes que hacer', 'yo en su lugar', 'yo en tu lugar'],
   kapanis: ['adios', 'hasta luego', 'hasta pronto', 'hasta la proxima', 'nos vemos', 'cuidese', 'cuidate', 'gracias por su tiempo', 'gracias por tu tiempo', 'gracias por venir', 'la proxima sesion', 'la proxima semana',
     'la proxima cita', 'proxima reunion', 'por hoy es todo', 'eso es todo por hoy', 'que tenga buen dia', 'que tengas buen dia', 'que tenga un buen dia', 'que tengas un buen dia',
-    'que pase un buen dia', 'que pases un buen dia', 'buen fin de semana', 'hasta manana', 'que le vaya bien', 'que te vaya bien']
+    'que pase un buen dia', 'que pases un buen dia', 'buen fin de semana', 'hasta manana', 'que le vaya bien', 'que te vaya bien'],
+  baska: ['algo mas', 'alguna otra cosa', 'otra cosa', 'algo que anadir', 'algo que agregar', 'quiere anadir', 'quiere agregar'],
+  takip: ['que quiere decir', 'que quieres decir', 'que significa', 'como asi', 'en que sentido', 'de que manera', 'como que', 'por ejemplo', 'que tipo de', 'que clase de', 'cuenteme mas', 'cuentame mas',
+    'siga', 'sigue', 'y entonces', 'y luego', 'y despues', 'que mas', 'por que', 'como', 'cuales', 'quien', 'quienes', 'cuando', 'que cosas', 'de verdad', 'en serio', 'a que se refiere', 'a que te refieres',
+    'explique', 'explica', 'mas detalles'],
+  razi: ['claro', 'por supuesto', 'adelante', 'digame', 'dime', 'cuenteme', 'cuentame', 'le escucho', 'te escucho', 'se lo prometo', 'te lo prometo', 'prometido', 'no se lo dire a nadie',
+    'puede confiar en mi', 'puedes confiar en mi', 'vale', 'de acuerdo', 'si', 'ok', 'okey', 'tranquilo', 'tranquila', 'no se preocupe', 'no te preocupes'],
+  ret: ['no hace falta', 'no es necesario', 'dejelo', 'dejalo', 'no importa', 'ahora no', 'no gracias', 'no quiero'],
+  isbirligi: ['que opina', 'que opinas', 'que piensa que', 'que piensas que', 'que deberiamos', 'que hacemos', 'que podemos hacer', 'que haria usted', 'que harias', 'que me sugiere', 'que me sugieres',
+    'que propone', 'que propones', 'como lo ve', 'como lo ves', 'su opinion', 'tu opinion', 'en su opinion', 'segun usted', 'segun tu', 'entre los dos', 'decidir juntos'],
+  destek: ['puedo ayudarle', 'puedo ayudarte', 'le puedo ayudar', 'te puedo ayudar', 'quiero ayudarle', 'quiero ayudarte', 'podemos ayudarle', 'podemos ayudarte', 'vamos a ayudarle',
+    'vamos a ayudarte', 'le ayudo', 'te ayudo', 'puedo apoyarle', 'puedo apoyarte', 'quiero apoyarle', 'quiero apoyarte', 'cuente conmigo', 'cuenta conmigo', 'estoy aqui para usted',
+    'estoy aqui para ti', 'no esta solo', 'no esta sola', 'no estas solo', 'no estas sola', 'lo resolvemos juntos', 'lo podemos resolver juntos', 'alguien que le ayude', 'alguien que te ayude',
+    'derivarle', 'derivarte', 'ponerle en contacto', 'ponerte en contacto', 'hare todo lo posible'],
+  duyguSor: ['como se siente', 'como te sientes', 'que siente', 'que sientes', 'como le afecta', 'como te afecta', 'como lo lleva', 'como lo llevas', 'como esta usted', 'como estas', 'se encuentra bien',
+    'te encuentras bien', 'como se sintio', 'como te sentiste'],
+  oneri: ['y si', 'que tal si', 'quiere que', 'quieres que', 'le parece que', 'te parece que', 'le parece bien', 'te parece bien', 'podriamos', 'deberiamos', 'lo intentamos', 'hablamos con'],
+  genelAd: ['cosa', 'cosas', 'algo', 'eso', 'esto', 'situacion', 'asunto', 'tema', 'ello', 'usted', 'tu', 'me', 'lo', 'la', 'que', 'es', 'y', 'o', 'a', 'de', 'el', 'pues', 'entonces', 'bueno']
 };
 
 /* Dil paketleri: her dil metni kendi kurallarıyla sadeleştirir ve soru, öneri, suçlama gibi kalıpları kendi dilbilgisine göre tanır */
@@ -214,6 +307,10 @@ const PAKET = {
       tk.find(t => L_TR.acikKok.some(k => t.startsWith(k) && !ISTEK_DISI.test(t.slice(k.length)))) ||
       (isaret > 0 && tk.includes('ne') && !kapali && !UNLEM.some(bas) ? 'ne' : null),
     suclayici: tk => ['neden', 'niye', 'niçin'].some(w => tk.includes(w)) && tk.some(t => OLUMSUZ_RE.test(t)),
+    /* "Testleri yeniden yapsak mı?", "Kalite müdürüne birlikte gidelim mi?", "Yönlendirsek acaba?" */
+    /* "Testleri yeniden mi yapsak?" biçiminde soru eki öneri fiilinden önce de gelebilir */
+    oneri: (tk, n, bas) => L_TR.oneri.find(bas) || tk.find((t, i) => ONERI_TR.test(t) && !ONERI_DISI.has(t)
+      && (MI.test(tk[i + 1] || '') || tk[i + 1] === 'acaba' || (i === tk.length - 1 && tk.slice(0, i).some(x => MI.test(x))))) || null,
     tavsiye: (tk, n) => tk.find(t => TAVSIYE_RE.test(t)) || (GEREK_RE.test(n) ? n.match(GEREK_RE)[0].trim() : ''),
     kendini: tk => tk.includes('ben'),
     /* Eşleşen ifadeden hemen sonra "değil" gelirse (ör. "senin suçun değil") eşleşme sayılmaz */
@@ -246,6 +343,8 @@ const PAKET = {
       return null;
     },
     suclayici: (tk, n) => /\bwhy (did|have|had|were|was|could|would|has|are|is) (you|they|he|she) not\b/.test(n) || /\bwhy (did|have|had|were|was|could|would|has|are|is) not (you|they|he|she)\b/.test(n) || /\bhow could you\b/.test(n),
+    oneri: (tk, n) => { const m = n.match(/\b(should we|shall we|shall i|what if we|what if i|would it help if|would you like me to|do you want me to|would you like us to|could we|why do not we|let us|would you be open to|would it be (ok|okay|alright) if)\b/)
+      || n.match(/\b(how|what) about (we|i|us|\w+ing)\b/); return m ? m[0] : null; },
     tavsiye: (tk, n) => { const m = n.match(/\byou (should(?! have)|must(?! be| have| feel)|have to|need to|ought to|had better)\b/) || n.match(/\bwhy do not you\b|\bwhy not (try|consider|talk)\b/); return m ? m[0] : ''; },
     kendini: (tk, n) => /\b(i am|my name)\b/.test(n),
     olumsuz: (nn, i) => nn.slice(0, i).trim().split(/\s+/).slice(-3).some(w => ['not', 'never', 'no'].includes(w))
@@ -290,6 +389,8 @@ VS.ETKI = {
   empati: {g: 6, r: -5, ad: 'Yansıtma ve empati', ac: 'Yansıtma ve empati, kişiye anlaşıldığını hissettirir.'},
   onay: {g: 4, r: -2, ad: 'Onaylama', ac: 'Çabayı takdir etmek güveni destekler.'},
   ozet: {g: 3, r: -2, ad: 'Özetleme', ac: 'Özetlemek dinlendiğini gösterir.'},
+  isbirligi: {g: 3, r: -2, ad: 'İş birliği arama', ac: 'Kişinin görüşünü sormak ve kararı birlikte aramak, güç dengesini paylaştırır.'},
+  destek: {g: 4, r: -3, ad: 'Destek sunma', ac: 'Yardım ve destek sunmak, kişinin yalnız olmadığını hissettirir.'},
   yargi: {g: -12, r: 14, ad: 'Yargılayıcı ifade', ac: 'Yargılayıcı ifade kişiyi savunmaya iter.'},
   erken_tavsiye: {g: -5, r: 5, ad: 'Erken tavsiye', ac: 'Güven oluşmadan verilen tavsiye dirençle karşılanır.'},
   tavsiye: {g: 1, r: 0, ad: 'Tavsiye', ac: 'Güven oluştuktan sonra verilen öneri kabul görebilir.'},
@@ -299,7 +400,7 @@ VS.ETKI = {
   ipucu_atif: {g: 2, r: 0, ad: 'İpucuna değinme', ac: 'Ortamda fark edilen ipucunu görüşmeye taşımak konuyu açar.'},
   tekrar: {g: -2, r: 3, ad: 'Tekrarlanan soru', ac: 'Aynı soruyu tekrarlamak sabrı zorlar.'}
 };
-VS.KOD_SIRA = ['selam', 'izin', 'gizlilik', 'acik_soru', 'kapali_soru', 'seri_kapali', 'suclayici_soru', 'coklu_soru', 'empati', 'onay', 'ozet',
+VS.KOD_SIRA = ['selam', 'izin', 'gizlilik', 'acik_soru', 'kapali_soru', 'seri_kapali', 'suclayici_soru', 'coklu_soru', 'empati', 'onay', 'ozet', 'isbirligi', 'destek',
   'yargi', 'erken_tavsiye', 'tavsiye', 'jargon', 'uzun', 'ipucu_atif', 'tekrar', 'kapanis'];
 
 /* Kısa onay ve dinleme işaretleri ("Evet, olabilir", "Hı hı", "Anladım", "I see"). Konuşma çözümlemesinde bu işaretler
@@ -391,6 +492,11 @@ function kodla(metin, ctx) {
   else if (!soru) { const d = bul(L.duygu); if (d) ekle('empati', d); }
   const o = bul(L.onay); if (o) ekle('onay', o);
   const z = bul(L.ozet); if (z) ekle('ozet', z);
+  const ib = bul(L.isbirligi || []); if (ib) ekle('isbirligi', ib);
+  const de = bul(L.destek || []); if (de) ekle('destek', de);
+  /* Soru biçiminde öneri ("Testleri yeniden yapsak mı?", "Should we ...?") kapalı soru değil, birlikte karar arama sayılır */
+  const on = soru ? (P.oneri ? P.oneri(tk, n, bas) : bul(L.oneri || [])) || null : null;
+  if (on && !kod.has('izin')) { if (kod.has('kapali_soru')) { kod.delete('kapali_soru'); delete kanit.kapali_soru; } ekle('isbirligi', on); }
   const g = bul(L.gizlilik); if (g) ekle('gizlilik', g);
   const k = bul(L.kapanis); if (k) ekle('kapanis', k);
   const y = bulOlumlu(L.yargi); if (y) ekle('yargi', y);
@@ -404,9 +510,40 @@ function kodla(metin, ctx) {
   }
   const uzunluk = P.uzunluk ? P.uzunluk(n, tk) : tk.length;
   if (uzunluk > 45) ekle('uzun', td('{n} sözcük', {n: uzunluk}));
-  return {kod: [...kod], kanit, tk, n, soru, dinleme: dinlemeBul(dil, P, n, tk)};
+  /* Konuşma durumu işaretleri: takip sorusu, anlatmaya izin ya da güvence, geri çevirme, görüş ve duygu sorma, öneri */
+  return {kod: [...kod], kanit, tk, n, soru, dinleme: dinlemeBul(dil, P, n, tk),
+    baska: bul(L.baska || []) || null, takip: bul(L.takip || []) || null, razi: bul(L.razi || []) || null, ret: bul(L.ret || []) || null, duyguSor: bul(L.duyguSor || []) || null, gorus: ib || null,
+    oneri: kod.has('izin') ? null : on};
 }
 VS.kodla = kodla;
+/* Kısa olumsuz yanıtlar: karakterin anlatmak istediğini geri çevirir */
+const RET_DINLEME = {tr: ['hayır', 'yok', 'sanmam', 'sanmıyorum', 'pek sayılmaz'], en: ['no', 'nope', 'not really'], es: ['no'], fr: ['non', 'pas vraiment'],
+  de: ['nein', 'nicht wirklich', 'eher nicht'], it: ['no'], ru: ['нет'], hi: ['नहीं', 'ना'], zh: ['不是', '不', '没有'], ja: ['いいえ', 'いや', '違います']};
+/* Takip sorusunun içerik taşıyıp taşımadığı: soru, dinleme, rıza, dolgu ve hitap sözcükleri çıkarıldıktan sonra kalan sözcükler */
+const DURUM_KUME = {};
+const CJK_DOLGU = /[的了吗呢吧啊呀嘛哦是我你您他她它们这那个一有在和也就都很还要会能可以么はがをにでともへやかねよすま]/g;
+function durumKume(dil) {
+  if (DURUM_KUME[dil]) return DURUM_KUME[dil];
+  const P = PAKET[dil] || PAKET.tr, L = P.L, T = DINLEME[dil];
+  const l = [].concat(L.baska || [], L.takip || [], L.razi || [], L.ret || [], L.isbirligi || [], L.destek || [], L.duyguSor || [], L.oneri || [], L.acikTam || [], L.kapaliTam || [], L.acikIfade || [],
+    L.kapaliIfade || [], L.genelAd || [], T ? T.c.split('|').concat(T.d.split('|')) : []);
+  const ifade = [...new Set(l.map(x => P.norm(x)).filter(Boolean))].sort((a, b) => b.length - a.length);
+  const tok = new Set(ifade.flatMap(x => x.split(' ')).map(sade));
+  if (VS.dil && VS.dil.dolguTum) VS.dil.dolguTum.forEach(x => tok.add(x));
+  HITAP.forEach(x => tok.add(sade(x)));
+  return (DURUM_KUME[dil] = {ifade, tok, ret: (RET_DINLEME[dil] || []).map(x => P.norm(x))});
+}
+/* Söylenen satırın karşılaştırma biçimi */
+const yalin = m => String(m || '').toLocaleLowerCase('tr-TR').replace(/[\s\p{P}\p{S}]+/gu, ' ').trim();
+const satirlarOf = x => String(x || '').split('\n').map(y => y.trim()).filter(Boolean);
+/* Aynı satır son sekiz tur içinde yinelenmez */
+const YAKIN_TUR = 8;
+/* Karakterin bantsız satırının düşük güvende kullanılmadığı türler */
+const BANT_ALT = new Set(['gorus', 'destek', 'duygu']);
+/* Ne karakterde ne genel bankada bulunan türün yerine kullanılan tür */
+const KAT_YEDEK = {gorus_0: 'acik_0', gorus_1: 'acik_1', gorus_2: 'acik_1', destek_0: 'acik_0', destek_1: 'empati_1', destek_2: 'onay', duygu_0: 'empati_0', duygu_1: 'empati_1',
+  duygu_2: 'empati_2', cekince: 'acik_0', israr: 'tekrar', bilgi_bitti: 'devam', teklif_tekrar: 'devam', gizlilik_sonra: 'onay', empati_son: 'empati_1', acik_son: 'devam',
+  oneri_0: 'tavsiye_erken'};
 
 /* Olaya özgü ölçekler: olayın kendi sonucunu (ör. hastanın durumu, değişim konuşması, risk düzeyi) izleyen 0-100 arası değerler.
    Etkiler davranış kodlarından, açılan bilgilerden, konuşulan konulardan, uygulanan eylemlerden ve incelenen ipuçlarından gelir;
@@ -428,7 +565,7 @@ VS.olcekTon = (o, deger) => {
    anahtar sözcük hiçbir konu ya da bilgiyle eşleşmediğinde düşük, eşleştiğinde yüksek eşik; olumsuz cümle benzerliği yalnızca kod ekler */
 const HAZIR_ESIK = {dusuk: 0.34, yuksek: 0.5, olumsuz: 0.55};
 /* Benzeyen hazır cümleden devralınan iletişim kodları ve olumsuz kodlar */
-const HAZIR_KOD = new Set(['selam', 'izin', 'gizlilik', 'acik_soru', 'empati', 'onay', 'ozet', 'kapanis']);
+const HAZIR_KOD = new Set(['selam', 'izin', 'gizlilik', 'acik_soru', 'empati', 'onay', 'ozet', 'isbirligi', 'destek', 'kapanis']);
 const KOTU_KOD = new Set(['yargi', 'suclayici_soru', 'erken_tavsiye']);
 class Motor {
   constructor(s, o = {}) {
@@ -465,7 +602,10 @@ class Motor {
     for (const kar of s.karakterler || []) {
       const ks = kar.kisilik || {};
       const g0 = ks.guven ?? 40, r0 = ks.gerginlik ?? 30;
-      this.d[kar.id] = {guven: g0, gerginlik: r0, acilan: {}, ima: {}, bilgiSay: {}, konuVer: {}, son: '', kapaliSeri: 0, selam: false, tanisti: false, gecmis: [{tur: 0, guven: g0, gerginlik: r0}]};
+      /* Konuşma durumu: kaynak (karakterin son sözünün dayandığı bilgi ya da konu), bekleyen (anlatmaya hazır olduğu bilgi), soylenen (söylediği
+         satırlar ve tur numaraları), takip (bilgi başına ısrar sayısı), cekince ve devamVer (çekince ve ayrıntının söylendiği bilgiler) */
+      this.d[kar.id] = {guven: g0, gerginlik: r0, acilan: {}, ima: {}, bilgiSay: {}, konuVer: {}, son: '', kapaliSeri: 0, selam: false, tanisti: false, gecmis: [{tur: 0, guven: g0, gerginlik: r0}],
+        kaynak: null, bekleyen: null, sonSatir: '', soylenen: {}, takip: {}, cekince: {}, devamVer: {}, gizlilikSay: 0};
       this.tur[kar.id] = VS.etmenTuru ? VS.etmenTuru(kar) : 'muhatap';
       this.k[kar.id] = {
         ref: kar, eylemler: kar.eylemler || [], etkilenme: kar.etkilenme || [], rehber: kar.rehber || {},
@@ -559,36 +699,90 @@ class Motor {
   }
   uslup(id) { return (this.k[id] && this.k[id].ref.uslup) === 'genc' ? 'genc' : 'yetiskin'; }
   t(m, p) { return VS.td ? VS.td(this.dil, m, p) : m; }
-  /* Bir alandaki her satır ayrı bir söyleyiş seçeneğidir; seçenekler sırayla kullanılır */
-  sec(metin, anahtar) {
-    const l = String(metin || '').split('\n').map(x => x.trim()).filter(Boolean);
+  /* Bir alandaki her satır ayrı bir söyleyiş seçeneğidir; seçenekler sırayla kullanılır. id verildiğinde karakterin son turlarda söylediği
+     seçenek atlanır. */
+  sec(metin, anahtar, id) {
+    const l = satirlarOf(metin);
     if (l.length <= 1) return l[0] || '';
     const s = this._sec || (this._sec = {});
     const k = anahtar || l[0];
-    const i = s[k] === undefined ? this.ilkSira(l.length) : (s[k] + 1) % l.length;
-    s[k] = i;
-    return l[i];
+    const i0 = s[k] === undefined ? this.ilkSira(l.length) : (s[k] + 1) % l.length;
+    if (id) for (let j = 0; j < l.length; j++) { const i = (i0 + j) % l.length; if (!this.soyledi(id, l[i])) { s[k] = i; return l[i]; } }
+    s[k] = i0;
+    return l[i0];
   }
-  banka(kat, id) {
-    /* Karaktere özgü tepki varsa genel bankanın önüne geçer; bant eki olmayan anahtar da denenir (empati_1 yoksa empati) */
-    const kt = this.k[id] && this.k[id].ref && this.k[id].ref.tepkiler;
-    if (kt) {
-      const o = kt[kat] !== undefined ? kt[kat] : kt[kat === 'selam_konuk' ? 'selam' : kat.replace(/_\d$/, '')];
-      const l = (Array.isArray(o) ? o : String(o || '').split('\n')).map(x => String(x).trim()).filter(Boolean);
-      if (l.length) {
-        const anahtar = id + ':' + kat, i = this.say[anahtar] ?? this.ilkSira(l.length);
-        this.say[anahtar] = i + 1;
-        return l[i % l.length];
-      }
+  /* Karakterin söylediği satırlar: aynı satır kısa aralıkla yinelenmez */
+  kaydet(id, m) { const D = this.d[id]; if (D && m) D.soylenen[yalin(m)] = this.kayit.length + 1; }
+  sonSoylenme(id, m) { const D = this.d[id], x = D && D.soylenen[yalin(m)]; return x === undefined ? -1 : x; }
+  soyledi(id, m) { const x = this.sonSoylenme(id, m); return x >= 0 && x > this.kayit.length + 1 - YAKIN_TUR; }
+  /* Koşullu söyleyiş: "[b2] ..." satırı yalnızca b2 açıldıktan sonra, "[-b2] ..." satırı b2 açılmadan önce söylenir; koşul metne girmez */
+  kosullu(id, l) {
+    const D = this.d[id], o = [], kosullu = [];
+    for (const x of l) {
+      const m = /^\[([^\]]*)\]\s*(.*)$/.exec(x);
+      if (!m) { o.push(x); continue; }
+      const kos = m[1].split(/[,\s]+/).filter(Boolean);
+      if (m[2] && kos.every(k => k[0] === '-' ? !D.acilan[k.slice(1)] : !!D.acilan[k])) kosullu.push(m[2]);
     }
+    /* Koşulu sağlanan satırlar görüşmenin o anına özgü olduğu için önce gelir */
+    return kosullu.concat(o);
+  }
+  /* Görüşmenin evresi: hiçbir bilgi açılmadı (once), bazıları açıldı (ara), hepsi açıldı (son) */
+  evre(id) {
+    const D = this.d[id], l = this.k[id].bilgi;
+    if (!l.length) return 'once';
+    const n = l.filter(b => D.acilan[b.id]).length;
+    return n === 0 ? 'once' : n === l.length ? 'son' : 'ara';
+  }
+  /* Karakterin şu anda anlatmaya hazır olduğu bilgi: eşiği aşılmış, açılmamış bilgilerden önce ima edilen, sonra eşiği düşük olan */
+  teklifAday(id, atif) {
+    const D = this.d[id];
+    const l = this.k[id].bilgi.filter(b => !D.acilan[b.id] && D.guven >= this.esik(b, atif) && D.gerginlik < 70);
+    l.sort((a, b) => (D.ima[b.id] ? 1 : 0) - (D.ima[a.id] ? 1 : 0) || Number(a.esik ?? 50) - Number(b.esik ?? 50));
+    return l[0] || null;
+  }
+  /* Evreye göre tür: güvence ikinci kez ya da bütün bilgiler açıldıktan sonra başka yanıt alır; anlatacak bilgisi kalmayan karakter
+     anlatmaya hazır olduğunu sezdirmez, her şeyi anlatmış karakter sonraki adımı konuşmak ister */
+  katDuzelt(kat, id) {
+    const D = this.d[id], ev = this.evre(id), bilgiVar = this.k[id].bilgi.length > 0;
+    if (kat === 'gizlilik' && (D.gizlilikSay > 0 || ev === 'son')) return 'gizlilik_sonra';
+    /* Bütün bilgiler anlatıldıysa empatiye karakterin bu evre için yazılmış yanıtı, yoksa orta güvendeki yanıtı verilir */
+    if (/^(acik|empati)_2$/.test(kat) && bilgiVar && !this.teklifAday(id, this._atif)) {
+      const kt = this.k[id].ref.tepkiler || {};
+      return ev === 'son' && (kat === 'acik_2' || kt.empati_son !== undefined) ? kat.replace('_2', '_son') : kat.replace('_2', '_1');
+    }
+    if ((/^acik_[01]$/.test(kat) || kat === 'devam') && ev === 'son') return 'acik_son';
+    return kat;
+  }
+  banka(kat0, id) {
+    const kat = this.katDuzelt(kat0, id);
+    this._kat = kat;
+    const kt = this.k[id] && this.k[id].ref && this.k[id].ref.tepkiler;
+    /* Karaktere özgü tepki genel bankanın önüne geçer; bant eki olmayan anahtar da denenir (empati_1 yoksa empati). Görüş, destek ve duygu
+       türlerinde düşük güvenin yanıtı karakterin bantsız satırlarından alınmaz. */
+    const kar = k => {
+      if (!kt) return [];
+      let o = kt[k];
+      if (o === undefined) { const g = k === 'selam_konuk' ? 'selam' : k.replace(/_\d$/, ''); if (!(BANT_ALT.has(g) && /_0$/.test(k))) o = kt[g]; }
+      return this.kosullu(id, (Array.isArray(o) ? o : String(o == null ? '' : o).split('\n')).map(x => String(x).trim()).filter(Boolean));
+    };
     const B = (VS.BANKALAR && VS.BANKALAR[this.dil]) || VS.BANKA;
-    const b = B[kat] || VS.BANKA[kat];
-    if (!b) return '';
-    const arr = Array.isArray(b) ? b : (b[this.uslup(id)] || b.yetiskin);
-    const anahtar = id + ':' + kat;
-    const i = this.say[anahtar] ?? this.ilkSira(arr.length);
-    this.say[anahtar] = i + 1;
-    return arr[i % arr.length];
+    const genel = k => { const b = B[k] || VS.BANKA[k]; return b ? (Array.isArray(b) ? b : (b[this.uslup(id)] || b.yetiskin)).map(String).filter(x => x.trim()) : []; };
+    let k = kat, a = kar(k), g = genel(k);
+    for (let i = 0; i < 4 && !a.length && !g.length && KAT_YEDEK[k]; i++) { k = KAT_YEDEK[k]; a = kar(k); g = genel(k); }
+    /* Sıradaki, son turlarda söylenmemiş söyleyiş: önce karakterinkiler, sonra genel bankanınkiler */
+    const al = (l, anahtar) => {
+      if (!l.length) return '';
+      const i0 = this.say[anahtar] ?? this.ilkSira(l.length);
+      for (let j = 0; j < l.length; j++) { const m = l[(i0 + j) % l.length]; if (!this.soyledi(id, m)) { this.say[anahtar] = i0 + j + 1; return m; } }
+      return '';
+    };
+    const m = al(a, id + ':' + kat) || al(g, id + ':' + kat + ':g');
+    if (m) return m;
+    /* Bütün söyleyişler yakın turlarda söylendiyse en uzun süredir söylenmeyen seçilir */
+    let en = '', enS = Infinity;
+    for (const x of a.concat(g)) { const t = this.sonSoylenme(id, x); if (t < enS) { enS = t; en = x; } }
+    return en;
   }
   ilkSira(n) { return this.karistir && n > 1 ? Math.floor(this.karistir() * n) % n : 0; }
   bant(id) {
@@ -619,8 +813,11 @@ class Motor {
     const D = this.d[id];
     if (!D || D.tanisti) return [];
     D.tanisti = true;
-    const kar = this.k[id].ref;
-    return [{kim: id, metin: this.sec(kar.acilis, id + ':acilis') || this.banka('selam', id), tur: 'soz'}];
+    const kar = this.k[id].ref, m = this.sec(kar.acilis, id + ':acilis') || this.banka('selam', id);
+    this.kaydet(id, m);
+    D.kaynak = {tur: 'acilis', sira: this.kayit.length};
+    D.sonSatir = m;
+    return [{kim: id, metin: m, tur: 'soz'}];
   }
   /* Etkileşim akışının kullandığı yardımcılar */
   duygu(id, dg, dr) {
@@ -811,17 +1008,19 @@ class Motor {
     /* Meslektaş karakterler (hekim, hemşire, öğretim üyesi) teknik terimlere olumsuz tepki vermez */
     if (kar.meslektas) kod.delete('jargon');
     const atif = this.ipuclari.filter(ip => this.ipucu[ip.id] && eslestir(c.tk, ip._k).n);
+    /* Kendini tanıtma cümlesindeki rol adı ("Soy estudiante de medicina") bir konunun ya da bilginin anahtar sözcüğüyle eşleşmez */
+    const R = this.ctx.rolYalin, tkE = kod.has('selam') && R && R.length ? c.tk.filter(x => CJK.test(x) || !eslestir([x], R).n) : c.tk;
 
     /* Anahtar sözcükle eşleşen bütün konu ve bilgiler, belirsizlik ölçümü için aday olarak tutulur */
     const adaylar = [];
     let bilgi = null, bp = 0;
     for (const b of K.bilgi) {
-      const m = eslestir(c.tk, b._k);
+      const m = eslestir(tkE, b._k);
       if (m.puan) adaylar.push({tur: 'bilgi', id: b.id, puan: m.puan});
       if (m.puan > bp || (m.puan && m.puan === bp && Number(b.esik) < Number(bilgi.esik))) { bilgi = b; bp = m.puan; }
     }
     let konu = null, kp = 0;
-    for (const t of K.konu) { const m = eslestir(c.tk, t._k); if (m.puan) adaylar.push({tur: 'konu', id: t.id, puan: m.puan}); if (m.puan > kp) { konu = t; kp = m.puan; } }
+    for (const t of K.konu) { const m = eslestir(tkE, t._k); if (m.puan) adaylar.push({tur: 'konu', id: t.id, puan: m.puan}); if (m.puan > kp) { konu = t; kp = m.puan; } }
     let yol = bilgi || konu ? 'anahtar' : '';
     /* Serbest yazılan cümle karakterin olaya özgü hazır cümlelerinden birine yeterince benziyorsa o cümlenin amacıyla işlenir.
        Anahtar sözcük henüz açılmamış bir bilgiyle ya da konuşulmamış bir konuyla eşleştiğinde bu eşleşmenin önüne yalnızca çok yakın
@@ -839,16 +1038,21 @@ class Motor {
       const a = this.hazirBul(id, metin);
       const yeniHedef = (bilgi && !D.acilan[bilgi.id]) || (konu && !Object.keys(D.konuVer).some(k => k.startsWith(konu.id + ':')));
       /* Selamlaşma, gizlilik güvencesi ve kapanış genellikle kalıplarından tanınır; bunlara benzetme yalnızca çok yakın cümlede yapılır */
-      const guclu = yeniHedef || (a.en && ['selam', 'gizlilik', 'kapanis'].includes(a.en.s.tur));
+      /* Görüş, duygu sorma, destek, öneri ya da "başka bir şey" daveti sözlükten tanındıysa da yalnızca çok yakın cümleye benzetilir */
+      const eylemVar = !!(c.gorus || c.duyguSor || c.baska || c.oneri || kod.has('destek'));
+      const guclu = yeniHedef || eylemVar || (a.en && ['selam', 'gizlilik', 'kapanis'].includes(a.en.s.tur));
       if (a.en && a.en.puan >= (guclu ? HAZIR_ESIK.yuksek : HAZIR_ESIK.dusuk)) {
         hazir = a.en;
         /* Karşılama, güvence ya da kapanış cümlesine benzeyen ifade yeni bir konuya ya da bilgiye de değiniyorsa ("Merhaba, ben ...;
            neler olduğunu anlatır mısınız?") amacı anahtar sözcüklerden belirlenir; benzeyen cümleden yalnızca iletişim kodları alınır */
         const kalip = ['selam', 'gizlilik', 'kapanis'].includes(a.en.s.tur) && !a.en.s.bilgi && !a.en.s.konu && !a.en.s.ipucu;
-        if (!(kalip && yeniHedef)) niyet = VS.cumleNiyeti(a.en.s);
+        /* Hazır cümlenin neredeyse aynısı yazıldıysa cümlenin amacı korunur */
+        if (!(kalip && yeniHedef) || a.en.puan >= 0.8) niyet = VS.cumleNiyeti(a.en.s);
       }
       /* Olumsuz bir hazır cümleye çok benzeyen ifade, o cümlenin olumsuz davranış kodunu taşır */
-      if (a.olumsuz && a.olumsuz.puan >= HAZIR_ESIK.olumsuz && !a.olumsuz.kotu.some(k => kod.has(k))) a.olumsuz.kotu.forEach(k => kod.add(k));
+      /* Tek ya da iki sözcüklük ifade ("Pourquoi ?") ortak sözcüğü yüzünden olumsuz bir hazır cümleye benzemiş sayılmaz */
+      const kisaIfade = PK.bitisik ? c.n.replace(/\s/g, '').length < 6 : c.tk.length < 3;
+      if (a.olumsuz && !kisaIfade && a.olumsuz.puan >= HAZIR_ESIK.olumsuz && !a.olumsuz.kotu.some(k => kod.has(k))) a.olumsuz.kotu.forEach(k => kod.add(k));
       if (hazir) { c.benzerlik = hazir.puan; hazir.kod.forEach(k => kod.add(k)); yol = 'hazir'; }
     }
     /* Anahtar sözcük tutmadığında, öğretim elemanının yazdığı örnek sorulara benzerlik denenir */
@@ -873,6 +1077,77 @@ class Motor {
     if (yorum && Array.isArray(yorum.kod)) for (const k of yorum.kod) if (VS.ETKI[k] && !kod.has(k)) { kod.add(k); modelKod.add(k); }
     return {c, kod, atif, bilgi, konu, bp, kp, hazir, kisa, niyet, yol, adaylar, modelKod};
   }
+  /* Cümlenin içerik taşıyan sözcükleri: soru, dinleme, rıza, dolgu ve hitap sözcükleri ile karakterin adı çıkarıldıktan sonra kalanlar */
+  icerik(id, c) {
+    const P = PAKET[this.dil] || PAKET.tr, K = durumKume(this.dil), ad = sade(this.k[id].ref.ad || '');
+    if (P.bitisik) {
+      let r = c.n.replace(/[\s?]/g, '');
+      for (const p of K.ifade) { const q = p.replace(/\s/g, ''); if (q) r = r.split(q).join(''); }
+      for (const w of ad.split(/\s+/)) if (w) r = r.split(w).join('');
+      r = r.replace(CJK_DOLGU, '');
+      return r.length > 1 ? [r] : [];
+    }
+    const adT = new Set(ad.split(/\s+/));
+    return c.tk.map(sade).filter(t => t.length > 1 && !K.tok.has(t) && !adT.has(t) && !(this.dil === 'tr' && MI.test(t)) && !/^\d+$/.test(t));
+  }
+  /* Öğrencinin içerik sözcükleri karakterin son sözünde geçiyor mu ("İtiraz etmek kolay olmuyor." → "Ne anlamda itiraz?") */
+  yanki(id, l) {
+    const son = this.d[id].sonSatir || '', P = PAKET[this.dil] || PAKET.tr;
+    if (!son || !l.length) return false;
+    if (P.bitisik) { const t = sade(son).replace(/\s/g, ''); return l.every(x => { for (let i = 0; i + 2 <= x.length; i++) if (!t.includes(x.slice(i, i + 2))) return false; return true; }); }
+    const st = P.norm(son).replace(/\?/g, ' ').split(' ').filter(Boolean).map(sade);
+    return l.every(x => st.some(u => { const k = Math.min(5, x.length, u.length); return k >= 4 && x.slice(0, k) === u.slice(0, k); }));
+  }
+  /* Cümlenin konuşmanın durumuna göre işlevi (yan etkisiz). kaynak: karakterin bir önceki sözünün dayandığı bilgi ya da konu; bekleyen:
+     karakterin anlatmaya hazır olduğunu sezdirdiği bilgi; takip: içerik taşımayan ya da karakterin son sözünü yineleyen kısa soru ("Ne gibi?",
+     "Neden?", "Nasıl yani?"); razi: anlatmaya izin, güvence ya da kısa onay; ret: geri çevirme; gorus, destek, duygu, oneri: görüş sorma,
+     yardım sunma, duygu sorma ve soru biçiminde öneri. Dil modelinin seçtiği iletişim türü de hesaba katılır. */
+  durumOku(id, z, yorum) {
+    const D = this.d[id], {c, kod} = z, sira = this.kayit.length, P = PAKET[this.dil] || PAKET.tr, K = durumKume(this.dil);
+    /* Soru olmayan empati, onaylama ya da özetleme cümlesinde dil modelinin "açıklama isteme", "duygu sorma" ya da "görüş sorma" yorumu
+       kullanılmaz ("Anlıyorum seni") */
+    const ey0 = (yorum && yorum.eylem) || '', pozitif = kod.has('empati') || kod.has('onay') || kod.has('ozet');
+    const ey = ['clarify', 'feelings', 'opinion'].includes(ey0) && !c.soru && pozitif ? '' : ey0;
+    const kaynak = D.kaynak && D.kaynak.sira === sira ? D.kaynak : null;
+    const bekleyen = D.bekleyen && D.bekleyen.sira === sira && !D.acilan[D.bekleyen.bilgi] ? D.bekleyen : null;
+    const ic = this.icerik(id, c), yanki = ic.length > 0 && ic.length <= 3 && this.yanki(id, ic);
+    const kisaCumle = P.bitisik ? c.n.replace(/[\s?]/g, '').length <= 24 : c.tk.length <= 9;
+    const olumsuz = kod.has('yargi') || kod.has('suclayici_soru');
+    const soru = !!c.soru || kod.has('acik_soru') || kod.has('kapali_soru');
+    /* Görüş, duygu, destek ve öneri cümleleri karakterin son sözüne yönelen takip sorusu sayılmaz */
+    const eylem = !!c.gorus || !!c.duyguSor || kod.has('destek') || !!c.oneri || !!c.baska || ['opinion', 'feelings', 'support'].includes(ey);
+    const takip = !olumsuz && kisaCumle && (ey === 'clarify' || (!eylem && (soru || !!c.takip) && (!ic.length || yanki)));
+    const nn = P.bitisik ? c.n.replace(/\s/g, '') : ' ' + c.n.replace(/\?/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
+    const hayir = !!z.kisa && K.ret.some(x => P.bitisik ? nn.includes(x.replace(/\s/g, '')) : nn.includes(' ' + x + ' '));
+    const ret = (!!c.ret || hayir) && !kod.has('gizlilik') && !c.razi;
+    const razi = !olumsuz && !ret && (ey === 'agree' || ey === 'privacy' || !!c.razi || !!z.kisa || kod.has('gizlilik') || (!c.soru && (kod.has('empati') || kod.has('onay'))) || takip);
+    return {kaynak, bekleyen, takip, razi, ret, ic, yanki,
+      gorus: !olumsuz && (ey === 'opinion' || !!c.gorus), destek: !olumsuz && (ey === 'support' || kod.has('destek')),
+      duygu: !olumsuz && (ey === 'feelings' || !!c.duyguSor), oneri: !olumsuz && !!c.oneri};
+  }
+  /* Durumdan çıkan hedef (yan etkisiz). kabul: öğrenci karakterin anlatmak istediğine izin verdi, bekleyen bilgi açılır; takip: kısa soru
+     karakterin son sözünün bilgisine ya da konusuna bağlanır; sor: öğrenci karşılık vermediyse karakter anlatıp anlatmayacağını sorar.
+     Seçilen hazır cümlenin, anahtar sözcüğün ya da dil modelinin gösterdiği başka bir hedef bunların önüne geçer. */
+  durumHedef(id, z, ds) {
+    const K = this.k[id], D = this.d[id], n = z.niyet, acikHedef = !!(n && (n.bilgi || n.konu)), yanit = !!(n && n.yanit), o = {kabul: null, takip: null, sor: false};
+    const bk = ds.bekleyen ? K.bilgi.find(b => b.id === ds.bekleyen.bilgi) : null;
+    /* İçerik sözcüğü taşımayan izin ("Sí, cuénteme") yazılan cümlenin bir hazır cümleye ya da anahtar sözcüğe zayıf benzerliğinden önce gelir;
+       öğrencinin seçtiği hazır cümlenin hedefi ise izinden önce gelir */
+    const salt = !ds.ic.length && z.yol !== 'niyet';
+    if (bk && ds.razi && !yanit && (salt || (!(z.bilgi && z.bilgi !== bk) && !z.konu && !(acikHedef && n.bilgi !== bk.id)))) { o.kabul = bk; return o; }
+    const kn = ds.kaynak;
+    if (kn && (kn.tur === 'bilgi' || kn.tur === 'konu') && !acikHedef && !yanit) {
+      const x = kn.tur === 'bilgi' ? K.bilgi.find(b => b.id === kn.id) : K.konu.find(t => t.id === kn.id);
+      /* İçerik sözcüğü taşımayan takip sorusu ("Warum?") başka bir bilgiye soru sözcüğüyle değinse de karakterin son sözüne bağlanır */
+      const bos = !ds.ic.length;
+      const ayni = x && (bos || (kn.tur === 'bilgi' ? (!z.bilgi || z.bilgi === x) && !z.konu : (!z.konu || z.konu === x) && !z.bilgi));
+      if (ayni && ds.takip) o.takip = {tur: kn.tur, x, adim: kn.adim};
+      /* Kısa dinleme işareti ("Hı hı", "Evet") henüz açılmamış bir bilgiye değinen sözden sonra, güven yeterliyse karakteri o bilgiyi anlatmaya yöneltir */
+      else if (ayni && z.kisa && kn.tur === 'bilgi' && !D.acilan[x.id] && D.guven >= this.esik(x, z.atif) - 5 && D.gerginlik < 70) o.takip = {tur: 'bilgi', x, adim: kn.adim, kisa: true};
+    }
+    if (!o.takip && bk && !ds.razi && !ds.ret && !z.bilgi && !z.konu && !acikHedef && !yanit && !(ds.bekleyen.sor > 0) && !ds.gorus && !ds.duygu && !ds.destek && !ds.oneri) o.sor = true;
+    return o;
+  }
   /* Motorun yazılan cümleyi ne ölçüde tanıdığı (yan etkisiz). Dil modeli desteği "motor emin olmadığında" kipinde yalnızca emin olunmayan
      cümlelerde istenir. neden: 'eslesmedi' (konu, bilgi ya da iletişim türü bulunamadı), 'hedefsiz_soru' (soru bir konuya ya da bilgiye
      bağlanamadı), 'zayif' (yalnızca düşük benzerlikle eşleşti), 'belirsiz' (iki aday aynı ölçüde eşleşti), 'bildirim' (soru olmayan
@@ -880,6 +1155,7 @@ class Motor {
   tani(id, metin) {
     if (!this.k[id] || this.tur[id] !== 'muhatap') return {emin: true, neden: '', kod: [], hedef: '', kesin: false};
     const z = this.cozumle(id, metin, null, null), {c, kod} = z, D = this.d[id], hn = z.bilgi || z.konu;
+    this._atif = z.atif;
     const l = z.adaylar.slice().sort((a, b) => b.puan - a.puan);
     /* kesin: ifade öğretim elemanının yazdığı bir hazır cümleye çok benziyor; bu eşleşme dil modelinin yorumundan önce gelir */
     const kesin = !!z.hazir && z.hazir.puan >= 0.5;
@@ -890,6 +1166,12 @@ class Motor {
     const hedef = z.bilgi || z.konu, soru = !!c.soru || kod.has('acik_soru') || kod.has('kapali_soru');
     /* Yargı, suçlayıcı soru, birden çok soru ve kapanış motorun yanıtını kendi başına belirler */
     if (kod.has('yargi') || (kod.has('suclayici_soru') && !z.bilgi) || (kod.has('coklu_soru') && !hedef) || (kod.has('kapanis') && !soru)) return S(true, 'kod');
+    /* Karakterin son sözüne yönelen takip sorusu ve karakterin anlatmak istediğine verilen izin konuşmanın durumundan anlaşılır */
+    const ds = this.durumOku(id, z, null), dh = this.durumHedef(id, z, ds);
+    if (dh.kabul || dh.takip) return S(true, 'surdurme');
+    /* Görüş ve duygu sorma, destek ve soru biçiminde öneri: başka bir içerik sözcüğü taşımayan cümlede tür sözlükten tanınır */
+    if ((ds.gorus || ds.duygu || ds.destek || ds.oneri) && !hedef && ds.ic.length <= 1) return S(true, 'eylem');
+    if (ds.razi && !ds.ic.length && !c.soru && !kod.size && !hedef) return S(true, 'kisa');
     if (z.yol === 'hazir' || z.yol === 'niyet') return z.hazir && z.hazir.puan < 0.45 ? S(false, 'zayif') : S(true, 'hazir');
     if (z.yol === 'benzerlik') return (c.benzerlik || 0) >= 0.62 ? S(true, 'benzerlik') : S(false, 'zayif');
     /* Soru olmayan bir cümlenin (öneri, plan, yansıtma, değerlendirme) anahtar sözcükle bir konuya ya da bilgiye bağlanması çoğu zaman
@@ -917,6 +1199,9 @@ class Motor {
     let {bilgi, konu} = z;
     niyet = z.niyet;
     const PK = PAKET[this.dil] || PAKET.tr;
+    this._atif = atif;
+    /* Konuşmanın durumu: karakterin son sözünün kaynağı, anlatmaya hazır olduğu bilgi ve cümlenin işlevi */
+    const ds = this.durumOku(id, z, yorum), dh = this.durumHedef(id, z, ds);
 
     /* Plan önerisi olarak seçilen hazır cümle, kibar bir soru biçiminde kurulmuş olsa da öneri sayılır */
     if (niyet && niyet.tur === 'plan') { ['acik_soru', 'kapali_soru', 'coklu_soru', 'izin'].forEach(x => kod.delete(x)); kod.add('tavsiye'); }
@@ -928,7 +1213,7 @@ class Motor {
     /* Görüşmenin başındaki "geldiğiniz için teşekkürler" bir karşılamadır, vedalaşma sayılmaz */
     if (yeniSelam) kod.delete('kapanis');
     if (kod.has('kapali_soru')) { D.kapaliSeri++; if (D.kapaliSeri >= 3) kod.add('seri_kapali'); }
-    else if (c.soru || kod.has('empati')) D.kapaliSeri = 0;
+    else if (c.soru || kod.has('empati') || kod.has('isbirligi')) D.kapaliSeri = 0;
     if (c.n && c.n === D.son) kod.add('tekrar');
     D.son = c.n;
     if (atif.length) kod.add('ipucu_atif');
@@ -951,84 +1236,170 @@ class Motor {
     }
     const once = (() => { const t = this.d[id]; const gg = t.guven, rr = t.gerginlik; t.guven = g0; t.gerginlik = r0; const b = this.bant(id); t.guven = gg; t.gerginlik = rr; return b; })();
 
-    const sat = [];
-    const soz = t => { if (t) sat.push({kim: id, metin: t, tur: 'soz'}); };
+    const sat = [], katlar = [];
+    let kaynakYeni = null;
+    /* Karakterin sözü; kaynak: sözün dayandığı bilgi ya da konu (bir sonraki takip sorusu buna bağlanır) */
+    const soz = (t, kn) => { if (t) { sat.push({kim: id, metin: t, tur: 'soz'}); this.kaydet(id, t); if (kn) kaynakYeni = kn; } };
+    const bsoz = (kat, kn) => { const m = this.banka(kat, id); katlar.push(this._kat); soz(m, kn); };
+    const bant = () => this.bant(id);
     /* Açılmış bilgiye ya da konuşulmuş konuya değinen destekleyici ifade ve öneri, bilginin yinelenmesiyle değil, ifadenin kendisine verilen yanıtla karşılanır */
     const destek = !c.soru && ['empati', 'onay', 'ozet', 'tavsiye', 'erken_tavsiye'].some(x => kod.has(x));
-    const destekYanit = () => soz(kod.has('empati') ? this.banka('empati_' + this.bant(id), id) : kod.has('onay') ? this.banka('onay', id) : kod.has('ozet') ? this.banka('ozet', id)
-      : this.banka(kod.has('erken_tavsiye') ? 'tavsiye_erken' : 'tavsiye', id));
-    const genel = () => soz(kod.has('kapali_soru') ? this.banka('kapali', id) : this.banka('acik_' + this.bant(id), id));
-    let acilan = null, eslesme = 'genel';
+    /* Özetlenen bilginin henüz söylenmemiş ayrıntısı (devam) varsa karakter özete yanıt verdikten sonra onu da ekler */
+    const ozetBilgi = () => {
+      if (!kod.has('ozet')) return null;
+      for (const x of [bilgi && bilgi.id].concat((niyet && niyet.sonra) || []).filter(Boolean).reverse()) {
+        const b = K.bilgi.find(y => y.id === x);
+        if (b && D.acilan[b.id] && String(b.devam || '').trim() && !D.devamVer[b.id]) return b;
+      }
+      return null;
+    };
+    const devamSoyle = b => { soz(this.sec(b.devam, b.id + ':devam', id), {tur: 'bilgi', id: b.id, adim: 'devam'}); D.devamVer[b.id] = true; };
+    const ozetYanit = () => { const b = ozetBilgi(); bsoz('ozet'); if (b) devamSoyle(b); };
+    const destekYanit = () => {
+      if (kod.has('empati')) bsoz('empati_' + bant());
+      else if (kod.has('onay')) bsoz('onay');
+      else if (kod.has('ozet')) ozetYanit();
+      else bsoz(kod.has('erken_tavsiye') ? 'tavsiye_erken' : 'tavsiye');
+    };
+    const genel = () => bsoz(kod.has('kapali_soru') ? 'kapali' : 'acik_' + bant());
+    let acilan = null, eslesme = 'genel', yenidenSor = false;
     const selamYaniti = yeniSelam && !kod.has('yargi');
     /* Hazır cümlenin olaya özgü yanıtı varsa (plan, açıklama, izleyen açık soru) karakter o yanıtı verir; olumsuz bir davranış kodu bu yanıtın önüne geçer */
     const hazirYanit = niyet && niyet.yanit && !['yargi', 'suclayici_soru', 'erken_tavsiye'].some(x => kod.has(x));
     /* Olayın dilinin yazısıyla yazılmamış ifadeyi (ör. Türkçe olayda Kiril yazısı) karakter anlamaz */
     const yabanci = !(YAZI[this.dil] || YAZI.latin).test(ham) && !niyet && !bilgi && !konu;
+    const imaSoyle = b => { soz(this.sec(b.ima, b.id + ':ima', id), {tur: 'bilgi', id: b.id, adim: 'ima'}); D.ima[b.id] = true; eslesme = 'ima'; };
+    const ac = b => {
+      soz(this.sec(b.acilis, b.id + ':acilis', id), {tur: 'bilgi', id: b.id, adim: 'acik'});
+      D.acilan[b.id] = this.kayit.length + 1;
+      acilan = b.id;
+      D.guven = sinirla(D.guven + 3); D.gerginlik = sinirla(D.gerginlik - 3);
+      eslesme = 'bilgi';
+    };
+    /* Güven yetmediğinde karakter bilgiyi saklar: ilk soruda kaçamak yanıt verir; daha önce ima ettiği ya da çekince koyduğu bilgiyi
+       inkâr etmez. Sonraki sorularda önce ima eder, sonra çekincesini söyler; ısrar sürerse gerginliği artar. */
+    const sakla = (b, kisaMi) => {
+      const e = this.esik(b, atif), n = (D.takip[b.id] = (D.takip[b.id] || 0) + 1);
+      const kac = String(b.kacamak || '').trim() ? this.sec(b.kacamak, b.id + ':kacamak', id) : '';
+      if (!kisaMi && kac && !this.soyledi(id, kac) && !D.cekince[b.id] && !D.ima[b.id]) { soz(kac, {tur: 'bilgi', id: b.id, adim: 'kacamak'}); D.gerginlik = sinirla(D.gerginlik + 2); eslesme = 'kacamak'; return; }
+      if (String(b.ima || '').trim() && !D.ima[b.id] && D.guven >= e - 20) { imaSoyle(b); return; }
+      if (!kisaMi && n >= 3) { bsoz('israr', {tur: 'bilgi', id: b.id, adim: 'israr'}); D.gerginlik = sinirla(D.gerginlik + 3); eslesme = 'israr'; return; }
+      D.cekince[b.id] = true;
+      bsoz('cekince', {tur: 'bilgi', id: b.id, adim: 'cekince'});
+      eslesme = 'cekince';
+    };
     /* Konuşmayı sürdürme: önce henüz değinilmemiş bir kaygıya ima, sonra güven düzeyine uygun bir sürdürme (iki kez), sonra söz
        öğrenciye bırakılır; art arda üçüncü kısa onayda da söz öğrenciye bırakılır */
     const surdur = ardisik => {
       const ima = ardisik < 3 ? this.imaBul(id, atif) : null;
-      if (ima) { soz(this.sec(ima.ima, ima.id + ':ima')); D.ima[ima.id] = true; return 'ima'; }
+      if (ima) { imaSoyle(ima); return 'ima'; }
       D.surdur = (D.surdur || 0) + 1;
-      soz(this.banka(ardisik >= 3 || D.surdur > 2 ? 'devam' : 'acik_' + this.bant(id), id));
+      bsoz(ardisik >= 3 || D.surdur > 2 ? 'devam' : 'acik_' + bant());
       return 'devam';
     };
-    if (yabanci) { soz(this.banka('anlamadim', id)); eslesme = 'eslesmedi'; }
-    else if (hazirYanit) { soz(this.sec(niyet.yanit, id + ':y:' + niyet.yanit.slice(0, 40))); eslesme = 'hazir'; }
-    else if (kod.has('yargi')) { soz(this.banka('yargi', id)); eslesme = 'yargi'; }
-    else if (kod.has('kapanis')) soz(this.banka('kapanis', id));
-    else if (kod.has('suclayici_soru') && !bilgi) { soz(this.banka('suclayici', id)); eslesme = 'suclayici'; }
-    else if (kod.has('coklu_soru') && !bilgi && !konu) soz(this.banka('coklu', id));
-    else if (kod.has('tekrar')) soz(this.banka('tekrar', id));
+    /* Takip sorusu karakterin son sözünün bilgisine ya da konusuna bağlanır ve konuşma o noktada derinleşir. Karakterin kendi değindiği
+       bilginin sorulması açılma eşiğini beş puan düşürür. Bilgi ya da konu tükendiyse karakter aklındaki başka bir kaygıya değinir; o da
+       yoksa söyleyeceklerinin bu kadar olduğunu belirtir. */
+    const takipYanit = h => {
+      if (h.tur === 'bilgi') {
+        const b = h.x;
+        if (!D.acilan[b.id]) {
+          if (D.guven >= this.esik(b, atif) - 5 && D.gerginlik < 70 && !kod.has('suclayici_soru')) ac(b);
+          else sakla(b, h.kisa);
+          return;
+        }
+        if (String(b.devam || '').trim() && !D.devamVer[b.id]) { devamSoyle(b); eslesme = 'bilgi_devam'; return; }
+      } else {
+        const t = h.x, acKey = t.id + ':acik';
+        if (String(t.acik || '').trim() && !D.konuVer[acKey] && D.guven >= 35 && D.gerginlik < 70) {
+          D.konuVer[acKey] = 1;
+          soz(sozKoy(this.sec(t.acik, acKey, id), ham, kar.ad, this.dil), {tur: 'konu', id: t.id, adim: 'acik'});
+          eslesme = 'konu';
+          return;
+        }
+        const ver = D.konuVer[acKey] ? 'acik' : 'temkinli', yeni = satirlarOf(t[ver]).find(x => this.sonSoylenme(id, x) < 0);
+        if (yeni) {
+          D.konuVer[t.id + ':' + ver] = (D.konuVer[t.id + ':' + ver] || 0) + 1;
+          soz(sozKoy(yeni, ham, kar.ad, this.dil), {tur: 'konu', id: t.id, adim: ver});
+          eslesme = 'konu';
+          return;
+        }
+      }
+      const ima = this.imaBul(id, atif);
+      if (ima) { imaSoyle(ima); return; }
+      bsoz('bilgi_bitti');
+      eslesme = 'bilgi_bitti';
+    };
+    if (yabanci) { bsoz('anlamadim'); eslesme = 'eslesmedi'; }
+    else if (hazirYanit) { soz(this.sec(niyet.yanit, id + ':y:' + niyet.yanit.slice(0, 40), id), {tur: 'plan'}); eslesme = 'hazir'; }
+    else if (kod.has('yargi')) { bsoz('yargi'); eslesme = 'yargi'; }
+    else if (kod.has('kapanis')) bsoz('kapanis');
+    else if (kod.has('suclayici_soru') && !bilgi) { bsoz('suclayici'); eslesme = 'suclayici'; }
+    else if (kod.has('coklu_soru') && !bilgi && !konu) bsoz('coklu');
+    else if (kod.has('tekrar')) bsoz('tekrar');
+    /* Karakter bir önceki sözünde anlatmaya hazır olduğunu sezdirdiyse kısa bir onay, güvence ya da "Neler?" sorusu anlatmasına izin verir */
+    else if (dh.kabul) { ac(dh.kabul); eslesme = 'bekleyen'; }
+    else if (dh.takip) { takipYanit(dh.takip); if (eslesme === 'genel') eslesme = 'takip'; }
+    else if (dh.sor) { bsoz('teklif_tekrar', {tur: 'teklif', id: ds.bekleyen.bilgi}); yenidenSor = true; eslesme = 'bekleyen'; }
     else if (bilgi) {
-      const esik = this.esik(bilgi, atif);
       if (D.acilan[bilgi.id]) {
         eslesme = 'bilgi_tekrar';
         if (destek) destekYanit();
         else {
           const n = D.bilgiSay[bilgi.id] || 0;
           D.bilgiSay[bilgi.id] = n + 1;
-          if (n === 0 && bilgi.devam) soz(this.sec(bilgi.devam, bilgi.id + ':devam'));
-          else if (n <= 1) { const a = this.sec(bilgi.acilis, bilgi.id + ':acilis'); soz(this.banka('tekrar_bilgi', id) + ilkKucuk(a, this.dil, this.adlar)); }
+          if (String(bilgi.devam || '').trim() && !D.devamVer[bilgi.id]) devamSoyle(bilgi);
+          else if (n <= 1) {
+            const a = this.sec(bilgi.acilis, bilgi.id + ':acilis'), on = this.banka('tekrar_bilgi', id);
+            soz(on + ilkKucuk(a, this.dil, this.adlar), {tur: 'bilgi', id: bilgi.id, adim: 'acik'});
+          }
           else genel();
         }
-      } else if (D.guven >= esik && D.gerginlik < 70 && !kod.has('suclayici_soru')) {
-        soz(this.sec(bilgi.acilis, bilgi.id + ':acilis'));
-        D.acilan[bilgi.id] = this.kayit.length + 1;
-        acilan = bilgi.id;
-        D.guven = sinirla(D.guven + 3); D.gerginlik = sinirla(D.gerginlik - 3);
-        eslesme = 'bilgi';
-      } else { soz(this.sec(bilgi.kacamak, bilgi.id + ':kacamak') || this.banka('acik_0', id)); D.gerginlik = sinirla(D.gerginlik + 2); eslesme = 'kacamak'; }
+      } else if (D.guven >= this.esik(bilgi, atif) && D.gerginlik < 70 && !kod.has('suclayici_soru')) ac(bilgi);
+      else sakla(bilgi, false);
     }
     else if (konu) {
       const ver0 = (D.guven < 40 || D.gerginlik >= 65) ? 'temkinli' : 'acik';
       const ver = String(konu[ver0] || '').trim() ? ver0 : (String(konu.acik || '').trim() ? 'acik' : 'temkinli');
-      const anahtar = konu.id + ':' + ver;
-      const metin = sozKoy(this.sec(konu[ver], anahtar), ham, kar.ad, this.dil);
+      const anahtar = konu.id + ':' + ver, kn = {tur: 'konu', id: konu.id, adim: ver};
+      const metin = sozKoy(this.sec(konu[ver], anahtar, id), ham, kar.ad, this.dil);
       eslesme = 'konu';
       /* Tekrarlanabilir konu (ör. ekip üyesine verilen talimatlar): her seferinde yanıtlanır */
-      if (konu.tekrarli) { D.konuVer[anahtar] = (D.konuVer[anahtar] || 0) + 1; soz(metin); }
-      else if (!D.konuVer[anahtar]) { D.konuVer[anahtar] = 1; soz(metin); }
+      if (konu.tekrarli) { D.konuVer[anahtar] = (D.konuVer[anahtar] || 0) + 1; soz(metin, kn); }
+      else if (!D.konuVer[anahtar]) { D.konuVer[anahtar] = 1; soz(metin, kn); }
       else if (destek) destekYanit();
-      else if (D.konuVer[anahtar] === 1 && String(konu[ver]).split('\n').filter(x => x.trim()).length > 1) { D.konuVer[anahtar] = 2; soz(metin); }
-      else if (D.konuVer[anahtar] === 1) { D.konuVer[anahtar] = 2; soz(this.banka('tekrar_bilgi', id) + ilkKucuk(metin, this.dil, this.adlar)); }
+      else if (D.konuVer[anahtar] === 1 && satirlarOf(konu[ver]).length > 1) { D.konuVer[anahtar] = 2; soz(metin, kn); }
+      else if (D.konuVer[anahtar] === 1) { D.konuVer[anahtar] = 2; soz(this.banka('tekrar_bilgi', id) + ilkKucuk(metin, this.dil, this.adlar), kn); }
       else genel();
     }
-    else if (kod.has('gizlilik')) soz(this.banka('gizlilik', id));
-    else if (kod.has('empati')) { soz(this.banka('empati_' + this.bant(id), id)); eslesme = 'empati'; }
-    else if (kod.has('onay') && !yeniSelam) soz(this.banka('onay', id));
-    else if (kod.has('ozet')) soz(this.banka('ozet', id));
-    else if (kod.has('izin')) { if (!yeniSelam) soz(this.banka('izin', id)); }
-    else if (kod.has('erken_tavsiye')) soz(this.banka('tavsiye_erken', id));
-    else if (kod.has('tavsiye')) soz(this.banka('tavsiye', id));
-    else if (kod.has('jargon')) soz(this.banka('jargon', id));
+    /* Görüş sorma, duygu sorma, yardım ve destek sunma, soru biçiminde öneri: karakter görüşmenin evresine ve güvenine göre yanıt verir */
+    else if (ds.gorus) { bsoz('gorus_' + bant()); eslesme = 'gorus'; }
+    else if (ds.duygu) { bsoz('duygu_' + bant()); eslesme = 'duygu'; }
+    else if (ds.destek && (ds.oneri || !kod.has('acik_soru'))) { bsoz('destek_' + bant()); eslesme = 'destek'; }
+    else if (ds.oneri) { bsoz(D.guven >= 50 && D.gerginlik < 65 ? 'tavsiye' : 'oneri_0'); eslesme = 'oneri'; }
+    else if (kod.has('gizlilik')) { bsoz('gizlilik'); D.gizlilikSay++; }
+    else if (kod.has('empati')) { bsoz('empati_' + bant()); eslesme = 'empati'; }
+    else if (kod.has('onay') && !yeniSelam) bsoz('onay');
+    else if (kod.has('ozet')) ozetYanit();
+    else if (kod.has('izin')) { if (!yeniSelam) bsoz('izin'); }
+    else if (kod.has('erken_tavsiye')) bsoz('tavsiye_erken');
+    else if (kod.has('tavsiye')) bsoz('tavsiye');
+    else if (kod.has('jargon')) bsoz('jargon');
     else if (kod.has('acik_soru')) {
       const ima = this.imaBul(id, atif);
-      if (ima) { soz(this.sec(ima.ima, ima.id + ':ima')); D.ima[ima.id] = true; eslesme = 'ima'; }
-      else soz(this.banka('acik_' + this.bant(id), id));
+      if (ima) imaSoyle(ima);
+      else bsoz('acik_' + bant());
     }
-    else if (kisa) { D.devamSeri = (D.devamSeri || 0) + 1; eslesme = surdur(D.devamSeri); }
-    else if (kod.has('kapali_soru')) soz(this.banka('kapali', id));
+    /* Kısa onay ya da anlatmaya izin ("Tamam", "Tamam, söyle", "Dinliyorum"): karakter konuşmayı sürdürür */
+    else if (kisa || (ds.razi && !ds.ic.length && !c.soru && !kod.size)) { D.devamSeri = (D.devamSeri || 0) + 1; eslesme = surdur(D.devamSeri); }
+    /* "Başka eklemek istediğiniz bir şey var mı?" kapalı soru biçiminde bir davettir: karakter anlatmaya hazır olduğu şeye değinir ya da
+       evresine uygun yanıt verir (her şeyi anlatmışsa sonraki adımı sorar). Bağlanacak bir söz kalmadığında sorulan "Peki sonra?" da böyledir. */
+    else if (kod.has('kapali_soru') && (c.baska || (c.takip && !ds.ic.length))) {
+      const ima = this.imaBul(id, atif);
+      if (ima) imaSoyle(ima);
+      else bsoz('acik_' + bant());
+    }
+    else if (kod.has('kapali_soru')) bsoz('kapali');
     else if (!yeniSelam) {
       /* Eşleşmeyen bir bildirim cümlesinde ("Sonuçlar önceki dönemlerle tutmuyor.") karakter anlamadığını söylemez; kendi kaygısıyla
          konuşmayı sürdürür. Olayın dilinde yazılmamış ya da anlamlı sözcük içermeyen ifadede anlamadığını belirtir. Eşleşme türü,
@@ -1036,18 +1407,18 @@ class Motor {
       eslesme = 'eslesmedi';
       const tekUzun = !PK.bitisik && c.tk.length === 1 && c.tk[0].length >= 14;
       if (c.tk.some(x => x.length >= 2) && !tekUzun) surdur(0);
-      else soz(this.banka('anlamadim', id));
+      else bsoz('anlamadim');
     }
     /* Selamlaşmaya yalnızca aynı turda başka bir yanıt yoksa karşılık verilir; açılış cümlesinden sonra çift selam olmaz */
-    if (selamYaniti && !sat.length) soz(this.banka(this.konuk ? 'selam_konuk' : 'selam', id));
-    if (!sat.length) soz(this.banka('anlamadim', id));
+    if (selamYaniti && !sat.length) bsoz(this.konuk ? 'selam_konuk' : 'selam');
+    if (!sat.length) bsoz('anlamadim');
 
     /* Güven yeterince yükselince bazı bilgiler kendiliğinden paylaşılır */
     if (!kisa) D.devamSeri = 0;
-    if (!acilan && !kod.has('yargi') && (kod.has('empati') || kod.has('acik_soru') || kod.has('onay') || kisa)) {
+    if (!acilan && !kod.has('yargi') && (kod.has('empati') || kod.has('acik_soru') || kod.has('onay') || kisa || ds.duygu || ds.destek)) {
       /* İlk iki karşılıklı konuşmada kendiliğinden açılma olmaz */
       const b = D.gecmis.length > 2 && K.bilgi.find(x => x.kendiliginden && !D.acilan[x.id] && D.guven >= this.esik(x, atif) + 8 && D.gerginlik < 50);
-      if (b) { soz(this.sec(b.acilis, b.id + ':acilis')); D.acilan[b.id] = this.kayit.length + 1; acilan = b.id; }
+      if (b) { soz(this.sec(b.acilis, b.id + ':acilis', id), {tur: 'bilgi', id: b.id, adim: 'acik'}); D.acilan[b.id] = this.kayit.length + 1; acilan = b.id; }
     }
     /* Durum bandı değişince beden dili satırı */
     const sonra = this.bant(id);
@@ -1064,6 +1435,13 @@ class Motor {
         if (a.etki) { D.guven = sinirla(D.guven + Number(a.etki.guven || 0)); D.gerginlik = sinirla(D.gerginlik + Number(a.etki.gerginlik || 0)); }
       }
     }
+    /* Konuşmanın durumu bir sonraki tur için saklanır: karakterin son sözünün kaynağı ve metni, anlatmaya hazır olduğunu sezdirdiği bilgi */
+    const sira = this.kayit.length + 1;
+    D.kaynak = Object.assign({tur: 'tepki'}, kaynakYeni || {}, {sira});
+    D.sonSatir = sat.filter(x => x.kim === id && x.tur === 'soz').map(x => x.metin).join(' ');
+    if (yenidenSor) D.bekleyen = {bilgi: ds.bekleyen.bilgi, sira, sor: (ds.bekleyen.sor || 0) + 1};
+    else if (katlar.some(k => k === 'acik_2' || k === 'empati_2')) { const b = this.teklifAday(id, atif); D.bekleyen = b ? {bilgi: b.id, sira, sor: 0} : null; }
+    else D.bekleyen = null;
     D.gecmis.push({tur: this.kayit.length + 1, guven: D.guven, gerginlik: D.gerginlik});
     const kayit = {sira: this.kayit.length + 1, zaman: Date.now() - this.t0, kime: id, metin: String(metin), kod: VS.KOD_SIRA.filter(k => kod.has(k)),
       etkiler, dg: D.guven - g0, dr: D.gerginlik - r0, eslesme, acilan, atif: atif.map(a => a.id), satirlar: sat};
@@ -1233,12 +1611,16 @@ class Motor {
 }
 VS.Motor = Motor;
 /* Olaya özgü hazır cümlenin amacı: hedeflediği bilgi ya da konu. Açık soru, ilgili (sonra) bilginin devamını hedefler. */
-VS.cumleNiyeti = s => ({tur: (s && s.tur) || '', bilgi: (s && s.bilgi) || (s && s.tur === 'acik' ? [].concat(s.sonra || [])[0] || '' : ''), konu: (s && s.konu) || '', yanit: (s && !s.olumsuz && s.yanit) || ''});
+VS.cumleNiyeti = s => ({tur: (s && s.tur) || '', bilgi: (s && s.bilgi) || (s && s.tur === 'acik' ? [].concat(s.sonra || [])[0] || '' : ''), konu: (s && s.konu) || '', yanit: (s && !s.olumsuz && s.yanit) || '',
+  sonra: [].concat((s && s.sonra) || []).filter(Boolean)});
 VS.cumleSonra = s => [].concat((s && s.sonra) || []).filter(Boolean);
 
 /* Sentetik öğrencilerin cümleleri: olay hangi dildeyse cümleler de o dilde kurulur (k: anahtar sözcük, r: öğrenci rolü, f: sen/siz seçimi) */
 const SC = {
   tr: {
+    takip1: () => 'Neden?', takip2: () => 'Peki sonra?', gorus: (k, r, f) => f('Sence ne yapmalıyız?', 'Sizce ne yapmalıyız?'),
+    duygu: (k, r, f) => f('Şu an nasıl hissediyorsun?', 'Şu an nasıl hissediyorsunuz?'), destek: (k, r, f) => f('Sana bu konuda yardımcı olabilirim.', 'Size bu konuda yardımcı olabilirim.'),
+    baska: (k, r, f) => f('Eklemek istediğin başka bir şey var mı?', 'Eklemek istediğiniz başka bir şey var mı?'),
     tanisma: (k, r) => `Merhaba, ben ${r}. Biraz konuşabilir miyiz?`, tanisma_kisa: (k, r) => `Merhaba, ben ${r}.`, tanisma_kendisi: () => 'Merhaba, size bir konuda danışmak istiyorum.',
     gizlilik: () => 'Burada konuştuklarımız aramızda kalacak.',
     konu_acik: (k, r, f) => f(`Bana biraz ${k} konusundan bahseder misin?`, `Bana biraz ${k} konusundan bahseder misiniz?`),
@@ -1259,6 +1641,8 @@ const SC = {
     neden_duzeltmedin: (k, r, f) => f(`Neden ${k} konusunu düzeltmedin?`, `Neden ${k} konusunu düzeltmediniz?`), kisaca: k => `${k} hakkında kısaca söyler misin?`
   },
   en: {
+    takip1: () => 'Why?', takip2: () => 'And then?', gorus: () => 'What do you think we should do?', duygu: () => 'How are you feeling about all this?',
+    destek: () => 'I can help you with that.', baska: () => 'Is there anything else you would like to add?',
     tanisma: (k, r) => `Hello, I am the ${r}. Could we talk for a moment?`, tanisma_kisa: (k, r) => `Hello, I am the ${r}.`, tanisma_kendisi: () => 'Hello, I would like to ask you about something.',
     gizlilik: () => 'What we talk about here stays between us.',
     konu_acik: k => `Could you tell me a little about ${k}?`, konu_acik2: k => `What has been happening with ${k}? Could you tell me?`,
@@ -1272,6 +1656,9 @@ const SC = {
     neden_duzeltmedin: k => `Why didn't you fix ${k}?`, kisaca: k => `Can you say something about ${k}, briefly?`
   },
   es: {
+    takip1: () => '¿Por qué?', takip2: () => '¿Y luego?', gorus: (k, r, f) => f('¿Qué crees que deberíamos hacer?', '¿Qué cree usted que deberíamos hacer?'),
+    duygu: (k, r, f) => f('¿Cómo te sientes con todo esto?', '¿Cómo se siente con todo esto?'), destek: (k, r, f) => f('Puedo ayudarte con eso.', 'Puedo ayudarle con eso.'),
+    baska: (k, r, f) => f('¿Hay algo más que quieras añadir?', '¿Hay algo más que quiera añadir?'),
     tanisma: (k, r) => `Hola, soy ${r}. ¿Podemos hablar un momento?`, tanisma_kisa: (k, r) => `Hola, soy ${r}.`, tanisma_kendisi: () => 'Hola, quisiera consultarle algo.',
     gizlilik: () => 'Lo que hablemos aquí queda entre nosotros.',
     konu_acik: k => `¿Me puede contar un poco sobre ${k}?`, konu_acik2: k => `¿Qué ha pasado con ${k}? ¿Me lo puede contar?`,
@@ -1321,6 +1708,13 @@ function politika(tur, kar, s, m) {
     for (const b of kar.bilgiler || []) out.push(c('bilgi_neler', ilkAnahtar(b.anahtar)));
     for (const b of kar.bilgiler || []) out.push(c('bilgi_peki', ilkAnahtar(b.anahtar)));
     out.push(c('kapanis_kisa'));
+  } else if (tur === 'akis') {
+    /* Konuşma akışı: her bilgiden sonra iki takip sorusu ve empati; ardından görüş, duygu, destek ve "başka bir şey" daveti */
+    out.push(c('tanisma'));
+    out.push(c('gizlilik'));
+    for (const b of kar.bilgiler || []) { out.push(c('bilgi_acik', ilkAnahtar(b.anahtar))); out.push(c('takip1')); out.push(c('takip2')); out.push(c('empati')); }
+    for (const k of ['gorus', 'duygu', 'destek', 'baska', 'takip1']) out.push(c(k));
+    out.push(c('kapanis'));
   } else {
     for (const b of kar.bilgiler || []) out.push(c('var_mi', ilkAnahtar(b.anahtar)));
     out.push(c('neden_yapmiyor'));
@@ -1351,7 +1745,39 @@ VS.sentetikTest = function (s) {
     if (q && (s.meta.konum || 'uzman') !== 'kendisi') uyari.push(`"${b.baslik}" (${b.kim}) sorgulayıcı yaklaşımla da açıldı. Eşik düşük olabilir.`);
   }
   if (!tum.length) uyari.push('Olayda gizli bilgi tanımlanmamış. Ölçme için en az bir gizli bilgi ekleyiniz.');
-  return {sonuc, uyari, toplam: tum.length};
+  /* Tutarlılık: karakter takip sorularına, görüş, duygu ve destek sorularına yanıt verirken aynı satırı kısa aralıkla yineliyor mu,
+     anlamadığını söylediği ifade var mı, konuşmanın akışına kendine özgü tepkileri yazılmış mı */
+  const akis = [], akisUyari = [];
+  {
+    const sv = kopya(), m = new Motor(sv);
+    m.ipuclari.forEach(ip => m.ipucuBul(ip.id));
+    const ANLAMADIM = new Set();
+    for (const B of [VS.BANKA, ...Object.values(VS.BANKALAR || {})]) for (const x of Object.values((B && B.anlamadim) || {})) (Array.isArray(x) ? x : []).forEach(y => ANLAMADIM.add(yalin(y)));
+    for (const kar of sv.karakterler) {
+      if (m.tur[kar.id] !== 'muhatap') continue;
+      m.tanis(kar.id);
+      const son = new Map();
+      let n = 0, yineleme = 0, yanitsiz = 0;
+      for (const cumle of politika('akis', kar, sv, m)) {
+        const r = m.isle(kar.id, cumle);
+        if (!r) continue;
+        n++;
+        for (const x of r.satirlar.filter(x => x.kim === kar.id && x.tur === 'soz')) {
+          const y = yalin(x.metin);
+          if (ANLAMADIM.has(y)) yanitsiz++;
+          else if (son.has(y) && n - son.get(y) < YAKIN_TUR) yineleme++;
+          son.set(y, n);
+        }
+      }
+      const kt = kar.tepkiler || {}, ozel = k => Object.keys(kt).some(a => a === k || a.startsWith(k + '_'));
+      const eksik = ['gorus', 'duygu', 'destek', 'cekince', 'acik_son'].filter(k => !ozel(k));
+      akis.push({id: kar.id, ad: kar.ad, tur: n, yineleme, yanitsiz, eksik});
+      if (yineleme) akisUyari.push(`${kar.ad} aynı cümleyi kısa aralıkla ${yineleme} kez yineledi. Karakter panelindeki "Öneri al" düğmesiyle diyalogları zenginleştirebilirsiniz.`);
+      if (yanitsiz) akisUyari.push(`${kar.ad} ${yanitsiz} ifadeye anlamadığını söyleyerek yanıt verdi. Konuların ve gizli bilgilerin anahtar sözcüklerini genişletiniz.`);
+      if (eksik.length) akisUyari.push(`${kar.ad} için konuşmanın akışına kendine özgü tepkiler yazılmamış; genel yanıtlar kullanılır. Karakter panelindeki "Öneri al" düğmesiyle ekleyebilirsiniz.`);
+    }
+  }
+  return {sonuc, uyari, toplam: tum.length, akis, akisUyari};
 };
 }
 if (typeof module !== 'undefined') module.exports = globalThis.VS;

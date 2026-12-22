@@ -504,7 +504,8 @@ async function gonder(metin, ek = '', niyet = null, oneri = false) {
   let yorum = null, beklendi = 0;
   if (!niyet && !oneri && !ek && VS.yorum && VS.yorum.etkin(O.vaka)) {
     const tn = O.motor.tani(id, metin);
-    if (VS.yorum.kip(O.vaka) === 'her' ? !['kisa', 'yazi', 'tekrar'].includes(tn.neden) : !tn.emin) {
+    /* Kısa onay, takip sorusu ve sözlükten tanınan görüş, duygu ya da destek cümlesi motorun konuşma durumuyla yanıtlanır; modele gönderilmez */
+    if (VS.yorum.kip(O.vaka) === 'her' ? !['kisa', 'yazi', 'tekrar', 'surdurme', 'eylem'].includes(tn.neden) : !tn.emin) {
       const yz = yaziyorGoster(), t0 = performance.now();
       const y = await VS.yorum.iste(O, id, metin, tn, yorumGecmis(id));
       beklendi = performance.now() - t0;
@@ -654,17 +655,17 @@ function iskeleIsle(id, r, oneri, yeniKonu) {
   if (r.eslesme === 'eslesmedi') zor += 2;
   if (kod.has('yargi') || kod.has('suclayici_soru')) zor += 2;
   zor += Math.min(2, ['erken_tavsiye', 'coklu_soru', 'seri_kapali', 'jargon', 'tekrar'].filter(k => kod.has(k)).length);
-  if (r.eslesme === 'kacamak') zor += 1;
+  if (['kacamak', 'cekince', 'israr'].includes(r.eslesme)) zor += 1;
   if (r.dg <= -5) zor += 1;
   if (r.eslesme === 'devam' && (D.devamSeri || 0) >= 2) zor += 1;
   /* Durgunluk: hata içermeyen ama yeni bilgi, konu ya da ima getirmeyen art arda turlar (selamlaşma ve gizlilik güvencesi sayılmaz) */
-  const ilerledi = !!r.acilan || yeniKonu || ['ima', 'hazir'].includes(r.eslesme);
+  const ilerledi = !!r.acilan || yeniKonu || ['ima', 'hazir', 'bilgi_devam'].includes(r.eslesme);
   S.durgun = ilerledi || zor || kod.has('selam') || kod.has('gizlilik') ? 0 : S.durgun + 1;
   if (S.durgun >= 4) { zor += 1; S.durgun = 0; }
   if (kendi && !zor) {
     if (r.acilan) iyi = 2;
-    else if (yeniKonu || r.eslesme === 'ima') iyi = 1;
-    else if (r.dg > 0 && ['empati', 'acik_soru', 'ozet', 'onay', 'gizlilik'].some(k => kod.has(k))) iyi = 1;
+    else if (yeniKonu || ['ima', 'bilgi_devam'].includes(r.eslesme)) iyi = 1;
+    else if (r.dg > 0 && ['empati', 'acik_soru', 'ozet', 'onay', 'gizlilik', 'isbirligi', 'destek'].some(k => kod.has(k))) iyi = 1;
   }
   if (zor) { S.zor += zor; S.iyi = 0; }
   if (iyi) { S.iyi += iyi; S.zor = 0; }

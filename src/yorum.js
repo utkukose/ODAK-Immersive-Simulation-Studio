@@ -10,6 +10,11 @@ const Y = VS.yorum = {};
 /* İletişim türleri: modelin seçeceği etiket, modele verilen tanım ve motordaki davranış kodu */
 const EYLEM = [
   ['question', 'asks a question or invites the person to talk', ''],
+  ['clarify', 'asks what the person meant or asks them to say more about what they just said', ''],
+  ['feelings', 'asks how the person feels', ''],
+  ['opinion', 'asks for the person\'s opinion or ideas about what to do', 'isbirligi'],
+  ['support', 'offers help, support or a referral to someone who can help', 'destek'],
+  ['agree', 'agrees, reassures or tells the person to go ahead and say it', ''],
   ['empathy', 'names or reflects the person\'s feelings', 'empati'],
   ['summary', 'sums up or paraphrases what the person said', 'ozet'],
   ['affirm', 'thanks, praises or encourages the person', 'onay'],
@@ -26,7 +31,7 @@ const EYLEM = [
 Y.EYLEMLER = EYLEM.map(e => e[0]);
 /* Modelin ekleyebileceği davranış kodları. Selamlaşma, gizlilik güvencesi, izin isteme ve kapanış kalıplarından güvenilir biçimde tanınır;
    bu türler modelin sınıflamasında yer alır, ama koda dönüştürülmez. */
-const OLUMLU = ['empati', 'ozet', 'onay', 'tavsiye'], OLUMSUZ = ['yargi', 'suclayici_soru'];
+const OLUMLU = ['empati', 'ozet', 'onay', 'tavsiye', 'isbirligi', 'destek'], OLUMSUZ = ['yargi', 'suclayici_soru'];
 const SORU = ['acik_soru', 'kapali_soru', 'coklu_soru', 'suclayici_soru'];
 const DIL_EN = {tr: 'Turkish', en: 'English', es: 'Spanish', fr: 'French', de: 'German', it: 'Italian', zh: 'Chinese', ja: 'Japanese', ru: 'Russian', hi: 'Hindi'};
 /* İstemin bütün olaylarda aynı kalan başı; model sunucusu bu bölümü önbellekten yeniden kullanır */
@@ -89,9 +94,17 @@ function hazirlik(O, id) {
   return m[id];
 }
 /* Modele verilen bağlam: görüşmenin son birkaç satırı ve yeni cümle */
-function istemMetni(ad, gecmis, metin) {
+function istemMetni(ad, gecmis, metin, kaynak) {
   const son = (gecmis || []).slice(-4).map(x => (x.kim === 'ogr' ? 'Student' : ad) + ': ' + kisalt(x.metin, 200));
-  return (son.length ? 'Conversation so far:\n' + son.join('\n') + '\n\n' : '') + 'New sentence from the student: "' + kisalt(metin, 400) + '"';
+  return (son.length ? 'Conversation so far:\n' + son.join('\n') + '\n' + (kaynak ? '(' + ad + '\'s last reply was about ' + kaynak + '.)\n' : '') + '\n' : '')
+    + 'New sentence from the student: "' + kisalt(metin, 400) + '"';
+}
+/* Karakterin son sözünün dayandığı konu ya da gizli bilgi (seçenek listesindeki kodu): "bu", "o" gibi sözcüklerin çözülmesine yardım eder */
+function sonKaynak(O, id, h) {
+  const D = O.motor && O.motor.d[id], k = D && D.kaynak;
+  if (!k || k.sira !== O.motor.kayit.length || !['bilgi', 'konu'].includes(k.tur)) return '';
+  const x = h.l.find(y => y.tur === k.tur && y.ref === k.id);
+  return x ? x.kod : '';
 }
 
 async function sunucuSor(h, istem, isit, sure) {
@@ -141,7 +154,8 @@ function cevir(O, id, tn, j, h, sure, kaynak) {
   if (sec && sec.tur === 'cumle' && !hazir(sec)) sec = null;
   /* İletişim türü yalnızca motorun sözlüğünün bulamadığı yerde eklenir: olumlu tür, motor olumsuz bir kod bulduysa; olumsuz tür, motor
      empati, onaylama, özetleme ya da güvence bulduysa eklenmez */
-  if (a === 'question') { if (!SORU.some(k => motor.has(k))) ek.push('acik_soru'); }
+  /* Soru türü, motorun empati, onaylama, özetleme ya da güvence bulduğu cümleye soru kodu eklemez ("Anlıyorum seni") */
+  if (['question', 'clarify', 'feelings'].includes(a)) { if (!SORU.some(k => motor.has(k)) && !['empati', 'onay', 'ozet', 'gizlilik'].some(k => motor.has(k))) ek.push('acik_soru'); }
   else if (OLUMLU.includes(ey[2])) { if (!motor.has(ey[2]) && !OLUMSUZ.some(k => motor.has(k))) ek.push(ey[2]); }
   else if (OLUMSUZ.includes(ey[2])) { if (!motor.has(ey[2]) && !['empati', 'onay', 'ozet', 'gizlilik'].some(k => motor.has(k))) ek.push(ey[2]); }
   let niyet = null;
@@ -161,7 +175,7 @@ Y.iste = async (O, id, metin, tn, gecmis) => {
   const kaynak = Y.kaynak();
   if (!kaynak) return null;
   const oz = Y.ozet(O), h = hazirlik(O, id), c = O.vaka.karakterler.find(k => k.id === id) || {};
-  const istem = istemMetni(c.ad || 'Person', gecmis, metin), t0 = performance.now();
+  const istem = istemMetni(c.ad || 'Person', gecmis, metin, sonKaynak(O, id, h)), t0 = performance.now();
   oz.istek++;
   let j = null;
   try { j = kaynak === 'sunucu' ? await sunucuSor(h, istem, false, SURE.sunucu) : await claudeSor(h, istem, SURE.claude); }
@@ -182,5 +196,5 @@ Y.iste = async (O, id, metin, tn, gecmis) => {
 Y.ozet = O => (O.yorumOzet = O.yorumOzet || {kip: Y.kip(O.vaka), istek: 0, yanit: 0, yanitsiz: 0, uygulanan: 0, toplamSure: 0});
 Y.sifirla = () => { dinlen = 0; seriHata = 0; kapandi = false; };
 /* Sınamalar için iç işlevler */
-Y._ic = {secenekler, karakterMetni, istemMetni, cevir, hazirlik, SABIT};
+Y._ic = {secenekler, karakterMetni, istemMetni, cevir, hazirlik, sonKaynak, SABIT};
 }

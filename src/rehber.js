@@ -29,6 +29,7 @@ const R = {
   ]},
   hazirla: {ad: T('Hazırla'), adimlar: [
     ['', T('Senaryodan olay hazırlama'), T('Hazırla görünümü dört adımdan oluşur: Senaryo, taslak onayı, diyaloglar ve deneme. Dil modeli her adımda öneri getirir; olaya yalnızca sizin onayladığınız ya da düzelttiğiniz öğeler girer.')],
+    ['.hz-gorunum', T('Yeni olay ve açık olay'), T('Bir olay açıkken bu seçenekle senaryodan yeni olay hazırlama ile açık olayın diyaloglarını gösteren görünüm arasında geçebilirsiniz.'), 'varsa'],
     ['.adimlar', T('Adımlar'), T('Bu şerit hangi adımda olduğunuzu gösterir. Tamamladığınız adımlara geri dönüp değişiklik yapabilirsiniz.')],
     ['.hz-tur', T('Olay türü'), T('Olay türü; ders, danışmanlık, oryantasyon ve kurum içi eğitim gibi kullanım amacını belirler. Türe göre öğrencinin olaya bir uzman olarak mı yoksa kendisi olarak mı katılacağı ve raporda hangi bölümlerin yer alacağı değişir.')],
     ['#hz-metin', T('Senaryo metni'), T('Olayı birkaç cümleyle anlatınız. Ortamı, kişileri ve yaşlarını, karakterlerin söylemekten kaçındığı bilgileri ve bunun nedenlerini yazmanız yeterlidir. Örnek senaryo düğmeleri hazır bir metni bu alana yerleştirir.')],
@@ -40,11 +41,18 @@ const R = {
     ['.hz-yan', T('Dil modelinin durumu'), T('Bu bölüm dil modelinin durumunu ve senaryodan neleri çıkaracağını gösterir. Dil modeli kurum sunucusunda yerel olarak çalışır; senaryonuz kurum dışına çıkmaz. Model kullanılamadığında kural tabanlı ayrıştırıcı daha sade bir taslak çıkarır.')],
     ['[data-hz="taslak"]', T('Taslağın oluşturulması'), T('Bu düğme taslağı başlatır. İşlem modelin hızına göre birkaç dakika sürebilir. Bu sürede ilerleme ekranda görünür ve işlemi durdurabilirsiniz.')]
   ]},
+  'hazirla-acik': {ad: T('Açık olay'), adimlar: [
+    ['', T('Açık olay'), T('Bir olay açıkken Hazırla görünümü olaydaki karakterleri ve diyaloglarını gösterir. Açılış cümleleri, konular, gizli bilgilere ait söyleyişler, araya girmeler ve karaktere özgü tepkiler karakter karakter okunur.')],
+    ['.hz-gorunum', T('Yeni olay ve açık olay'), T('Bir olay açıkken bu seçenekle senaryodan yeni olay hazırlama ile açık olayın diyaloglarını gösteren görünüm arasında geçebilirsiniz.'), 'varsa'],
+    ['[data-hz="acik-tasarla"]', T('Tasarla\'da düzenleme'), T('Bu düğme karakteri Tasarla görünümünde seçili olarak açar; söyleyişleri karakter panelinde düzenleyebilirsiniz.'), 'varsa'],
+    ['[data-hz="acik-zengin"]', T('Diyalogların zenginleştirilmesi'), T('Bu düğme karakterin diyalogları için dil modelinden yeni söyleyişler ve eksik tepkiler ister. Öneriler onayınıza gelir; onayladıklarınız karaktere eklenir.'), 'varsa']
+  ]},
   'hazirla-taslak': {ad: T('Taslak onayı'), adimlar: [
-    ['', T('Taslak onayı'), T('Dil modelinin senaryodan çıkardığı öğeler bu adımda kartlar hâlinde gelir: Olay bilgileri, karakterler ve gizli bilgiler. Her kartı onaylamanız, düzeltmeniz ya da çıkarmanız gerekir.')],
+    ['', T('Taslak onayı'), T('Dil modelinin senaryodan çıkardığı öğeler bu adımda kartlar hâlinde gelir: Olay bilgileri, karakterler, gizli bilgiler ve sahne eşyaları. Her kartı onaylamanız, düzeltmeniz ya da çıkarmanız gerekir.')],
     ['.oge [data-hz="onayla"], [data-hz="onayla"]', T('Onaylama'), T('Onayla düğmesi öğeyi olduğu gibi kabul eder. Onaylanan bir öğeyi Onayı kaldır düğmesiyle yeniden bekleyen duruma alabilirsiniz.')],
     ['[data-hz="duzenle"]', T('Düzenleme'), T('Düzenle düğmesi kartı açar. Değişikliklerinizi yaptıktan sonra Kaydet ve onayla düğmesine basınız; hazırlama kaydında bu öğe düzenlenmiş olarak görünür.')],
     ['[data-hz="cikar"]', T('Çıkarma'), T('Olaya girmesini istemediğiniz öğeyi Çıkar düğmesiyle dışarıda bırakınız. Bir karakteri çıkarırsanız o karaktere bağlı gizli bilgiler de olaya girmez.')],
+    ['.hz-sahne-bolum', T('Sahne'), T('Sahne duvar, kapı ve pencerelerle başlar. Dil modeli seçiliyse ortam şablonundaki eşyalardan olaya uyanları seçer ve katalogdaki eksik eşyaları gerekçeleriyle önerir; model kullanılmadığında şablonun eşyaları önerilir. Yalnızca onayladığınız eşyalar plana yerleşir.'), 'varsa'],
     ['#hz-sayac, .hz-yan', T('Onay durumu'), T('Sayaçlar onaylanan, bekleyen ve çıkarılan öğelerin sayısını gösterir. Bekleyen öğe kalmadığında ve en az bir karakter onaylandığında sonraki adıma geçebilirsiniz.')],
     ['#hz-ileri', T('Sonraki adım'), T('Bu düğme diyalog adımına geçer. Dil modeli onayladığınız karakterler için konuşma konularını ve söyleyiş seçeneklerini hazırlar.')]
   ]},
@@ -52,13 +60,14 @@ const R = {
     ['', T('Diyaloglar'), T('Bu adımda her karakterin açılış sözleri, konuşma konuları ve gizli bilgilerin söyleyiş biçimleri hazırlanır. Karakterler öğrencinin görüşmesinde dil modeli olmadan, burada onaylanan metinlerle konuşur.')],
     ['[data-hz="diyalog"]', T('Diyalog üretimi'), T('Diyalogları oluştur düğmesi seçili karakterin diyaloglarını hazırlar. Bütün karakterlerin diyaloglarını tek seferde de oluşturabilirsiniz.')],
     ['.hz-bolum', T('Söyleyiş seçenekleri'), T('Her konu için temkinli ve açık söyleyişler yazılır. Karakter, güveni düşükken temkinli söyleyişi, güven arttığında açık söyleyişi kullanır. Gizli bilgilerin kaçamak yanıtları ve imaları da burada yer alır.')],
+    ['', T('Konuşmanın akışına tepkiler'), T('Dil modeli her karakter için konuşmanın akışına verilecek tepkileri de yazar: Görüş, duygu ve destek sorularına güvene göre verilecek yanıtlar, ima edilen bir bilgi üstelendiğinde söylenecekler ve anlatacakları tükendiğinde açık sorulara ve empatiye verilecek yanıtlar. Bu tepkiler yazılmadığında genel yanıtlar kullanılır.')],
     ['#hz-ileri, [data-hz="ileri"]', T('Deneme adımı'), T('Diyalogları onayladıktan sonra deneme adımına geçiniz. Olay oluşturulmadan önce görüşme bir deneme senaryosuyla sınanır.')]
   ]},
   'hazirla-deneme': {ad: T('Deneme ve oluşturma'), adimlar: [
     ['[data-hz="deneme"]', T('Deneme görüşmesi'), T('Deneme görüşmesi, hazır bir öğrenci senaryosunu öğrencinin görüşmesinde kullanılacak durum motorundan geçirir. Karakter yanıtları, davranış kodları ve açılan bilgiler satır satır görünür.')],
     ['.hz-yan', T('Oluşturulacak olay'), T('Bu bölüm olayın karakter, gizli bilgi ve konu sayılarını ve hazırlama kaydını özetler. Hazırlama kaydı olay bilgilerinde ve öğrencinin brifinginde yer alır.')],
     ['#hz-akis', T('Etkileşim önerileri'), T('Bu kutu işaretliyse olay oluşturulunca etkileşim akışı için kurallar önerilir. Öneriler onayınıza gelir; onaylanmayan kural öğrencinin oturumunda çalışmaz.')],
-    ['[data-hz="olustur"]', T('Olayın oluşturulması'), T('Olayı oluştur düğmesi onaylanan öğelerden olayı kurar ve Tasarla görünümüne geçer. Karakterler ve ipucu nesneleri ortam şablonundaki uygun yerlere yerleştirilir.')]
+    ['[data-hz="olustur"]', T('Olayın oluşturulması'), T('Olayı oluştur düğmesi onaylanan öğelerden olayı kurar ve Tasarla görünümüne geçer. Onaylanan eşyalar plana yerleşir; karakterler ve ipucu nesneleri uygun yerlere yerleştirilir.')]
   ]},
   tasarla: {ad: T('Tasarla'), adimlar: [
     ['', T('Tasarım görünümü'), T('Tasarla görünümünde olayın ortamı, nesneleri, karakterleri ve kuralları düzenlenir. Solda katalog, ortada plan, sağda seçili öğenin özellikleri yer alır. Değişiklikler kendiliğinden kaydedilir.')],
@@ -90,12 +99,14 @@ const R = {
   ]},
   'tasarla-test': {ad: T('Test'), adimlar: [
     ['#sag-ic', T('Metin provası'), T('Metin provasında bir karaktere öğrenci gibi yazarak tek tek cümleler denenir. Her cümlenin davranış kodları, güven ve gerginlik değişimi ve açılan bilgi hemen görünür.')],
-    ['', T('Sentetik öğrencilerle pilot uygulama'), T('Sentetik sınıf, farklı beceri düzeylerindeki sanal öğrencilerin olayı nasıl tamamlayacağını kestirir. Sonuçlarda bilgilerin açılma oranı, madde güçlüğü ve ayırt edicilik görünür. Bu sonuçlar gerçek öğrenci verisinin yerini tutmaz.')]
+    ['', T('Sentetik öğrencilerle pilot uygulama'), T('Sentetik sınıf, farklı beceri düzeylerindeki sanal öğrencilerin olayı nasıl tamamlayacağını kestirir. Sonuçlarda bilgilerin açılma oranı, madde güçlüğü ve ayırt edicilik görünür. Bu sonuçlar gerçek öğrenci verisinin yerini tutmaz.')],
+    ['.test-akis', T('Konuşma akışı'), T('Bu bölümde motor her karakterle takip soruları, görüş, duygu ve destek soruları içeren bir görüşme daha oynar. Tabloda kısa aralıkla yinelenen yanıtlar, anlaşılmayan ifadeler ve karaktere özgü tepkilerin bulunup bulunmadığı görünür.'), 'varsa']
   ]},
   akis: {ad: T('Etkileşim akışı'), adimlar: [
     ['#akis-kap', T('Etkileşim akışı'), T('Akış görünümünde "bu olduğunda şunu yap" biçiminde kurallar yazılır. Bir nesne alındığında bir karakterin söze girmesi ya da belirli bir süre sonra bir bildirimin çıkması bu tür kurallardır.')],
     ['.ak-pano', T('Şeritler'), T('Kurallar başlangıç, görüşme sırası ve bitiş gibi şeritlerde toplanır. Kartlar arasındaki çizgiler bir kuralın başka bir kuralı tetiklediğini gösterir.')],
-    ['', T('Kural düzenleme'), T('Bir karta tıkladığınızda sağda düzenleme çekmecesi açılır. Tetik, koşullar ve etkiler bu çekmecede seçilir. Dil modelinin önerdiği kurallar onaylanana kadar öğrencinin oturumunda çalışmaz.')]
+    ['', T('Kural düzenleme'), T('Bir karta tıkladığınızda sağda düzenleme çekmecesi açılır. Tetik, koşullar ve etkiler bu çekmecede seçilir. Dil modelinin önerdiği kurallar onaylanana kadar öğrencinin oturumunda çalışmaz.')],
+    ['', T('Öneriler hazırlanırken'), T('Dil modeli etkileşim önerilerini hazırlarken yeni etkileşim, hazır kalıp ve öneri ekleme kapalıdır; işlemi Durdur düğmesiyle sonlandırabilirsiniz. Bu sırada başka bir bölüme geçmek isterseniz işlemin durdurulup durdurulmayacağı sorulur.')]
   ]},
   matris: {ad: T('Gösterme matrisi'), adimlar: [
     ['#matris-kap', T('Gösterme matrisi'), T('Matrisin satırlarında nesneler, sütunlarında karakterler yer alır. Bir hücreye tıklayarak öğrencinin o nesneyi o karaktere gösterdiğinde neler olacağını tanımlarsınız.')],
@@ -221,6 +232,7 @@ function baglam() {
   if (m === 'hazirla') {
     const H = VS.hazirla && VS.hazirla.durum ? VS.hazirla.durum() : null;
     if (H && H.hedef) return 'hazirla-diyalog';
+    if (VS.hazirla.gorunum && VS.hazirla.gorunum() === 'acik') return 'hazirla-acik';
     return ({1: 'hazirla', 2: 'hazirla-taslak', 3: 'hazirla-diyalog', 4: 'hazirla-deneme'})[H ? H.adim : 1] || 'hazirla';
   }
   if (m === 'tasarla') {

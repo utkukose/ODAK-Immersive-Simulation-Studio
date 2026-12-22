@@ -53,7 +53,7 @@ VS.modSec = (mod, hareketli = true) => {
   $('#b-geri-oyun').hidden = !!VS.st.ogrenci || VS.misafir();
   if (onceki === 'oyna' && mod !== 'oyna') VS.oyun.kapat();
   if (mod === 'ana') { VS.ana.ciz(); $('#v-ana').scrollTop = 0; }
-  if (mod === 'hazirla') VS.hazirla.ciz();
+  if (mod === 'hazirla') { if (VS.hazirla.giris) VS.hazirla.giris(onceki); else VS.hazirla.ciz(); }
   if (mod === 'tasarla') VS.yenile('hepsi');
   if (mod === 'oyna') VS.oyun.ac();
   if (mod === 'rapor') { VS.raporCiz(); $('#v-rapor').scrollTop = 0; }
@@ -61,15 +61,39 @@ VS.modSec = (mod, hareketli = true) => {
   if (SV && SV.ziyaret) SV.ziyaret(mod);
   if (VS.rehber) VS.rehber.kontrol();
 };
+/* Dil modeliyle süren işlem: olay hazırlama (taslak, sahne, diyalog) ya da etkileşim önerileri */
+VS.surenIs = () => {
+  const h = VS.hazirla && VS.hazirla.calisma ? VS.hazirla.calisma() : null;
+  if (h && h.model) return {ad: h.baslik, durdur: () => VS.hazirla.durdur()};
+  const a = VS.akisDuzen && VS.akisDuzen.is;
+  if (a) return {ad: VS.t('Dil modeli etkileşim önerileri hazırlamaktadır'), durdur: () => { if (a.ic) a.ic.abort(); }};
+  return null;
+};
+/* Süren bir işlem varken başka bölüme geçilmek istenirse işlemin durdurulması sorulur; onaylanmazsa bölüm değişmez */
+VS.modGec = async mod => {
+  if (mod === VS.st.mod) return;
+  const is = VS.surenIs();
+  if (is) {
+    const ok = await VS.onay(VS.t('Süren işlem durdurulsun mu?'), VS.t('{ad}. Bu bölümden ayrılırsanız işlem durdurulur; tamamlanmamış öneriler eklenmez.', {ad: is.ad}), VS.t('Durdur ve geç'), 'tehlike');
+    if (!ok) return;
+    is.durdur();
+  }
+  /* Tasarımda onay bekleyen etkileşim önerileri oynatmada çalışmaz; oynatmaya geçmeden önce bildirilir */
+  else if (mod === 'oyna' && VS.st.mod === 'tasarla' && VS.st.vaka) {
+    const n = (VS.st.vaka.etkilesimler || []).filter(k => k.durum === 'oneri').length;
+    if (n && !await VS.onay(VS.t('Onay bekleyen öneriler var'), VS.t('{n} etkileşim önerisi onayınızı bekliyor. Onaylanmayan öneriler oynatmada çalışmaz. Yine de oynatılsın mı?', {n}), VS.t('Oynat'))) return;
+  }
+  VS.modSec(mod);
+};
 /* Üst çubukta ODAK logosu; tıklanınca başlangıca dönülür */
 $('#marka-logo').innerHTML = VS.logo('imza') + VS.logo('simge');
-$('#marka-logo').onclick = () => { if (!VS.st.ogrenci && VS.st.mod !== 'ana') VS.modSec('ana'); };
-const modTik = e => { const b = e.target.closest('button[data-mod]'); if (b && b.dataset.mod !== VS.st.mod) VS.modSec(b.dataset.mod); };
+$('#marka-logo').onclick = () => { if (!VS.st.ogrenci && VS.st.mod !== 'ana') VS.modGec('ana'); };
+const modTik = e => { const b = e.target.closest('button[data-mod]'); if (b && b.dataset.mod !== VS.st.mod) VS.modGec(b.dataset.mod); };
 $('.modlar').addEventListener('click', modTik);
 $('#alt-nav').addEventListener('click', modTik);
-$('#b-oyna2').onclick = () => VS.modSec('oyna');
+$('#b-oyna2').onclick = () => VS.modGec('oyna');
 $('#b-geri').onclick = () => VS.geriAl();
-$('#b-geri-oyun').onclick = () => VS.modSec('tasarla');
+$('#b-geri-oyun').onclick = () => VS.modGec('tasarla');
 
 /* Dar ekranda tasarım bölümleri */
 VS.darSekme = ad => {

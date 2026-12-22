@@ -155,6 +155,8 @@ const ES_HI = [
   ['सिरदर्द', 'माइग्रेन'], ['धमकाना', 'चिढ़ाना', 'मजाक'], ['डेडलाइन', 'देरी', 'समय सीमा'], ['जांच', 'माप', 'रीडिंग', 'नमूना'], ['सुरक्षा', 'खतरा', 'जोखिम']
 ].map(g => g.map(D.sade));
 const ES_JA = [
+  /* Ağrı kesici kümesi ağrı kümesinden önce gelir: "鎮痛剤" ve "痛み止め" içerdikleri "痛" yüzünden ağrıyla eşleşmez */
+  ['鎮痛剤', '痛み止め', '鎮痛薬'],
   ['薬', '薬物', '錠剤', '処方', '服薬', '飲み薬', 'くすり'], ['お金', '金銭', '費用', '出費', '借金', 'ローン', '家計', '支払い'], ['仕事', '勤務', '職場', '業務', 'アルバイト', 'シフト'],
   ['眠', '睡眠', '不眠', '寝不足', '夜更かし'], ['疲', '疲れ', '疲労', 'だるい'], ['痛', '痛み', '腹痛'], ['酒', 'お酒', '飲酒', 'ビール', 'アルコール'], ['たばこ', 'タバコ', '煙草', '喫煙', '電子タバコ'],
   ['喧嘩', 'けんか', '口論', '言い争い'], ['怖', '心配', '不安', '緊張', 'パニック'], ['悲し', '落ち込', '憂うつ', '絶望'], ['食事', '食欲', 'ご飯'],
@@ -165,14 +167,15 @@ const ES_JA = [
 const harita = l => { const h = new Map(); l.forEach((g, i) => g.forEach(x => { const k = x.split(' ')[0]; if (!h.has(k)) h.set(k, i); })); return h; };
 const ES_DIL = {tr: [ES, harita(ES)], en: [ES_EN, harita(ES_EN)], es: [ES_ES, harita(ES_ES)], fr: [ES_FR, harita(ES_FR)], de: [ES_DE, harita(ES_DE)], it: [ES_IT, harita(ES_IT)],
   ru: [ES_RU, harita(ES_RU)], zh: [ES_ZH, harita(ES_ZH)], ja: [ES_JA, harita(ES_JA)], hi: [ES_HI, harita(ES_HI)]};
+/* Eş anlamlı sözcükler tam biçimleriyle döner; kök (ilk beş harf) motor tarafında alınır */
 D.esAnlam = (kalip, dil = 'tr') => {
   const s = D.sade(kalip), [gruplar, h] = ES_DIL[dil] || ES_DIL.tr;
   /* Çincede kalıp, kümedeki bir sözcüğü içeriyorsa küme eklenir ("吃药" → "药物", "药片") */
   if (CJK.test(s)) {
-    for (const [k, i] of h) if (s === k || (CJK.test(k) && s.includes(k))) return gruplar[i].filter(x => !x.includes(' ')).map(x => x.slice(0, 5));
+    for (const [k, i] of h) if (s === k || (CJK.test(k) && s.includes(k))) return gruplar[i].filter(x => !x.includes(' '));
     return [];
   }
-  for (const [k, i] of h) if (k.length >= 3 && (s === k || (s.length >= 4 && k.startsWith(s)) || (k.length >= 4 && s.startsWith(k)))) return gruplar[i].filter(x => !x.includes(' ')).map(x => x.slice(0, 5));
+  for (const [k, i] of h) if (k.length >= 3 && (s === k || (s.length >= 4 && k.startsWith(s)) || (k.length >= 4 && s.startsWith(k)))) return gruplar[i].filter(x => !x.includes(' '));
   return [];
 };
 
@@ -213,6 +216,21 @@ const DOLGU = {
 };
 /* Bütün dillerin dolgu sözcükleri: yazım hatası toleransı bu sözcüklere uygulanmaz (İngilizcede "does" ile "dose" eşleşmez) */
 D.dolguTum = new Set(Object.values(DOLGU).flatMap(x => [...x]));
+/* Yazım hatası sayılmayan yaygın sözcükler: bir içerik sözcüğüne bir harf farkla benzeseler de eşleşmezler ("başka" ile "baskı") */
+const YAKIN_DISI = {
+  tr: ['başka', 'baştan', 'sonra', 'önce', 'kadar', 'şimdi', 'hangi', 'neden', 'nasıl', 'belki', 'bence', 'sizce', 'tabii', 'evet', 'hayır', 'artık', 'hâlâ', 'yine',
+    'gene', 'bile', 'sadece', 'yalnız', 'çünkü', 'fakat', 'ancak', 'yani', 'işte', 'şey', 'şeyi', 'şeyler', 'gerek', 'lazım', 'sanki', 'galiba', 'aslında', 'mesela', 'yoksa', 'tamam'],
+  en: ['other', 'others', 'else', 'after', 'before', 'maybe', 'really', 'still', 'again', 'only', 'also', 'because', 'where', 'which', 'while', 'should', 'might',
+    'something', 'anything', 'everything', 'nothing', 'thing', 'things', 'okay'],
+  es: ['otro', 'otra', 'otros', 'otras', 'algo', 'nada', 'después', 'antes', 'también', 'porque', 'cuando', 'donde', 'ahora', 'todavía', 'quizás', 'bueno', 'entonces',
+    'solo', 'siempre', 'nunca', 'mucho', 'mucha', 'poco', 'cosa', 'cosas'],
+  fr: ['aider', 'aide', 'aidez', 'autre', 'autres', 'après', 'avant', 'aussi', 'parce', 'quand', 'encore', 'toujours', 'jamais', 'chose', 'choses', 'quelque', 'rien', 'alors', 'bien', 'tout', 'toute', 'tous'],
+  de: ['andere', 'anderes', 'anderen', 'nach', 'auch', 'weil', 'wenn', 'noch', 'immer', 'schon', 'etwas', 'nichts', 'dann', 'also', 'viel', 'ganz', 'mehr'],
+  it: ['altro', 'altra', 'altri', 'altre', 'dopo', 'anche', 'perché', 'quando', 'ancora', 'sempre', 'qualcosa', 'niente', 'allora', 'cosa', 'cose', 'molto'],
+  ru: ['другой', 'другая', 'другое', 'другие', 'после', 'тоже', 'потому', 'когда', 'ещё', 'еще', 'всегда', 'никогда', 'ничего', 'тогда', 'очень', 'может'],
+  hi: ['और', 'फिर', 'कुछ', 'भी', 'क्योंकि', 'जब', 'अभी', 'हमेशा', 'कभी']
+};
+D.yakinDisi = new Set(Object.values(YAKIN_DISI).flatMap(l => l.map(w => D.sade(w))));
 const GENEL_KOK = {
   tr: new Set(['yap', 'ol', 'et', 'ne', 'nel', 'neler', 'var', 'yok', 'nasil', 'kac', 'iste', 'bil', 'soyle', 'anlat', 'dusun', 'gel', 'git']),
   en: new Set(['make', 'get', 'know', 'think', 'say', 'want', 'happen', 'thing', 'tell', 'describ', 'explain', 'like', 'going']),
@@ -225,6 +243,9 @@ const GENEL_KOK = {
   ja: new Set(),
   hi: new Set(['कर', 'हो', 'बता', 'कह', 'जान', 'सोच', 'चाह', 'बात'].map(w => D.sade(w)))
 };
+/* Bütün dillerin genel fiil kökleri (en az dört harfli): yazım hatası toleransı bu köklerle başlayan sözcüklere uygulanmaz */
+const GENEL_TUM = [...new Set(Object.values(GENEL_KOK).flatMap(x => [...x]).filter(x => x.length >= 4))];
+D.genelMi = t => { const s = D.sade(t); return GENEL_TUM.some(k => s.startsWith(k)); };
 D.vektor = (metin, dil = 'tr') => {
   const dolgu = DOLGU[dil] || DOLGU.tr, genel = GENEL_KOK[dil] || GENEL_KOK.tr;
   /* Çincede ve Japoncada sözcük sınırı yoktur: dolgu karakterleri atılır, karakter ikilileri hem kök hem benzerlik birimi olur */

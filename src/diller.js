@@ -53,7 +53,25 @@ const L_FR = {
     'ce que tu dois faire', 'à votre place', 'à ta place', 'si j’étais vous', 'si j’étais toi'],
   kapanis: ['au revoir', 'à bientôt', 'à la prochaine', 'à plus tard', 'bonne journée', 'bonne soirée', 'bonne fin de journée', 'prenez soin de vous', 'prends soin de toi', 'merci pour votre temps',
     'merci de votre temps', 'merci d’être venu', 'merci d’être venue', 'la prochaine séance', 'la prochaine fois', 'notre prochain rendez-vous', 'la semaine prochaine', 'c’est tout pour aujourd’hui',
-    'ce sera tout pour aujourd’hui', 'pour aujourd’hui', 'on se revoit', 'nous nous reverrons', 'bon week-end']
+    'ce sera tout pour aujourd’hui', 'pour aujourd’hui', 'on se revoit', 'nous nous reverrons', 'bon week-end'],
+  /* Konuşma durumu sözlükleri (takip, razi, ret, isbirligi, destek, duyguSor, oneri, genelAd) */
+  baska: ['autre chose', 'quelque chose à ajouter', 'quelque chose d’autre', 'rien d’autre', 'à ajouter'],
+  takip: ['c’est-à-dire', 'comment ça', 'qu’est-ce que vous voulez dire', 'que voulez-vous dire', 'qu’est-ce que tu veux dire', 'dans quel sens', 'de quelle manière', 'par exemple', 'comme quoi',
+    'quel genre de', 'quelles choses', 'lesquelles', 'dites-m’en plus', 'dis-m’en plus', 'racontez-moi', 'raconte-moi', 'continuez', 'et ensuite', 'et après', 'quoi d’autre', 'pourquoi', 'pourquoi ça',
+    'comment', 'qui', 'quand', 'vraiment', 'ah bon', 'expliquez', 'explique', 'plus de détails'],
+  razi: ['d’accord', 'bien sûr', 'allez-y', 'vas-y', 'je vous écoute', 'je t’écoute', 'dites-moi', 'dis-moi', 'je vous le promets', 'je te le promets', 'promis', 'je ne dirai rien',
+    'vous pouvez me faire confiance', 'tu peux me faire confiance', 'oui', 'entendu', 'ok', 'ne vous inquiétez pas', 'ne t’inquiète pas'],
+  ret: ['pas besoin', 'ce n’est pas nécessaire', 'laissez tomber', 'laisse tomber', 'pas maintenant', 'non merci', 'je ne veux pas'],
+  isbirligi: ['que pensez-vous que', 'qu’est-ce que tu penses qu', 'que nous devrions faire', 'qu’on devrait faire', 'qu’en pensez-vous', 'qu’en penses-tu', 'à votre avis', 'à ton avis', 'votre avis', 'ton avis', 'que devrions-nous', 'qu’est-ce qu’on fait', 'que faire', 'que proposez-vous',
+    'que proposes-tu', 'que feriez-vous', 'que ferais-tu', 'comment voyez-vous', 'comment vois-tu', 'décider ensemble', 'que pouvons-nous faire'],
+  destek: ['je peux vous aider', 'je peux t’aider', 'je veux vous aider', 'je veux t’aider', 'je vais vous aider', 'je vais t’aider', 'nous pouvons vous aider', 'on peut vous aider',
+    'je peux vous soutenir', 'je peux te soutenir', 'je suis là pour vous', 'je suis là pour toi', 'vous n’êtes pas seul', 'vous n’êtes pas seule', 'tu n’es pas seul', 'tu n’es pas seule',
+    'on va trouver une solution', 'trouver une solution ensemble', 'quelqu’un qui peut vous aider', 'vous orienter vers', 't’orienter vers', 'je ferai de mon mieux'],
+  duyguSor: ['comment vous sentez-vous', 'comment te sens-tu', 'comment tu te sens', 'que ressentez-vous', 'que ressens-tu', 'comment le vivez-vous', 'comment tu le vis', 'comment ça vous affecte',
+    'comment allez-vous', 'comment vas-tu', 'vous allez bien', 'tu vas bien'],
+  oneri: ['et si on', 'et si nous', 'voulez-vous que', 'veux-tu que', 'vous voulez que', 'tu veux que', 'pourrions-nous', 'on pourrait', 'ça vous dirait', 'ça te dirait', 'que diriez-vous',
+    'devrions-nous'],
+  genelAd: ['chose', 'choses', 'quelque chose', 'ça', 'cela', 'ceci', 'situation', 'sujet', 'vous', 'tu', 'me', 'moi', 'le', 'la', 'les', 'de', 'des', 'est', 'et', 'alors', 'donc', 'bon', 'ah', 'oh']
 };
 const FR_INV = /^(n )?(avez|etes|pouvez|voulez|savez|prenez|faites|allez|sentez|dormez|mangez|buvez|fumez|travaillez|habitez|vivez|pensez|croyez|aimez|souhaitez|connaissez|comprenez|venez|as|es|peux|veux|sais|prends|fais|vas|sens|dors|manges|bois|fumes|travailles|habites|vis|penses|crois|aimes|connais|comprends|viens|est|a|sont|ont|peut|veut|sait|fait|va|vient|y a) (vous|tu|il|elle|ils|elles|on|t il|t elle|t on)\b/;
 const FR_ZAMIR = '((m|t|l|lui|leur|nous|vous|me|te|le|la|les|y|en|se|s) )?';
@@ -137,7 +155,23 @@ const L_DE = {
     'an ihrer stelle', 'an deiner stelle', 'wenn ich sie wäre', 'wenn ich du wäre'],
   kapanis: ['auf wiedersehen', 'tschüss', 'bis bald', 'bis zum nächsten mal', 'bis später', 'bis dann', 'alles gute', 'machen sie es gut', 'mach’s gut', 'passen sie auf sich auf', 'pass auf dich auf',
     'danke für ihre zeit', 'danke für deine zeit', 'danke, dass sie gekommen sind', 'danke, dass du gekommen bist', 'nächste sitzung', 'nächstes mal', 'nächste woche', 'unser nächster termin',
-    'das war’s für heute', 'für heute', 'schönen tag', 'einen schönen tag', 'schönes wochenende', 'wir sehen uns']
+    'das war’s für heute', 'für heute', 'schönen tag', 'einen schönen tag', 'schönes wochenende', 'wir sehen uns'],
+  baska: ['noch etwas', 'sonst noch', 'etwas hinzufügen', 'noch was', 'gibt es noch', 'etwas ergänzen'],
+  takip: ['was meinen sie', 'was meinst du', 'wie meinen sie das', 'wie meinst du das', 'inwiefern', 'zum beispiel', 'wie zum beispiel', 'was für', 'welche dinge', 'erzählen sie mehr',
+    'erzähl mehr', 'erzählen sie', 'erzähl', 'weiter', 'und dann', 'und danach', 'was noch', 'warum', 'wieso', 'weshalb', 'wie das', 'wer', 'wann', 'wirklich', 'echt', 'nämlich', 'erklären sie',
+    'genauer'],
+  razi: ['okay', 'in ordnung', 'natürlich', 'klar', 'na klar', 'sicher', 'sagen sie es mir', 'sag es mir', 'ich höre zu', 'ich verspreche es', 'versprochen', 'ich sage es niemandem',
+    'sie können mir vertrauen', 'du kannst mir vertrauen', 'ja', 'gut', 'bitte', 'keine sorge', 'machen sie sich keine sorgen'],
+  ret: ['nicht nötig', 'schon gut', 'lassen sie es', 'lass es', 'nicht jetzt', 'nein danke', 'ich möchte nicht'],
+  isbirligi: ['was wir tun sollten', 'was wir machen sollten', 'was sollten wir tun', 'was denken sie', 'was denkst du', 'was sollen wir', 'was sollten wir', 'was können wir tun', 'was würden sie vorschlagen', 'was schlagen sie vor', 'was schlägst du vor',
+    'was würden sie tun', 'was würdest du tun', 'wie sehen sie das', 'wie siehst du das', 'ihre meinung', 'deine meinung', 'ihrer meinung nach', 'gemeinsam entscheiden', 'zusammen überlegen'],
+  destek: ['ihnen dabei helfen', 'dir dabei helfen', 'ihnen damit helfen', 'dir damit helfen', 'ich kann ihnen helfen', 'ich kann dir helfen', 'ich möchte ihnen helfen', 'ich möchte dir helfen', 'ich helfe ihnen', 'ich helfe dir', 'wir können ihnen helfen', 'wir können dir helfen',
+    'ich kann sie unterstützen', 'ich kann dich unterstützen', 'ich bin für sie da', 'ich bin für dich da', 'sie sind nicht allein', 'du bist nicht allein', 'wir finden eine lösung',
+    'gemeinsam eine lösung', 'jemand, der ihnen helfen kann', 'an jemanden verweisen', 'ich tue mein bestes'],
+  duyguSor: ['wie fühlen sie sich', 'wie fühlst du dich', 'was fühlen sie', 'was fühlst du', 'wie geht es ihnen', 'wie geht es dir', 'wie gehen sie damit um', 'wie gehst du damit um',
+    'was macht das mit ihnen', 'was macht das mit dir', 'geht es ihnen gut', 'geht es dir gut'],
+  oneri: ['sollen wir', 'wollen wir', 'wie wäre es', 'was halten sie davon', 'was hältst du davon', 'möchten sie, dass', 'soll ich', 'könnten wir', 'wäre es eine idee'],
+  genelAd: ['ding', 'dinge', 'sache', 'sachen', 'etwas', 'das', 'dies', 'situation', 'thema', 'sie', 'du', 'mir', 'ich', 'es', 'ist', 'und', 'also', 'so', 'denn', 'ach', 'oh']
 };
 const DE_V = /^(haben|hast|hat|hatten|hattest|hatte|sind|bist|ist|war|waren|warst|kann|kannst|konnen|konnten|konntest|konnte|will|willst|wollen|wollten|mochten|mochtest|mogen|magst|mag|muss|musst|mussen|musste|mussten|darf|darfst|durfen|durfte|durften|soll|sollst|sollen|sollte|sollten|wird|wirst|werden|wurde|wurden|wurdest|gibt|gab|geht|gehen|gehst|ging|nehmen|nimmst|nimmt|fuhlen|fuhlst|schlafen|schlafst|trinken|trinkst|rauchen|rauchst|arbeiten|arbeitest|wohnen|wohnst|kennen|kennst|wissen|weisst|tun|tust|tut|machen|machst|macht|denken|denkst|glauben|glaubst|meinen|meinst|verstehen|verstehst|brauchen|brauchst|braucht|essen|isst|leben|lebst|bekommen|bekommst|spuren|spurst|merken|merkst|sehen|siehst|horen|horst|leiden|leidest|stimmt|hilft|helfen) (sie|du|er|es|ihr|man|wir|ich|das|dies|die|der|den|dein|deine|ihre|jemand|etwas|irgendwer|irgendwas|schon|noch|denn)\b/;
 PAKET.de = {
@@ -218,7 +252,22 @@ const L_IT = {
     'quello che devi fare', 'al suo posto', 'al tuo posto', 'se fossi in lei', 'se fossi in te'],
   kapanis: ['arrivederci', 'arrivederla', 'a presto', 'alla prossima', 'ci vediamo', 'a dopo', 'buona giornata', 'buona serata', 'buon fine settimana', 'buon weekend', 'si prenda cura di sé', 'abbi cura di te',
     'grazie per il suo tempo', 'grazie per il tuo tempo', 'grazie di essere venuto', 'grazie di essere venuta', 'grazie per essere venuto', 'grazie per essere venuta', 'la prossima seduta', 'la prossima volta',
-    'il prossimo incontro', 'la prossima settimana', 'per oggi è tutto', 'per oggi abbiamo finito', 'per oggi']
+    'il prossimo incontro', 'la prossima settimana', 'per oggi è tutto', 'per oggi abbiamo finito', 'per oggi'],
+  baska: ['qualcos’altro', 'qualcosa d’altro', 'altro da aggiungere', 'qualcosa da aggiungere', 'c’è altro', 'altro da dire'],
+  takip: ['cosa intende', 'cosa intendi', 'in che senso', 'cioè', 'per esempio', 'ad esempio', 'tipo', 'che tipo di', 'quali cose', 'mi dica di più', 'dimmi di più', 'continui', 'continua',
+    'e poi', 'e dopo', 'cos’altro', 'perché', 'come mai', 'come', 'chi', 'quando', 'davvero', 'sul serio', 'mi spieghi', 'spiegami', 'più dettagli'],
+  razi: ['va bene', 'certo', 'certamente', 'prego', 'mi dica', 'dimmi', 'la ascolto', 'ti ascolto', 'glielo prometto', 'te lo prometto', 'promesso', 'non lo dirò a nessuno',
+    'può fidarsi di me', 'puoi fidarti di me', 'sì', 'ok', 'd’accordo', 'non si preoccupi', 'non preoccuparti'],
+  ret: ['non serve', 'non è necessario', 'lasci stare', 'lascia stare', 'non ora', 'no grazie', 'non voglio'],
+  isbirligi: ['cosa ne pensa', 'cosa ne pensi', 'secondo lei', 'secondo te', 'la sua opinione', 'la tua opinione', 'cosa dovremmo', 'cosa facciamo', 'cosa possiamo fare', 'cosa suggerisce',
+    'cosa suggerisci', 'cosa propone', 'cosa proponi', 'cosa farebbe', 'cosa faresti', 'come la vede', 'come la vedi', 'decidere insieme'],
+  destek: ['posso aiutarla', 'posso aiutarti', 'voglio aiutarla', 'voglio aiutarti', 'la aiuto', 'ti aiuto', 'possiamo aiutarla', 'possiamo aiutarti', 'posso sostenerla', 'posso sostenerti',
+    'sono qui per lei', 'sono qui per te', 'non è solo', 'non è sola', 'non sei solo', 'non sei sola', 'troviamo una soluzione', 'troveremo una soluzione', 'qualcuno che possa aiutarla',
+    'indirizzarla', 'indirizzarti', 'farò del mio meglio'],
+  duyguSor: ['come si sente', 'come ti senti', 'cosa prova', 'cosa provi', 'come sta', 'come stai', 'come la sta vivendo', 'come lo stai vivendo', 'come la fa sentire', 'come ti fa sentire',
+    'sta bene', 'stai bene'],
+  oneri: ['e se', 'vuole che', 'vuoi che', 'potremmo', 'che ne dice di', 'che ne dici di', 'dovremmo', 'proviamo a', 'le va di', 'ti va di'],
+  genelAd: ['cosa', 'cose', 'qualcosa', 'questo', 'quello', 'situazione', 'questione', 'lei', 'tu', 'mi', 'me', 'lo', 'la', 'il', 'di', 'e', 'è', 'allora', 'quindi', 'beh', 'eh']
 };
 PAKET.it = {
   L: L_IT,
@@ -295,7 +344,23 @@ const L_RU = {
     'вы должны были знать', 'ты должен был знать', 'ты должна была знать', 'о чём вы думали', 'о чём ты думал', 'непрофессионально', 'некомпетентн'],
   tavsiye: ['я советую', 'советую вам', 'советую тебе', 'мой совет', 'я рекомендую', 'рекомендую', 'я предлагаю', 'предлагаю вам', 'лучше всего', 'вам нужно сделать', 'на вашем месте', 'на твоём месте'],
   kapanis: ['до свидания', 'до встречи', 'до скорого', 'всего доброго', 'всего хорошего', 'берегите себя', 'береги себя', 'спасибо за ваше время', 'спасибо, что пришли', 'следующая встреча',
-    'следующий сеанс', 'в следующий раз', 'на следующей неделе', 'на сегодня всё', 'на сегодня', 'хорошего дня', 'хорошего вечера']
+    'следующий сеанс', 'в следующий раз', 'на следующей неделе', 'на сегодня всё', 'на сегодня', 'хорошего дня', 'хорошего вечера'],
+  baska: ['что-нибудь ещё', 'что-то ещё', 'ещё что-нибудь', 'ещё что-то', 'что-нибудь добавить', 'хотите добавить', 'что-нибудь еще', 'что-то еще'],
+  takip: ['что вы имеете в виду', 'что ты имеешь в виду', 'в каком смысле', 'то есть', 'например', 'какие', 'какие именно', 'что именно', 'расскажите подробнее', 'расскажи подробнее',
+    'расскажите', 'расскажи', 'продолжайте', 'продолжай', 'а потом', 'и что дальше', 'что еще', 'почему', 'зачем', 'как это', 'как', 'кто', 'когда', 'правда', 'серьезно', 'а именно',
+    'объясните', 'объясни', 'подробнее'],
+  razi: ['хорошо', 'ладно', 'конечно', 'да', 'говорите', 'говори', 'рассказывайте', 'рассказывай', 'я слушаю', 'обещаю', 'я никому не скажу', 'можете мне доверять', 'можешь мне доверять',
+    'ок', 'не волнуйтесь', 'не волнуйся', 'не переживайте'],
+  ret: ['не нужно', 'не надо', 'не стоит', 'неважно', 'не сейчас', 'нет спасибо', 'я не хочу'],
+  isbirligi: ['как вы думаете', 'как ты думаешь', 'что вы думаете', 'что ты думаешь', 'ваше мнение', 'твое мнение', 'по вашему мнению', 'что нам делать', 'что нам следует',
+    'что можно сделать', 'что вы предлагаете', 'что ты предлагаешь', 'что бы вы сделали', 'что бы ты сделал', 'как вы это видите', 'решим вместе'],
+  destek: ['могу вам с этим помочь', 'могу тебе с этим помочь', 'помочь вам с этим', 'помочь тебе с этим', 'я могу вам помочь', 'я могу тебе помочь', 'я хочу вам помочь', 'я хочу тебе помочь', 'я помогу вам', 'я помогу тебе', 'мы можем вам помочь', 'мы поможем вам',
+    'я могу вас поддержать', 'я могу тебя поддержать', 'я рядом', 'вы не одни', 'вы не один', 'вы не одна', 'ты не один', 'ты не одна', 'мы найдем решение', 'найдем выход',
+    'кто-то, кто может вам помочь', 'направить вас', 'сделаю все возможное'],
+  duyguSor: ['как вы себя чувствуете', 'как ты себя чувствуешь', 'что вы чувствуете', 'что ты чувствуешь', 'как вы справляетесь', 'как ты справляешься', 'как это на вас влияет',
+    'с вами все в порядке', 'ты в порядке', 'как вы', 'как ты'],
+  oneri: ['может быть нам', 'может нам', 'а что если', 'хотите я', 'хотите, я', 'хочешь я', 'может, мы', 'не попробовать ли', 'стоит ли нам', 'давайте'],
+  genelAd: ['вещь', 'вещи', 'что-то', 'это', 'ситуация', 'дело', 'вы', 'ты', 'мне', 'я', 'и', 'а', 'ну', 'так', 'вот']
 };
 PAKET.ru = {
   L: L_RU,
@@ -361,7 +426,19 @@ const L_ZH = {
     '你应该感到羞愧', '真丢人', '自私', '愚蠢', '笨', '傻', '你错了', '您错了', '你搞砸了', '你太夸张', '别抱怨', '不要抱怨', '你早该知道', '您早该知道', '你在想什么', '不专业', '无能', '可悲'],
   tavsiye: ['我建议', '建议你', '建议您', '我的建议', '我推荐', '我劝你', '我劝您', '最好的办法', '你需要做的是', '您需要做的是', '如果我是你', '如果我是您', '换作是我'],
   kapanis: ['再见', '下次见', '回头见', '改天见', '保重', '多保重', '谢谢你的时间', '谢谢您的时间', '感谢你的时间', '感谢您的时间', '谢谢你来', '谢谢您来', '下次会谈', '下一次', '下次', '下周',
-    '今天就到这里', '今天先到这', '祝你今天愉快', '祝您今天愉快', '祝你愉快', '周末愉快', '慢走']
+    '今天就到这里', '今天先到这', '祝你今天愉快', '祝您今天愉快', '祝你愉快', '周末愉快', '慢走'],
+  baska: ['还有什么', '还有别的', '别的事', '补充', '还有其他'],
+  takip: ['什么意思', '怎么说', '比如', '比如说', '例如', '举个例子', '哪些', '什么样的', '具体', '具体是', '然后呢', '后来呢', '接着说', '继续说', '还有呢', '为什么', '为啥', '怎么回事',
+    '是吗', '真的吗', '谁', '什么时候', '怎么会', '详细说说'],
+  razi: ['好的', '可以', '没问题', '当然', '你说', '您说', '说吧', '请说', '我听着', '我保证', '我不会告诉别人', '不会说出去', '你可以相信我', '您可以相信我', '放心', '别担心'],
+  ret: ['不用了', '不必了', '算了', '现在不用', '不需要'],
+  isbirligi: ['你觉得', '您觉得', '你怎么看', '您怎么看', '你的看法', '您的看法', '你的意见', '您的意见', '我们该怎么办', '我们应该怎么做', '该怎么办', '你有什么建议', '您有什么建议',
+    '你会怎么做', '您会怎么做', '一起想办法', '一起商量'],
+  destek: ['我可以帮你', '我可以帮您', '我想帮你', '我想帮您', '我来帮你', '我来帮您', '我们可以帮你', '我们可以帮您', '我会帮你', '我会帮您', '我会支持你', '我会支持您', '我会陪着你',
+    '我会陪着您', '你不是一个人', '您不是一个人', '我们一起解决', '一起解决', '找人帮你', '找人帮您', '转介', '我会尽力'],
+  duyguSor: ['你感觉怎么样', '您感觉怎么样', '你现在感觉', '您现在感觉', '你心里', '您心里', '你还好吗', '您还好吗', '对你有什么影响', '对您有什么影响', '你是什么感受', '您是什么感受'],
+  oneri: ['要不要', '我们要不要', '要不我们', '不如我们', '您看要不要', '你看要不要', '是否可以', '我们是不是应该'],
+  genelAd: ['事情', '东西', '这个', '那个', '情况']
 };
 PAKET.zh = {
   L: L_ZH,
@@ -422,7 +499,20 @@ const L_JA = {
     '恥を知りなさい', '自分勝手', 'わがまま', '愚か', '間違っています', '大げさ', '文句を言わない', '知っておくべき', '何を考えていた', 'プロ意識', '無能', '情けない'],
   tavsiye: ['私のアドバイス', 'アドバイスすると', 'おすすめします', 'お勧めします', '勧めます', '私があなたなら', '私なら', '一番いいのは'],
   kapanis: ['さようなら', 'またお会いしましょう', 'また会いましょう', 'また来週', 'お大事に', 'お気をつけて', 'お時間をいただき', 'お時間をありがとう', '来てくださって', '来てくれてありがとう', '次回',
-    '今日はここまで', '本日はここまで', '失礼します', 'それではまた', 'またね']
+    '今日はここまで', '本日はここまで', '失礼します', 'それではまた', 'またね'],
+  baska: ['他に', 'ほかに', '付け加え'],
+  takip: ['どういう意味', 'どういうこと', 'と言うと', 'というと', '例えば', 'たとえば', '具体的に', 'どんなこと', 'どんな', 'それで', 'それから', '続けて', 'もっと教えて', '他には',
+    'ほかには', 'なぜ', 'どうして', 'なんで', '本当', '誰', 'いつ', '詳しく'],
+  razi: ['はい', 'ええ', 'わかりました', '分かりました', 'もちろん', 'どうぞ', '話してください', '聞かせてください', '聞いています', '約束します', '誰にも言いません', '信じてください',
+    'いいですよ', 'お願いします', '安心してください', '心配しないで'],
+  ret: ['結構です', '今はいいです', 'やめておきます', '必要ありません'],
+  isbirligi: ['どう思いますか', 'どう思う', 'あなたの考え', 'ご意見', 'どうしたらいい', 'どうすればいい', 'どうしましょう', '何ができる', '何か案', 'どうしたい', 'あなたならどう',
+    '一緒に考え'],
+  destek: ['お手伝いします', '手伝います', 'お手伝いできます', '力になります', '力になりたい', '支えます', 'サポートします', 'そばにいます', '一人じゃない', 'ひとりじゃない', '一緒に解決',
+    '相談できる人', '紹介します', 'できる限りのこと'],
+  duyguSor: ['どんな気持ち', '気持ちはどう', 'どう感じ', '大丈夫ですか', 'お元気ですか', '調子はどう', 'どんな気分', 'つらくないですか', 'しんどくないですか'],
+  oneri: ['しましょうか', 'ませんか', 'どうでしょう', 'みませんか', 'いかがですか', 'しようか', '相談してみ'],
+  genelAd: ['こと', 'もの', 'それ', 'これ', 'あれ', '状況']
 };
 /* Japoncada soru, soru işaretiyle ya da cümle sonundaki "か" ile kurulur; sözcük sınırı olmadığından kalıplar metnin içinde aranır */
 const jaCumleler = m => String(m || '').split(/(?<=[。！？!?\n])/).map(x => x.trim()).filter(Boolean);
@@ -501,7 +591,21 @@ const L_HI = {
   tavsiye: ['मेरी सलाह', 'मैं सलाह देता', 'मैं सलाह देती', 'मैं सुझाव देता', 'मैं सुझाव देती', 'मेरा सुझाव', 'सबसे अच्छा होगा', 'सबसे अच्छा यह', 'अगर मैं आपकी जगह होता', 'अगर मैं आपकी जगह होती',
     'आपकी जगह मैं होता', 'आपकी जगह मैं होती'],
   kapanis: ['नमस्ते फिर मिलेंगे', 'अलविदा', 'फिर मिलेंगे', 'फिर मिलते हैं', 'जल्द मिलेंगे', 'अपना ख्याल रखिए', 'अपना ध्यान रखिए', 'अपना ख्याल रखना', 'समय देने के लिए धन्यवाद',
-    'आने के लिए धन्यवाद', 'अगला सत्र', 'अगली बार', 'अगले हफ्ते', 'अगली मुलाकात', 'आज के लिए इतना ही', 'आज के लिए बस', 'आपका दिन शुभ', 'शुभ दिन', 'शुभ रात्रि']
+    'आने के लिए धन्यवाद', 'अगला सत्र', 'अगली बार', 'अगले हफ्ते', 'अगली मुलाकात', 'आज के लिए इतना ही', 'आज के लिए बस', 'आपका दिन शुभ', 'शुभ दिन', 'शुभ रात्रि'],
+  baska: ['और कुछ', 'कुछ और', 'कुछ जोड़ना'],
+  takip: ['मतलब', 'क्या मतलब', 'आपका मतलब', 'किस तरह', 'कैसे', 'जैसे', 'जैसे कि', 'उदाहरण के लिए', 'कौन सी बातें', 'क्या-क्या', 'थोड़ा और बताइए', 'और बताइए', 'आगे बताइए', 'फिर',
+    'फिर क्या हुआ', 'उसके बाद', 'और क्या', 'क्यों', 'कौन', 'कब', 'सच में', 'सचमुच', 'यानी', 'समझाइए', 'विस्तार से'],
+  razi: ['ठीक है', 'हाँ', 'जी', 'जी हाँ', 'ज़रूर', 'बिल्कुल', 'बताइए', 'बोलिए', 'कहिए', 'मैं सुन रहा हूँ', 'मैं सुन रही हूँ', 'वादा करता हूँ', 'वादा करती हूँ', 'मैं किसी को नहीं बताऊँगा',
+    'मैं किसी को नहीं बताऊँगी', 'आप मुझ पर भरोसा कर सकते हैं', 'आप मुझ पर भरोसा कर सकती हैं', 'चिंता मत कीजिए', 'घबराइए मत'],
+  ret: ['ज़रूरत नहीं', 'रहने दीजिए', 'रहने दो', 'अभी नहीं', 'नहीं धन्यवाद', 'मैं नहीं चाहता', 'मैं नहीं चाहती'],
+  isbirligi: ['आपको क्या लगता है', 'तुम्हें क्या लगता है', 'आपकी राय', 'तुम्हारी राय', 'आपके हिसाब से', 'हमें क्या करना चाहिए', 'क्या करना चाहिए', 'हम क्या कर सकते हैं', 'आप क्या सुझाव',
+    'आप क्या करते', 'आप इसे कैसे देखते', 'मिलकर तय'],
+  destek: ['आपकी मदद कर सकता', 'आपकी मदद कर सकती', 'तुम्हारी मदद कर सकता', 'तुम्हारी मदद कर सकती', 'मैं आपकी मदद कर', 'मैं तुम्हारी मदद कर', 'हम आपकी मदद कर', 'हम तुम्हारी मदद कर', 'मैं आपका साथ', 'मैं आपके साथ हूँ', 'मैं तुम्हारे साथ हूँ', 'आप अकेले नहीं', 'आप अकेली नहीं',
+    'तुम अकेले नहीं', 'तुम अकेली नहीं', 'मिलकर हल', 'हल निकालेंगे', 'किसी से मिलवा', 'मैं पूरी कोशिश करूँगा', 'मैं पूरी कोशिश करूँगी'],
+  duyguSor: ['कैसा महसूस कर रहे', 'कैसा महसूस कर रही', 'कैसा महसूस हो रहा', 'कैसा लग रहा', 'आप कैसा महसूस कर रहे', 'आप कैसा महसूस कर रही', 'तुम कैसा महसूस', 'आपको कैसा लग रहा', 'तुम्हें कैसा लग रहा', 'आप कैसे हैं', 'तुम कैसे हो', 'तुम कैसी हो', 'आप ठीक हैं',
+    'तुम ठीक हो', 'आप पर क्या असर'],
+  oneri: ['क्या हम', 'चलिए', 'क्यों न हम', 'क्या मैं'],
+  genelAd: ['बात', 'बातें', 'चीज़', 'चीज़ें', 'यह', 'वह', 'ये', 'वे', 'स्थिति', 'मामला', 'आप', 'तुम', 'मैं', 'तो', 'और']
 };
 PAKET.hi = {
   L: L_HI,
@@ -550,6 +654,10 @@ for (const d of ['fr', 'de', 'it', 'ru', 'zh', 'ja', 'hi']) {
 /* ---------------- Sentetik öğrenci cümleleri ---------------- */
 const SC = VS.SENTETIK;
 SC.fr = {
+  takip1: () => 'Pourquoi ?', takip2: () => 'Et ensuite ?', gorus: (k, r, f) => f('Qu’est-ce que tu penses qu’on devrait faire ?', 'Que pensez-vous que nous devrions faire ?'),
+  duygu: (k, r, f) => f('Comment tu te sens par rapport à tout ça ?', 'Comment vous sentez-vous par rapport à tout ça ?'),
+  destek: (k, r, f) => f('Je peux t’aider avec ça.', 'Je peux vous aider avec ça.'),
+  baska: (k, r, f) => f('Il y a autre chose que tu voudrais ajouter ?', 'Y a-t-il autre chose que vous aimeriez ajouter ?'),
   tanisma: (k, r) => `Bonjour, je suis ${r}. Pouvons-nous parler un moment ?`, tanisma_kisa: (k, r) => `Bonjour, je suis ${r}.`, tanisma_kendisi: () => 'Bonjour, j’aimerais vous consulter à propos de quelque chose.',
   gizlilik: () => 'Ce dont nous parlons ici reste entre nous.',
   konu_acik: (k, r, f) => f(`Peux-tu me parler un peu de ${k} ?`, `Pouvez-vous me parler un peu de ${k} ?`),
@@ -571,6 +679,9 @@ SC.fr = {
   kisaca: (k, r, f) => f(`Tu peux me dire quelque chose sur ${k}, rapidement ?`, `Vous pouvez me dire quelque chose sur ${k}, rapidement ?`)
 };
 SC.de = {
+  takip1: () => 'Warum?', takip2: () => 'Und dann?', gorus: (k, r, f) => f('Was meinst du, was wir tun sollten?', 'Was meinen Sie, was wir tun sollten?'),
+  duygu: (k, r, f) => f('Wie fühlst du dich gerade?', 'Wie fühlen Sie sich gerade?'), destek: (k, r, f) => f('Ich kann dir dabei helfen.', 'Ich kann Ihnen dabei helfen.'),
+  baska: (k, r, f) => f('Gibt es noch etwas, das du ergänzen möchtest?', 'Gibt es noch etwas, das Sie ergänzen möchten?'),
   tanisma: (k, r) => `Guten Tag, ich bin ${r}. Können wir kurz sprechen?`, tanisma_kisa: (k, r) => `Guten Tag, ich bin ${r}.`, tanisma_kendisi: () => 'Guten Tag, ich möchte Sie gern um Rat fragen.',
   gizlilik: () => 'Was wir hier besprechen, bleibt unter uns.',
   konu_acik: (k, r, f) => f(`Kannst du mir ein wenig über ${k} erzählen?`, `Können Sie mir ein wenig über ${k} erzählen?`),
@@ -592,6 +703,9 @@ SC.de = {
   kisaca: (k, r, f) => f(`Kannst du kurz etwas zu ${k} sagen?`, `Können Sie kurz etwas zu ${k} sagen?`)
 };
 SC.it = {
+  takip1: () => 'Perché?', takip2: () => 'E poi?', gorus: (k, r, f) => f('Secondo te cosa dovremmo fare?', 'Secondo lei cosa dovremmo fare?'),
+  duygu: (k, r, f) => f('Come ti senti adesso?', 'Come si sente adesso?'), destek: (k, r, f) => f('Posso aiutarti in questo.', 'Posso aiutarla in questo.'),
+  baska: (k, r, f) => f('C’è qualcos’altro che vorresti aggiungere?', 'C’è qualcos’altro che vorrebbe aggiungere?'),
   tanisma: (k, r) => `Buongiorno, sono ${r}. Possiamo parlare un momento?`, tanisma_kisa: (k, r) => `Buongiorno, sono ${r}.`, tanisma_kendisi: () => 'Buongiorno, vorrei chiederle un consiglio.',
   gizlilik: () => 'Quello di cui parliamo qui resta tra noi.',
   konu_acik: (k, r, f) => f(`Mi racconti un po’ di ${k}?`, `Mi può raccontare un po’ di ${k}?`),
@@ -613,6 +727,9 @@ SC.it = {
   kisaca: (k, r, f) => f(`Mi dici qualcosa su ${k}, velocemente?`, `Mi dica qualcosa su ${k}, velocemente?`)
 };
 SC.ru = {
+  takip1: () => 'Почему?', takip2: () => 'А потом?', gorus: (k, r, f) => f('Как ты думаешь, что нам делать?', 'Как вы думаете, что нам делать?'),
+  duygu: (k, r, f) => f('Как ты себя сейчас чувствуешь?', 'Как вы себя сейчас чувствуете?'), destek: (k, r, f) => f('Я могу тебе с этим помочь.', 'Я могу вам с этим помочь.'),
+  baska: (k, r, f) => f('Хочешь что-нибудь добавить?', 'Хотите что-нибудь добавить?'),
   tanisma: (k, r) => `Здравствуйте, я ${r}. Можем поговорить минутку?`, tanisma_kisa: (k, r) => `Здравствуйте, я ${r}.`, tanisma_kendisi: () => 'Здравствуйте, мне нужно с вами посоветоваться.',
   gizlilik: () => 'Всё, о чём мы здесь говорим, останется между нами.',
   konu_acik: (k, r, f) => f(`Расскажи, пожалуйста, немного на тему «${k}».`, `Расскажите, пожалуйста, немного на тему «${k}».`),
@@ -634,6 +751,9 @@ SC.ru = {
   kisaca: k => `Можете коротко сказать про «${k}»?`
 };
 SC.zh = {
+  takip1: () => '为什么？', takip2: () => '然后呢？', gorus: (k, r, f) => f('你觉得我们该怎么办？', '您觉得我们该怎么办？'),
+  duygu: (k, r, f) => f('你现在感觉怎么样？', '您现在感觉怎么样？'), destek: (k, r, f) => f('这件事我可以帮你。', '这件事我可以帮您。'),
+  baska: (k, r, f) => f('你还有什么想补充的吗？', '您还有什么想补充的吗？'),
   tanisma: (k, r) => `您好，我是${r}。我们可以聊一会儿吗？`, tanisma_kisa: (k, r) => `您好，我是${r}。`, tanisma_kendisi: () => '您好，我想向您咨询一件事。',
   gizlilik: () => '我们在这里说的话只在我们之间。',
   konu_acik: (k, r, f) => f(`能跟我说说${k}的情况吗？`, `您能跟我说说${k}的情况吗？`),
@@ -655,6 +775,9 @@ SC.zh = {
   kisaca: k => `简单说一下${k}？`
 };
 SC.ja = {
+  takip1: (k, r, f) => f('どうして？', 'どうしてですか。'), takip2: (k, r, f) => f('それで？', 'それから？'), gorus: (k, r, f) => f('どうしたらいいと思う？', 'どうすればいいと思いますか。'),
+  duygu: (k, r, f) => f('今、どんな気持ち？', '今、どんな気持ちですか。'), destek: (k, r, f) => f('それ、手伝えるよ。', 'そのことでお手伝いできます。'),
+  baska: (k, r, f) => f('他に付け加えたいことはある？', '他に付け加えたいことはありますか。'),
   tanisma: (k, r) => `こんにちは。私は${r}です。少しお話を伺ってもよろしいですか？`, tanisma_kisa: (k, r) => `こんにちは。私は${r}です。`,
   tanisma_kendisi: () => 'こんにちは。ご相談したいことがあって来ました。',
   gizlilik: () => 'ここでお話しいただいたことは、ここだけの話にします。',
@@ -677,6 +800,9 @@ SC.ja = {
   kisaca: k => `${k}のこと、手短に言えますか？`
 };
 SC.hi = {
+  takip1: () => 'क्यों?', takip2: () => 'फिर क्या हुआ?', gorus: (k, r, f) => f('तुम्हारे हिसाब से हमें क्या करना चाहिए?', 'आपके हिसाब से हमें क्या करना चाहिए?'),
+  duygu: (k, r, f) => f('तुम अभी कैसा महसूस कर रहे हो?', 'आप अभी कैसा महसूस कर रहे हैं?'), destek: (k, r, f) => f('मैं इसमें तुम्हारी मदद कर सकता हूँ।', 'मैं इसमें आपकी मदद कर सकता हूँ।'),
+  baska: (k, r, f) => f('क्या तुम कुछ और जोड़ना चाहोगे?', 'क्या आप कुछ और जोड़ना चाहेंगे?'),
   tanisma: (k, r) => `नमस्ते, मैं ${r} हूं। क्या हम थोड़ी देर बात कर सकते हैं?`, tanisma_kisa: (k, r) => `नमस्ते, मैं ${r} हूं।`, tanisma_kendisi: () => 'नमस्ते, मुझे आपसे एक बात पर राय लेनी है।',
   gizlilik: () => 'यहां हम जो भी बात करेंगे, वह हमारे बीच रहेगी।',
   konu_acik: (k, r, f) => f(`मुझे ${k} के बारे में थोड़ा बताओ।`, `मुझे ${k} के बारे में थोड़ा बताइए।`),
@@ -896,6 +1022,153 @@ B.hi = {
   beden_yukari: ['(कंधे थोड़े ढीले पड़ते हैं।)', '(आँख मिलाकर बात करने लगते हैं।)', '(पीछे टिककर बैठते हैं, आवाज़ नरम हो जाती है।)'],
   beden_asagi: ['(हाथ बाँध लेते हैं।)', '(नज़रें चुराते हैं।)', '(आवाज़ सख़्त हो जाती है, जवाब छोटे होते जाते हैं।)']
 };
+/* Konuşma durumu tepkileri (1.8): görüş, destek ve duygu sorularına güvene göre yanıtlar, çekince, ısrar, tükenen konu, anlatmadan önce yeniden
+   sorma, ikinci güvence, bütün bilgiler anlatıldıktan sonraki yanıtlar, güven düşükken gelen öneri ve temkinli kapalı soru yanıtları */
+Object.assign(B.fr, {
+  gorus_0: {yetiskin: ['Je ne sais pas. C’est à vous de décider, je suppose.', 'Ce que je pense n’a pas beaucoup d’importance.'], genc: ['Je sais pas. Comme vous voulez.', 'De toute façon, personne ne me demande mon avis.']},
+  gorus_1: {yetiskin: ['Je ne sais pas trop... Il faudrait peut-être d’abord bien comprendre ce qui s’est passé.', 'J’ai quelques idées, mais aucune ne me convainc vraiment.'], genc: ['Je sais pas... On pourrait d’abord en parler un peu.', 'J’ai une idée, mais je sais pas si ça marcherait.']},
+  gorus_2: {yetiskin: ['Honnêtement, moi aussi je cherche une solution. Ensemble, on peut peut-être la trouver.', 'Je pense qu’il faut d’abord parler franchement ; on organisera le reste ensemble.'],
+    genc: ['Je crois qu’il faut d’abord être honnêtes. On verra le reste ensemble.', 'Je sais pas, mais en vous parlant, j’ai l’impression qu’il y a une issue.']},
+  destek_0: {yetiskin: ['Merci, mais je n’ai besoin de l’aide de personne.', 'Je vais me débrouiller, ne vous inquiétez pas.'], genc: ['Pas besoin, je me débrouille.', 'J’ai pas besoin d’aide.']},
+  destek_1: {yetiskin: ['Je ne sais pas... Ça pourrait aider, mais j’ai peur que ça se retourne contre moi.', 'Peut-être. Il faut que j’y réfléchisse.'], genc: ['Peut-être, mais j’ai peur d’avoir des problèmes.', 'Peut-être... Je sais pas.']},
+  destek_2: {yetiskin: ['Ça m’aiderait vraiment, merci.', 'Rien que de savoir que quelqu’un est là, ça m’aide.'], genc: ['C’est vrai ? Ce serait super.', 'Merci. Ça me soulage de ne plus garder ça pour moi.']},
+  duygu_0: {yetiskin: ['Ça va, il n’y a rien.', 'Qu’est-ce que vous voulez que je ressente ? Je fais mon travail.'], genc: ['Ça va.', 'Je sais pas, normal.']},
+  duygu_1: {yetiskin: ['Honnêtement, c’est un peu tendu pour moi.', 'C’est mélangé... et beaucoup de fatigue, à vrai dire.'], genc: ['Un peu de stress, je crois.', 'C’est mélangé... un peu de fatigue.']},
+  duygu_2: {yetiskin: ['À vrai dire, ça me dépasse. Rien que de le dire, ça me soulage.', 'Ça m’inquiète beaucoup. Je ne l’avais dit à personne depuis longtemps.'], genc: ['En vrai, ça me dépasse. C’est la première fois que je le dis.', 'J’ai un peu peur. Le dire, ça soulage.']},
+  cekince: {yetiskin: ['Je préfère ne pas en dire plus pour l’instant.', '(Marque une pause.) Je ne sais pas comment l’expliquer.', 'Laissez-moi un peu de temps, d’accord ?'], genc: ['C’est tout ce que je veux dire pour l’instant.', '(Marque une pause.) Je sais pas comment le dire.', 'Attendez un peu, d’accord ?']},
+  israr: {yetiskin: ['S’il vous plaît, ne me poussez pas. C’est tout ce que je peux dire pour l’instant.', 'Vous me redemandez la même chose, mais je ne peux pas encore en parler.'], genc: ['D’accord, mais arrêtez d’insister, s’il vous plaît.', 'Je vous l’ai dit, c’est tout pour l’instant.']},
+  bilgi_bitti: {yetiskin: ['C’est tout ce que je sais là-dessus.', 'Je ne crois pas avoir autre chose à ajouter.', 'Au-delà, je ne saurais pas vous dire.', 'C’est ce que je peux vous en dire.'], genc: ['C’est tout ce que je sais.', 'Il n’y a rien d’autre, je crois.', 'Je ne sais rien de plus.', 'C’est à peu près tout.']},
+  teklif_tekrar: {yetiskin: ['Je vous le dis ? Je ne sais pas trop...', 'Ce que je vais vous dire restera entre nous, n’est-ce pas ?'], genc: ['Je vous le dis ?', 'Vous le direz à personne, hein ?']},
+  gizlilik_sonra: {yetiskin: ['Merci. Ça me rassure de l’entendre.', 'Je sais. Je vous fais confiance.'], genc: ['Merci, ça aide.', 'Je sais. Je vous fais confiance.']},
+  empati_son: {yetiskin: ['Merci. Le raconter m’a fait du bien.', 'Oui... Au moins, maintenant, quelqu’un sait.'], genc: ['Merci. Le dire m’a fait du bien.', 'Ouais... Au moins quelqu’un sait.']},
+  acik_son: {yetiskin: ['Je crois que je vous ai tout dit. Qu’est-ce qu’on peut faire maintenant ?', 'Voilà, je vous ai tout raconté. Et maintenant ?'], genc: ['Je crois que c’est tout. On fait quoi maintenant ?', 'J’ai tout dit, je crois. Et après ?']},
+  oneri_0: {yetiskin: ['Je ne sais pas... Il faut d’abord que j’y réfléchisse.', 'Peut-être, mais je ne m’en sens pas capable pour l’instant.'], genc: ['Je sais pas... Faut que je réfléchisse.', 'Pas maintenant, peut-être.']},
+  kapali: {yetiskin: ['Oui, je crois.', 'Pas vraiment, non.', 'Je ne sais pas trop.', 'Peut-être, je ne saurais pas vous dire.'], genc: ['Ouais... je crois.', 'Pas vraiment.', 'Je sais pas trop.', 'Peut-être.']}
+});
+Object.assign(B.de, {
+  gorus_0: {yetiskin: ['Ich weiß nicht. Das entscheiden wohl Sie.', 'Was ich denke, spielt hier keine große Rolle.'], genc: ['Keine Ahnung. Wie Sie meinen.', 'Mich fragt doch sowieso keiner.']},
+  gorus_1: {yetiskin: ['Ich bin mir nicht sicher... Vielleicht müssen wir erst verstehen, was passiert ist.', 'Ich habe ein paar Ideen, aber keine überzeugt mich wirklich.'], genc: ['Weiß nicht... Vielleicht reden wir erst mal ein bisschen.', 'Ich hätte eine Idee, aber ich weiß nicht, ob die was bringt.']},
+  gorus_2: {yetiskin: ['Ehrlich gesagt suche ich auch einen Ausweg. Vielleicht finden wir ihn gemeinsam.', 'Ich glaube, wir müssen zuerst offen reden; den Rest planen wir dann zusammen.'],
+    genc: ['Ich glaube, wir müssen erst ehrlich sein. Den Rest überlegen wir zusammen.', 'Keine Ahnung, aber wenn ich mit Ihnen rede, scheint es einen Weg zu geben.']},
+  destek_0: {yetiskin: ['Danke, aber ich brauche von niemandem Hilfe.', 'Ich komme schon zurecht, machen Sie sich keine Sorgen.'], genc: ['Nicht nötig, ich schaff das allein.', 'Ich brauch keine Hilfe.']},
+  destek_1: {yetiskin: ['Ich weiß nicht... Es könnte helfen, aber ich habe Angst, dass es auf mich zurückfällt.', 'Vielleicht. Ich muss erst darüber nachdenken.'], genc: ['Vielleicht, aber ich hab Angst, Ärger zu kriegen.', 'Vielleicht... Weiß nicht.']},
+  destek_2: {yetiskin: ['Das würde mir sehr helfen, danke.', 'Allein zu wissen, dass jemand da ist, tut gut.'], genc: ['Echt? Das wäre super.', 'Danke. Es tut gut, das nicht mehr allein zu tragen.']},
+  duygu_0: {yetiskin: ['Mir geht es gut, da ist nichts.', 'Was soll ich schon fühlen? Ich mache meine Arbeit.'], genc: ['Mir geht’s gut.', 'Weiß nicht, normal.']},
+  duygu_1: {yetiskin: ['Ehrlich gesagt bin ich etwas angespannt.', 'Gemischt... und ziemlich müde, ehrlich gesagt.'], genc: ['Bisschen angespannt, glaub ich.', 'Gemischt... bisschen müde.']},
+  duygu_2: {yetiskin: ['Ehrlich gesagt bin ich völlig überfordert. Es tut gut, das auszusprechen.', 'Ich mache mir große Sorgen. Das habe ich lange niemandem gesagt.'], genc: ['Ehrlich, ich bin total überfordert. Ich sag das zum ersten Mal.', 'Ich hab ein bisschen Angst. Wenn ich es sage, wird es leichter.']},
+  cekince: {yetiskin: ['Mehr möchte ich im Moment nicht sagen.', '(Hält kurz inne.) Ich weiß nicht, wie ich es erklären soll.', 'Geben Sie mir ein bisschen Zeit, ja?'], genc: ['Mehr will ich gerade nicht sagen.', '(Hält kurz inne.) Ich weiß nicht, wie ich das sagen soll.', 'Warten Sie kurz, okay?']},
+  israr: {yetiskin: ['Bitte drängen Sie mich nicht. Mehr kann ich gerade nicht sagen.', 'Sie fragen immer wieder dasselbe, aber ich kann darüber noch nicht reden.'], genc: ['Okay, aber bitte hören Sie auf zu drängen.', 'Hab ich doch gesagt, das ist erst mal alles.']},
+  bilgi_bitti: {yetiskin: ['Mehr weiß ich darüber nicht.', 'Ich glaube, mehr kann ich dazu nicht sagen.', 'Darüber hinaus kann ich Ihnen nichts sagen.', 'Das ist alles, was ich dazu weiß.'], genc: ['Mehr weiß ich nicht.', 'Da ist sonst nichts, glaub ich.', 'Mehr kann ich dazu nicht sagen.', 'Das war eigentlich alles.']},
+  teklif_tekrar: {yetiskin: ['Soll ich es Ihnen erzählen? Ich bin unsicher...', 'Was ich Ihnen sage, bleibt unter uns, oder?'], genc: ['Soll ich’s erzählen?', 'Sie sagen es keinem, oder?']},
+  gizlilik_sonra: {yetiskin: ['Danke. Das zu hören beruhigt mich.', 'Ich weiß. Ich vertraue Ihnen.'], genc: ['Danke, das hilft.', 'Ich weiß. Ich vertrau Ihnen.']},
+  empati_son: {yetiskin: ['Danke. Es hat gutgetan, es zu erzählen.', 'Ja... Wenigstens weiß es jetzt jemand.'], genc: ['Danke. Es hat gutgetan, das zu sagen.', 'Ja... Wenigstens weiß es jetzt einer.']},
+  acik_son: {yetiskin: ['Ich glaube, das war alles. Was können wir jetzt tun?', 'Jetzt habe ich Ihnen alles erzählt, glaube ich. Wie geht es weiter?'], genc: ['Das war alles, glaub ich. Was machen wir jetzt?', 'Ich hab alles gesagt, glaub ich. Und jetzt?']},
+  oneri_0: {yetiskin: ['Ich weiß nicht... Darüber muss ich erst nachdenken.', 'Vielleicht, aber dafür bin ich gerade noch nicht bereit.'], genc: ['Weiß nicht... Muss ich drüber nachdenken.', 'Jetzt nicht, vielleicht.']},
+  kapali: {yetiskin: ['Ja, ich glaube schon.', 'Eigentlich nicht.', 'Da bin ich mir nicht sicher.', 'Vielleicht, das kann ich nicht sagen.'], genc: ['Ja... schon.', 'Nicht wirklich.', 'Weiß nicht genau.', 'Vielleicht.']}
+});
+Object.assign(B.it, {
+  gorus_0: {yetiskin: ['Non lo so. Immagino che sia lei a decidere.', 'Quello che penso io conta poco.'], genc: ['Boh. Come dice lei.', 'Tanto nessuno chiede cosa penso io.']},
+  gorus_1: {yetiskin: ['Non saprei... Forse prima bisogna capire bene cosa è successo.', 'Ho qualche idea, ma nessuna mi convince davvero.'], genc: ['Non so... Magari prima parliamo un po’.', 'Un’idea ce l’avrei, ma non so se funziona.']},
+  gorus_2: {yetiskin: ['Sinceramente cerco anch’io una via d’uscita. Forse insieme la troviamo.', 'Credo che prima si debba parlare chiaramente; il resto lo organizziamo insieme.'],
+    genc: ['Credo che prima dobbiamo essere sinceri. Il resto lo pensiamo insieme.', 'Non so, ma parlando con lei sembra che una via ci sia.']},
+  destek_0: {yetiskin: ['Grazie, ma non ho bisogno dell’aiuto di nessuno.', 'Me la caverò, non si preoccupi.'], genc: ['Non serve, me la cavo.', 'Non mi serve aiuto.']},
+  destek_1: {yetiskin: ['Non so... Potrebbe servire, ma ho paura che mi si ritorca contro.', 'Forse. Prima devo pensarci.'], genc: ['Forse, ma ho paura di finire nei guai.', 'Forse... Non so.']},
+  destek_2: {yetiskin: ['Mi aiuterebbe molto, grazie.', 'Già sapere che qualcuno c’è mi fa bene.'], genc: ['Davvero? Sarebbe fantastico.', 'Grazie. Mi fa bene non doverlo tenere più per me.']},
+  duygu_0: {yetiskin: ['Sto bene, non c’è niente.', 'Cosa vuole che senta? Faccio il mio lavoro.'], genc: ['Sto bene.', 'Boh, normale.']},
+  duygu_1: {yetiskin: ['Sinceramente, c’è un po’ di tensione.', 'È un misto... e anche tanta stanchezza, a dire il vero.'], genc: ['Un po’ di ansia, credo.', 'Un misto... un po’ di stanchezza.']},
+  duygu_2: {yetiskin: ['A dire il vero, è più grande di me. Già dirlo mi fa bene.', 'Sono molto in pensiero. Era tanto che non lo dicevo a nessuno.'], genc: ['Sinceramente, è più grande di me. È la prima volta che lo dico.', 'Ho un po’ paura. Dirlo mi alleggerisce.']},
+  cekince: {yetiskin: ['Per ora preferisco non dire di più.', '(Fa una pausa.) Non so come spiegarlo.', 'Mi dia un po’ di tempo, va bene?'], genc: ['Per ora è tutto quello che voglio dire.', '(Fa una pausa.) Non so come dirlo.', 'Aspetti un attimo, ok?']},
+  israr: {yetiskin: ['La prego, non insista. Per ora non posso dire altro.', 'Mi chiede sempre la stessa cosa, ma non riesco ancora a parlarne.'], genc: ['Va bene, ma non insista, per favore.', 'Gliel’ho detto, per ora è tutto.']},
+  bilgi_bitti: {yetiskin: ['È tutto quello che so.', 'Non credo di avere altro da aggiungere.', 'Oltre a questo, non saprei dirle.', 'È quello che posso dirle su questo.'], genc: ['È tutto quello che so.', 'Non c’è altro, credo.', 'Non so altro.', 'Più o meno è tutto.']},
+  teklif_tekrar: {yetiskin: ['Glielo dico? Non so se è il caso...', 'Quello che le dico resta tra noi, vero?'], genc: ['Glielo dico?', 'Non lo dice a nessuno, vero?']},
+  gizlilik_sonra: {yetiskin: ['Grazie. Sentirlo mi tranquillizza.', 'Lo so. Mi fido di lei.'], genc: ['Grazie, mi aiuta.', 'Lo so. Mi fido di lei.']},
+  empati_son: {yetiskin: ['Grazie. Raccontarlo mi ha fatto bene.', 'Sì... Almeno adesso qualcuno lo sa.'], genc: ['Grazie. Dirlo mi ha fatto bene.', 'Sì... Almeno qualcuno lo sa.']},
+  acik_son: {yetiskin: ['Credo di averle detto tutto. Cosa possiamo fare adesso?', 'Ecco, le ho raccontato tutto. E adesso?'], genc: ['Credo che sia tutto. Adesso che facciamo?', 'Ho detto tutto, credo. E poi?']},
+  oneri_0: {yetiskin: ['Non so... Prima devo pensarci.', 'Forse, ma adesso non me la sento.'], genc: ['Boh... Devo pensarci.', 'Adesso no, forse.']},
+  kapali: {yetiskin: ['Sì, credo di sì.', 'Non proprio, no.', 'Non saprei con certezza.', 'Forse, non saprei dirle.'], genc: ['Sì... credo.', 'Non proprio.', 'Boh, non so.', 'Forse.']}
+});
+Object.assign(B.ru, {
+  gorus_0: {yetiskin: ['Не знаю. Наверное, это решать вам.', 'Моё мнение здесь мало что значит.'], genc: ['Не знаю. Как скажете.', 'Меня всё равно никто не спрашивает.']},
+  gorus_1: {yetiskin: ['Трудно сказать... Наверное, сначала нужно понять, что произошло.', 'Есть кое-какие мысли, но ни в одной нет уверенности.'], genc: ['Не знаю... Может, сначала немного поговорим.', 'Есть одна идея, но не знаю, сработает ли.']},
+  gorus_2: {yetiskin: ['Честно говоря, я тоже ищу выход. Может быть, вместе найдём.', 'Думаю, сначала нужно поговорить открыто, а остальное спланируем вместе.'],
+    genc: ['Думаю, сначала надо быть честными. Остальное придумаем вместе.', 'Не знаю, но когда говорю с вами, кажется, что выход есть.']},
+  destek_0: {yetiskin: ['Спасибо, но мне ничья помощь не нужна.', 'Справлюсь, не беспокойтесь.'], genc: ['Не надо, справлюсь.', 'Мне не нужна помощь.']},
+  destek_1: {yetiskin: ['Не знаю... Это может помочь, но боюсь, что мне это аукнется.', 'Может быть. Сначала нужно подумать.'], genc: ['Может, но боюсь неприятностей.', 'Может быть... Не знаю.']},
+  destek_2: {yetiskin: ['Это очень помогло бы, спасибо.', 'Даже просто знать, что кто-то рядом, уже легче.'], genc: ['Правда? Было бы здорово.', 'Спасибо. Хорошо, что больше не нужно держать это в себе.']},
+  duygu_0: {yetiskin: ['Всё нормально, ничего.', 'А что тут чувствовать? Делаю свою работу.'], genc: ['Нормально.', 'Не знаю, обычно.']},
+  duygu_1: {yetiskin: ['Честно говоря, есть напряжение.', 'По-разному... и усталость большая, если честно.'], genc: ['Немного нервничаю, наверное.', 'По-разному... устаю немного.']},
+  duygu_2: {yetiskin: ['Честно говоря, мне очень тяжело. Даже сказать это уже легче.', 'Мне очень тревожно. Сказать это вслух уже облегчение.'], genc: ['Честно, мне очень тяжело. Говорю это впервые.', 'Мне немного страшно. Когда говорю, становится легче.']},
+  cekince: {yetiskin: ['Пока не хочу говорить больше.', '(Делает паузу.) Не знаю, как это объяснить.', 'Дайте мне немного времени, хорошо?'], genc: ['Пока это всё, что хочу сказать.', '(Делает паузу.) Не знаю, как сказать.', 'Подождите немного, ладно?']},
+  israr: {yetiskin: ['Пожалуйста, не давите на меня. Больше сейчас сказать не могу.', 'Вы спрашиваете одно и то же, но говорить об этом пока не получается.'], genc: ['Ладно, но не давите, пожалуйста.', 'Говорю же, пока это всё.']},
+  bilgi_bitti: {yetiskin: ['Это всё, что мне об этом известно.', 'Пожалуй, добавить больше нечего.', 'Больше я об этом ничего сказать не могу.', 'Вот, собственно, и всё, что я знаю.'], genc: ['Это всё, что знаю.', 'Больше ничего нет, наверное.', 'Больше ничего не знаю.', 'Вот и всё, в общем.']},
+  teklif_tekrar: {yetiskin: ['Рассказать вам? Не знаю, стоит ли...', 'То, что я скажу, останется между нами, да?'], genc: ['Рассказать?', 'Вы никому не скажете, да?']},
+  gizlilik_sonra: {yetiskin: ['Спасибо. Мне спокойнее это слышать.', 'Знаю. Я вам доверяю.'], genc: ['Спасибо, это помогает.', 'Знаю. Доверяю вам.']},
+  empati_son: {yetiskin: ['Спасибо. Рассказать было облегчением.', 'Да... По крайней мере, теперь кто-то знает.'], genc: ['Спасибо. Сказать это было легче, чем думалось.', 'Да... Хотя бы кто-то знает.']},
+  acik_son: {yetiskin: ['Кажется, это всё. Что можно сделать дальше?', 'Вот, теперь вы знаете всё. Что теперь?'], genc: ['Кажется, это всё. Что теперь делать?', 'Всё рассказано, кажется. А дальше что?']},
+  oneri_0: {yetiskin: ['Не знаю... Сначала нужно подумать.', 'Может быть, но сейчас мне это трудно.'], genc: ['Не знаю... Надо подумать.', 'Не сейчас, наверное.']},
+  kapali: {yetiskin: ['Да, думаю, да.', 'Не совсем.', 'Трудно сказать наверняка.', 'Может быть, не могу сказать.'], genc: ['Да... наверное.', 'Не очень.', 'Не знаю точно.', 'Может быть.']}
+});
+Object.assign(B.zh, {
+  gorus_0: {yetiskin: ['我不知道。这事应该由您来决定吧。', '我怎么想并不重要。'], genc: ['不知道。您说了算。', '反正也没人问我怎么想。']},
+  gorus_1: {yetiskin: ['我也说不准……也许得先弄清楚到底发生了什么。', '我有几个想法，但都不太确定。'], genc: ['不知道……要不先聊一会儿。', '我有个想法，但不知道行不行。']},
+  gorus_2: {yetiskin: ['说实话，我也想找条出路。也许我们一起能找到。', '我觉得先要把话说开，其他的我们再一起商量。'], genc: ['我觉得我们先得说实话，剩下的一起想办法。', '我也不知道，但跟您聊着，好像有办法了。']},
+  destek_0: {yetiskin: ['谢谢，但我不需要任何人帮忙。', '我自己能应付，您别担心。'], genc: ['不用了，我自己能搞定。', '我不需要帮忙。']},
+  destek_1: {yetiskin: ['我不知道……也许有用，但我怕会连累到自己。', '也许吧。我得先想一想。'], genc: ['也许吧，但我怕惹上麻烦。', '也许……不知道。']},
+  destek_2: {yetiskin: ['那真的太好了，谢谢您。', '光是知道有人在身边，就好多了。'], genc: ['真的吗？那太好了。', '谢谢。不用再一个人憋着了。']},
+  duygu_0: {yetiskin: ['我挺好的，没什么。', '有什么好感觉的？我做好自己的事就行。'], genc: ['挺好的。', '不知道，还行。']},
+  duygu_1: {yetiskin: ['说实话，有点紧张。', '挺复杂的……其实也很累。'], genc: ['有点紧张吧。', '说不清……有点累。']},
+  duygu_2: {yetiskin: ['说实话，我快撑不住了。说出来就好受一点。', '我很担心。这件事我很久没跟人说过了。'], genc: ['说实话，我真的快撑不住了。这是我第一次说出来。', '我有点害怕。说出来轻松多了。']},
+  cekince: {yetiskin: ['我现在不想多说。', '（停顿了一下。）我不知道该怎么说。', '给我一点时间，好吗？'], genc: ['现在我就想说这么多。', '（停顿了一下。）不知道怎么说。', '等一下，好吗？']},
+  israr: {yetiskin: ['请别逼我。我现在只能说这么多。', '您一直问同样的问题，但我还没准备好。'], genc: ['好吧，但请别再逼我了。', '我说了，现在就这些。']},
+  bilgi_bitti: {yetiskin: ['这件事我知道的就这些。', '我想没有别的可以补充了。', '再多的我也说不上来了。', '关于这个，我能说的就是这些。'], genc: ['我知道的就这些。', '没别的了吧。', '别的我也不知道了。', '差不多就这些。']},
+  teklif_tekrar: {yetiskin: ['要不要告诉您呢……我拿不定主意。', '我说的话只在我们之间，对吧？'], genc: ['要告诉您吗？', '您不会告诉别人吧？']},
+  gizlilik_sonra: {yetiskin: ['谢谢。听您这么说我安心多了。', '我知道。我相信您。'], genc: ['谢谢，这样好多了。', '我知道。我信您。']},
+  empati_son: {yetiskin: ['谢谢。说出来以后心里轻松了一些。', '是啊……至少现在有人知道了。'], genc: ['谢谢。说出来好受多了。', '嗯……至少有人知道了。']},
+  acik_son: {yetiskin: ['我想该说的都说了。接下来我们能做什么？', '我都告诉您了。现在怎么办？'], genc: ['我想就这些了。现在怎么办？', '我都说了。接下来呢？']},
+  oneri_0: {yetiskin: ['我不知道……我得先想一想。', '也许吧，但我现在还没准备好。'], genc: ['不知道……我得想想。', '现在不行吧。']},
+  kapali: {yetiskin: ['是的，我想是吧。', '其实不太是。', '这个我不太确定。', '也许吧，说不好。'], genc: ['嗯……应该是吧。', '不太是。', '不知道，说不准。', '可能吧。']}
+});
+Object.assign(B.ja, {
+  gorus_0: {yetiskin: ['わかりません。それはそちらが決めることだと思います。', '私がどう思うかは、あまり関係ないでしょう。'], genc: ['わかんない。そっちが決めて。', 'どうせ誰も私の考えなんて聞かないし。']},
+  gorus_1: {yetiskin: ['よくわかりません……まず何があったのかをきちんと知る必要があると思います。', 'いくつか考えはありますが、どれも自信がありません。'], genc: ['わかんない……まず少し話してからかな。', '考えはあるけど、うまくいくかわからない。']},
+  gorus_2: {yetiskin: ['正直、私も出口を探しています。一緒に考えれば見つかるかもしれません。', 'まずは率直に話すことだと思います。その先は一緒に考えましょう。'], genc: ['まず正直に話すべきだと思う。あとは一緒に考えよう。', 'わからないけど、話してると何とかなりそうな気がする。']},
+  destek_0: {yetiskin: ['ありがとうございます。でも、誰の助けもいりません。', '自分で何とかします。ご心配なく。'], genc: ['いいよ、自分で何とかする。', '助けはいらない。']},
+  destek_1: {yetiskin: ['どうでしょう……助かるかもしれませんが、自分に跳ね返ってこないか心配です。', 'そうですね。まず少し考えさせてください。'], genc: ['かもね。でも面倒なことになったら怖い。', 'かも……わかんない。']},
+  destek_2: {yetiskin: ['それは本当に助かります。ありがとうございます。', '誰かがそばにいると思えるだけで心強いです。'], genc: ['本当？それすごく助かる。', 'ありがとう。一人で抱えなくていいんだって思えた。']},
+  duygu_0: {yetiskin: ['大丈夫です。何もありません。', '感じるも何も、自分の仕事をしているだけです。'], genc: ['大丈夫。', 'わかんない、普通。']},
+  duygu_1: {yetiskin: ['正直、少し緊張しています。', 'いろいろです……それに、かなり疲れています。'], genc: ['ちょっと緊張してるかも。', 'いろいろかな……ちょっと疲れた。']},
+  duygu_2: {yetiskin: ['正直、もう限界です。口に出すだけで少し楽になります。', 'とても不安です。このことは長い間誰にも話していませんでした。'], genc: ['正直、もう無理かも。言うの初めて。', 'ちょっと怖い。言ったら少し楽になった。']},
+  cekince: {yetiskin: ['今はこれ以上お話ししたくありません。', '（少し間を置いて）どう説明したらいいのか……', '少し時間をください。いいですか？'], genc: ['今はこれだけ言っとく。', '（少し黙る）どう言えばいいかわかんない。', 'ちょっと待って。いい？']},
+  israr: {yetiskin: ['お願いです、急かさないでください。今言えるのはここまでです。', '同じことを何度も聞かれますが、まだ話せる状態ではありません。'], genc: ['わかったけど、しつこくしないで。', '言ったでしょ、今はこれだけ。']},
+  bilgi_bitti: {yetiskin: ['そのことについて知っているのはこれだけです。', 'ほかに付け加えることはないと思います。', 'それ以上のことは、私にもわかりません。', 'そのことでお話しできるのはこれくらいです。'], genc: ['知ってるのはこれだけ。', 'ほかには何もないと思う。', 'それ以上は知らない。', 'だいたいこれで全部。']},
+  teklif_tekrar: {yetiskin: ['お話ししてもいいものか……迷っています。', 'ここだけの話にしてもらえますよね？'], genc: ['言っていい？', '誰にも言わないよね？']},
+  gizlilik_sonra: {yetiskin: ['ありがとうございます。それを聞いて安心しました。', 'わかっています。信頼しています。'], genc: ['ありがとう、ちょっと安心した。', 'わかってる。信じてる。']},
+  empati_son: {yetiskin: ['ありがとうございます。話したら少し気持ちが軽くなりました。', 'ええ……少なくとも、今は誰かが知っていてくれます。'], genc: ['ありがとう。話したら楽になった。', 'うん……少なくとも誰かが知ってる。']},
+  acik_son: {yetiskin: ['話せることは全部お話ししたと思います。これからどうすればいいでしょう？', 'これで全部です。この先どうなるんでしょうか？'], genc: ['これで全部だと思う。これからどうする？', '全部話したよ。次はどうなるの？']},
+  oneri_0: {yetiskin: ['どうでしょう……まず考えさせてください。', 'そうかもしれませんが、今はまだその気になれません。'], genc: ['わかんない……考えさせて。', '今はちょっと無理かも。']},
+  kapali: {yetiskin: ['はい、そうだと思います。', 'あまりそうではありません。', 'それははっきりわかりません。', 'かもしれません。何とも言えません。'], genc: ['うん……たぶん。', 'そうでもない。', 'わかんない、はっきりしない。', 'かもね。']}
+});
+Object.assign(B.hi, {
+  gorus_0: {yetiskin: ['पता नहीं। शायद यह फ़ैसला आपको करना है।', 'मेरी राय से यहाँ ज़्यादा फ़र्क़ नहीं पड़ता।'], genc: ['पता नहीं। जैसा आप कहें।', 'वैसे भी मेरी राय कोई नहीं पूछता।']},
+  gorus_1: {yetiskin: ['कहना मुश्किल है... शायद पहले यह समझना ज़रूरी है कि हुआ क्या।', 'कुछ ख़याल हैं, पर किसी पर भी पूरा भरोसा नहीं।'], genc: ['पता नहीं... पहले थोड़ी बात कर लें?', 'एक ख़याल है, पर पता नहीं काम करेगा या नहीं।']},
+  gorus_2: {yetiskin: ['सच कहूँ तो मुझे भी कोई रास्ता चाहिए। शायद मिलकर निकल आए।', 'मुझे लगता है पहले खुलकर बात करनी होगी, बाक़ी हम मिलकर तय करेंगे।'],
+    genc: ['मुझे लगता है पहले हमें सच बोलना होगा। बाक़ी मिलकर सोचेंगे।', 'पता नहीं, पर आपसे बात करके लगता है कि कोई रास्ता है।']},
+  destek_0: {yetiskin: ['धन्यवाद, पर मुझे किसी की मदद की ज़रूरत नहीं।', 'सब सँभल जाएगा, आप चिंता मत कीजिए।'], genc: ['रहने दीजिए, सब हो जाएगा।', 'मुझे मदद नहीं चाहिए।']},
+  destek_1: {yetiskin: ['पता नहीं... शायद काम आए, पर डर है कि कहीं उल्टा मुझ पर ही न पड़ जाए।', 'शायद। पहले थोड़ा सोचना पड़ेगा।'], genc: ['शायद, पर मुसीबत में पड़ने का डर है।', 'शायद... पता नहीं।']},
+  destek_2: {yetiskin: ['इससे सच में बहुत मदद मिलेगी, धन्यवाद।', 'बस यह जानकर कि कोई साथ है, बहुत राहत मिली।'], genc: ['सच में? यह तो बहुत अच्छा होगा।', 'धन्यवाद। अब यह सब अकेले नहीं ढोना पड़ेगा।']},
+  duygu_0: {yetiskin: ['सब ठीक है, कुछ नहीं।', 'महसूस क्या करना, बस काम चल रहा है।'], genc: ['ठीक हूँ।', 'पता नहीं, नॉर्मल।']},
+  duygu_1: {yetiskin: ['सच कहूँ तो थोड़ी घबराहट है।', 'मिला-जुला है... और थकान भी बहुत है।'], genc: ['थोड़ी घबराहट है शायद।', 'मिला-जुला... थोड़ी थकान है।']},
+  duygu_2: {yetiskin: ['सच कहूँ तो अब सहा नहीं जाता। कह देने से ही थोड़ा हल्का लग रहा है।', 'बहुत चिंता है। यह बात बहुत समय से किसी से नहीं कही।'], genc: ['सच में, अब बर्दाश्त नहीं होता। यह बात पहली बार ज़ुबान पर आई है।', 'थोड़ा डर लगता है। कहकर हल्का लगा।']},
+  cekince: {yetiskin: ['अभी इससे ज़्यादा कहने का मन नहीं है।', '(थोड़ा रुककर) समझ नहीं आता कैसे समझाऊँ।', 'थोड़ा समय दीजिए, ठीक है?'], genc: ['अभी बस इतना ही।', '(थोड़ा रुककर) पता नहीं कैसे कहूँ।', 'थोड़ा रुकिए, ठीक है?']},
+  israr: {yetiskin: ['कृपया ज़ोर मत डालिए। अभी इतना ही कहा जा सकता है।', 'आप बार-बार वही पूछ रहे हैं, पर अभी इस पर बात करना मुमकिन नहीं।'], genc: ['ठीक है, पर बार-बार मत पूछिए।', 'कहा तो, अभी बस इतना ही।']},
+  bilgi_bitti: {yetiskin: ['इस बारे में बस इतना ही पता है।', 'मुझे नहीं लगता कि इसमें और कुछ जोड़ने को है।', 'इससे आगे मैं कुछ नहीं बता पाऊँगा।', 'इस बारे में मैं इतना ही कह सकता हूँ।'], genc: ['बस इतना ही पता है।', 'और कुछ नहीं है शायद।', 'इससे ज़्यादा मुझे नहीं पता।', 'बस, यही सब है।']},
+  teklif_tekrar: {yetiskin: ['बताऊँ या नहीं... समझ नहीं आ रहा।', 'यह बात हमारे बीच ही रहेगी, है न?'], genc: ['बताऊँ?', 'आप किसी को नहीं बताएँगे, है न?']},
+  gizlilik_sonra: {yetiskin: ['धन्यवाद। यह सुनकर तसल्ली हुई।', 'पता है। आप पर भरोसा है।'], genc: ['धन्यवाद, इससे अच्छा लगा।', 'पता है। भरोसा है आप पर।']},
+  empati_son: {yetiskin: ['धन्यवाद। बताने के बाद मन थोड़ा हल्का हुआ।', 'हाँ... कम से कम अब कोई तो जानता है।'], genc: ['धन्यवाद। कहकर अच्छा लगा।', 'हाँ... कम से कम किसी को पता है।']},
+  acik_son: {yetiskin: ['लगता है जो कहना था, सब कह दिया। अब आगे क्या कर सकते हैं?', 'बस, यही सब था। अब क्या होगा?'], genc: ['लगता है बस इतना ही था। अब क्या करें?', 'सब बता दिया शायद। आगे क्या होगा?']},
+  oneri_0: {yetiskin: ['पता नहीं... पहले सोचना पड़ेगा।', 'शायद, पर अभी इसके लिए मन तैयार नहीं है।'], genc: ['पता नहीं... सोचना पड़ेगा।', 'अभी नहीं, शायद।']},
+  kapali: {yetiskin: ['हाँ, ऐसा ही लगता है।', 'ऐसा तो नहीं है।', 'इस बारे में पक्का कहना मुश्किल है।', 'शायद, कहना मुश्किल है।'], genc: ['हाँ... शायद।', 'ऐसा नहीं।', 'पता नहीं, पक्का नहीं।', 'हो सकता है।']}
+});
 
 /* ---------------- Kriz ifadeleri: öğrenci kendisi olarak konuşurken destek penceresini açar ----------------
    Metin hem olduğu gibi hem de aksanları ve Hintçe nokta işareti atılmış biçimiyle denenir. */

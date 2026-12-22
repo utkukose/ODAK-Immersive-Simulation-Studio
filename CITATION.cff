@@ -7,11 +7,12 @@ abstract: >-
   desktop, on mobile devices or in virtual reality. Characters are agents of
   four types (interlocutor, witness, passive and guide). The student's
   conversation runs on a rule-based state engine that codes communication
-  behaviours, updates trust and tension and reveals hidden information when
-  thresholds are reached, so no language model is used during the student's
-  session. A local language model (Gemma 4 E2B with llama.cpp) drafts
-  environments, characters and dialogues from an instructor's script or a
-  photo of a place, and every item enters the scenario only after the
+  behaviours, tracks the state of the dialogue, updates trust and tension and
+  reveals hidden information when thresholds are reached. The engine decides
+  every reply; when enabled, a local language model only chooses the intent of
+  typed sentences that the engine cannot recognise. The same model (Gemma 4
+  E2B with llama.cpp) drafts environments, scenes, characters and dialogues
+  from an instructor's script or a photo of a place, and every item enters the scenario only after the
   instructor's approval. The platform offers an interaction flow editor,
   fourteen source-based pedagogical approaches, reports with PEARLS
   debriefing questions, item analysis, KR-20 reliability, MITI-based
@@ -30,8 +31,8 @@ authors:
   - family-names: "Şenol"
     given-names: "Enes"
     affiliation: "Süleyman Demirel University, Isparta, Türkiye"
-version: "1.7"
-date-released: "2026-12-22"
+version: "1.8"
+date-released: "2026-12-23"
 license-url: "https://github.com/utkukose/ODAK-Immersive-Simulation-Studio/blob/main/LICENSE"
 url: "https://github.com/utkukose/ODAK-Immersive-Simulation-Studio"
 repository-code: "https://github.com/utkukose/ODAK-Immersive-Simulation-Studio"

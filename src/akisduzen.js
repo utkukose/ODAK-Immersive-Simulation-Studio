@@ -108,7 +108,7 @@ function kartHtml(k, sorun) {
   const kaynak = KAYNAK[k.kaynak];
   const alt = oneri
     ? `<button type="button" class="d kucuk ana" data-ad="onayla" data-id="${esc(k.id)}">Onayla</button><button type="button" class="d kucuk" data-ad="duzenle" data-id="${esc(k.id)}">Düzenle</button><button type="button" class="d kucuk tehlike" data-ad="cikar" data-id="${esc(k.id)}">Çıkar</button>`
-    : `<button type="button" class="d kucuk" data-ad="duzenle" data-id="${esc(k.id)}">Düzenle</button><button type="button" class="d kucuk" data-ad="cogalt" data-id="${esc(k.id)}">Çoğalt</button><label class="secim ak-etkin"><input type="checkbox" data-ad="etkin" data-id="${esc(k.id)}"${kapali ? '' : ' checked'}> Etkin</label>`;
+    : `<button type="button" class="d kucuk" data-ad="duzenle" data-id="${esc(k.id)}">Düzenle</button><button type="button" class="d kucuk" data-ad="cogalt" data-id="${esc(k.id)}"${D.is ? ' disabled' : ''}>Çoğalt</button><label class="secim ak-etkin"><input type="checkbox" data-ad="etkin" data-id="${esc(k.id)}"${kapali ? '' : ' checked'}> Etkin</label>`;
   return `<article class="ak-kart${oneri ? ' oneri' : ''}${kapali ? ' kapali' : ''}${sorun ? ' sorunlu' : ''}${D.secili === k.id ? ' secili' : ''}" data-id="${esc(k.id)}" tabindex="0">
     <header><b>${esc(k.ad || A.tetikCumle(k.tetik, V))}</b>${kaynak ? `<span class="rozet ${oneri ? 'acc' : 'duz'}">${esc(kaynak)}</span>` : ''}${k.tekrar === 'her' ? '<span class="rozet duz">Her seferinde</span>' : ''}${Number(k.sans ?? 100) < 100 ? `<span class="rozet duz">%${Number(k.sans)} olasılık</span>` : ''}</header>
     <div class="ak-bol"><i>Ne zaman</i><p>${esc(A.tetikCumle(k.tetik || {}, V))}</p></div>
@@ -131,22 +131,24 @@ function ciz() {
     const kartlar = gorunur.filter(k => turler.includes((k.tetik || {}).tur)).map(k => kartHtml(k, sorunlar[k.id])).join('');
     return `<section class="ak-serit" data-s="${id}"><h3>${esc(ad)}</h3>${kartlar || '<p class="not ak-bos-serit">Bu şeritte etkileşim yoktur.</p>'}</section>`;
   }).join('');
+  /* Dil modeli öneri hazırlarken etkileşim ekleyen ve önerileri topluca değiştiren seçenekler kapalıdır; yalnızca Durdur açıktır */
+  const kilit = D.is ? ' disabled' : '';
   const bos = !l.length ? `<div class="ak-bos"><h3>Ortamı canlandırınız</h3><p>Etkileşimler; nesneleri, karakterleri ve zamanı birbirine bağlar. Öğrenci bir kanıtı yanlış kişiye gösterdiğinde, tehlikeli bir makineye yaklaştığında ya da görüşmenin ortasında telefon çaldığında ne olacağını burada tanımlarsınız. Etkileşimleri dil modeli çalıştırmaz; bütün etkileşimler sizin onayınızla çalışır.</p>
-    <div class="dugme-sira" style="justify-content:flex-start"><button type="button" class="d ana" data-ad="oner">Olaya göre öneri al</button>${modelVar ? '<button type="button" class="d" data-ad="yz-oner">Dil modeliyle öner</button>' : ''}<button type="button" class="d" data-ad="yeni">Boş etkileşim ekle</button></div></div>` : '';
+    <div class="dugme-sira" style="justify-content:flex-start"><button type="button" class="d ana" data-ad="oner"${kilit}>Olaya göre öneri al</button>${modelVar ? `<button type="button" class="d" data-ad="yz-oner"${kilit}>Dil modeliyle öner</button>` : ''}<button type="button" class="d" data-ad="yeni"${kilit}>Boş etkileşim ekle</button></div></div>` : '';
   kap.innerHTML = `<div class="ak-ust">
       <div><h2>Etkileşim akışı</h2><p class="not">Kartlar tetik türüne göre şeritlere ayrılır. Bir etkileşimin sonucu başka bir etkileşimi başlatıyorsa aralarında çizgi görünür.</p></div>
       <div class="ak-arac" role="toolbar" aria-label="Akış araçları">
-        <button type="button" class="d ana kucuk" data-ad="yeni">Yeni etkileşim</button>
-        <div class="ak-menu"><button type="button" class="d kucuk" data-ad="kalip-ac" aria-expanded="false">Hazır kalıplar</button><div class="ak-menu-ic" hidden>${A.KALIPLAR.map((x, i) => `<button type="button" data-ad="kalip" data-i="${i}"><b>${esc(x.ad)}</b><span>${esc(x.aciklama)}</span></button>`).join('')}</div></div>
-        <button type="button" class="d kucuk" data-ad="oner">Öneri al</button>
-        <button type="button" class="d kucuk" data-ad="yz-oner"${modelVar ? '' : ' disabled title="Dil modeli bulunamadı"'}>Dil modeliyle öner</button>
+        <button type="button" class="d ana kucuk" data-ad="yeni"${kilit}>Yeni etkileşim</button>
+        <div class="ak-menu"><button type="button" class="d kucuk" data-ad="kalip-ac" aria-expanded="false" aria-haspopup="true"${kilit}>Hazır kalıplar</button><div class="ak-menu-ic" hidden>${A.KALIPLAR.map((x, i) => `<button type="button" data-ad="kalip" data-i="${i}"><b>${esc(x.ad)}</b><span>${esc(x.aciklama)}</span></button>`).join('')}</div></div>
+        <button type="button" class="d kucuk" data-ad="oner"${kilit}>Öneri al</button>
+        <button type="button" class="d kucuk" data-ad="yz-oner"${modelVar ? kilit : ' disabled title="Dil modeli bulunamadı"'}>Dil modeliyle öner</button>
         <button type="button" class="d kucuk" data-ad="degiskenler">Değişkenler (${(V.degiskenler || []).length})</button>
       </div>
     </div>
-    ${D.is ? `<div class="calisiyor" role="status"><span class="halka" aria-hidden="true"></span><div style="flex:1"><b>Dil modeli etkileşim önerileri hazırlamaktadır</b><p class="not" id="ak-ilerleme" style="margin:2px 0 0">${esc(D.is.metin || '')}</p></div><button type="button" class="d" data-ad="durdur">Durdur</button></div>` : ''}
+    ${D.is ? `<div class="calisiyor" role="status"><span class="halka" aria-hidden="true"></span><div style="flex:1"><b>Dil modeli etkileşim önerileri hazırlamaktadır</b><p class="not" id="ak-ilerleme" style="margin:2px 0 0">${esc(D.is.metin || '')}</p><p class="not" style="margin:2px 0 0">Öneriler gelene kadar yeni etkileşim, hazır kalıp ve öneri ekleme kapalıdır. Beklemek istemezseniz işlemi durdurabilirsiniz.</p></div><button type="button" class="d" data-ad="durdur">Durdur</button></div>` : ''}
     ${l.length ? `<div class="ak-filtre" role="radiogroup" aria-label="Süzgeç">
       ${[['hepsi', 'Tümü (' + l.length + ')'], ['oneri', 'Onay bekleyen (' + oneriSay + ')'], ['sorun', 'Sorunlu (' + sorunSay + ')']].map(([a, b]) => `<button type="button" role="radio" aria-checked="${D.filtre === a}" data-ad="filtre" data-f="${a}">${b}</button>`).join('')}
-      ${oneriSay ? `<span style="flex:1"></span><button type="button" class="d kucuk ana" data-ad="tum-onay">Önerilerin tümünü onayla</button><button type="button" class="d kucuk" data-ad="tum-cikar">Önerileri temizle</button>` : ''}
+      ${oneriSay ? `<span style="flex:1"></span><button type="button" class="d kucuk ana" data-ad="tum-onay"${kilit}>Önerilerin tümünü onayla</button><button type="button" class="d kucuk" data-ad="tum-cikar"${kilit}>Önerileri temizle</button>` : ''}
     </div>` : ''}
     ${bos || `<div class="ak-pano"><svg class="ak-bag" aria-hidden="true"></svg>${seritler}</div>`}`;
   cekmeceCiz();
@@ -296,8 +298,16 @@ function ekle(k, ac = true) {
 }
 function onayla(k) { delete k.durum; A.ayarUygula(v(), k); }
 const ayni = (a, b) => JSON.stringify([a.tetik, (a.etkiler || [])[0]]) === JSON.stringify([b.tetik, (b.etkiler || [])[0]]);
+/* Dil modeli öneri hazırlarken çalışmayan eylemler: etkileşim ekleyen ya da önerileri topluca değiştirenler */
+const KILITLI = new Set(['yeni', 'kalip-ac', 'kalip', 'oner', 'yz-oner', 'tum-onay', 'tum-cikar', 'cogalt', 'kullan-yeni']);
+function kilitli(ad) {
+  if (!D.is || !KILITLI.has(ad)) return false;
+  VS.tost('Dil modeli etkileşim önerilerini hazırlarken bu işlem yapılamaz. Önerilerin gelmesini bekleyiniz ya da işlemi durdurunuz.', 4200);
+  return true;
+}
 function ortakEylem(b) {
   const V = v(), id = b.dataset.id, k = (V.etkilesimler || []).find(x => x.id === id);
+  if (kilitli(b.dataset.ad)) return;
   switch (b.dataset.ad) {
     case 'yeni': ekle(A.bos(V, 'incele')); break;
     case 'duzenle': D.secili = id; if (VS.st.orta === 'akis') ciz(); else cekmeceCiz(); break;
@@ -307,7 +317,7 @@ function ortakEylem(b) {
     case 'tum-onay': VS.kayitNoktasi(); V.etkilesimler.filter(x => x.durum === 'oneri').forEach(onayla); VS.degisti(['ust', 'plan']); ciz(); VS.tost('Öneriler onaylandı.'); break;
     case 'tum-cikar': VS.kayitNoktasi(); V.etkilesimler = V.etkilesimler.filter(x => x.durum !== 'oneri'); VS.degisti(['ust']); ciz(); break;
     case 'filtre': D.filtre = b.dataset.f; ciz(); break;
-    case 'kalip-ac': { const m = b.parentElement.querySelector('.ak-menu-ic'); m.hidden = !m.hidden; b.setAttribute('aria-expanded', String(!m.hidden)); break; }
+    case 'kalip-ac': { const m = b.parentElement.querySelector('.ak-menu-ic'); m.hidden = !m.hidden; b.setAttribute('aria-expanded', String(!m.hidden)); if (!m.hidden) menuYerlestir(b, m); break; }
     case 'kalip': { const x = A.kaliptan(V, Number(b.dataset.i)); if (x) ekle(x); break; }
     case 'oner': kuralOner(true, 'hepsi'); break;
     case 'yz-oner': yzOner(); break;
@@ -315,6 +325,18 @@ function ortakEylem(b) {
     case 'degiskenler': degiskenler(); break;
     case 'etkin': break;
   }
+}
+/* Açılır menü düğmenin altında, kaydırma alanına sığdığı yöne doğru açılır; alanın altına taşacaksa kendi içinde kayar */
+function menuYerlestir(b, m) {
+  const kap = b.closest('#akis-kap, #matris-kap') || document.body, alan = kap.getBoundingClientRect(), d = b.getBoundingClientRect();
+  m.style.left = m.style.right = '';
+  const gen = Math.min(340, alan.width - 16);
+  m.style.width = gen + 'px';
+  /* Düğmenin sağ kenarından sola doğru yer yoksa menü düğmenin sol kenarından sağa açılır */
+  if (d.right - alan.left < gen + 8) { m.style.left = Math.max(alan.left + 8 - d.left, 0) + 'px'; m.style.right = 'auto'; }
+  else { m.style.right = '0'; m.style.left = 'auto'; }
+  const ust = d.bottom + 6, alt = Math.min(window.innerHeight, alan.bottom) - 12;
+  m.style.maxHeight = Math.max(220, alt - ust) + 'px';
 }
 /* o.kaynak: öneriyi isteyecek dil modeli; o.yedek: yanıt alınamazsa kural tabanlı önerilere geçilir */
 async function yzOner(o = {}) {
@@ -387,7 +409,9 @@ akisKap.addEventListener('change', e => {
   VS.kayitNoktasi(); k.acik = el.checked; VS.degisti(['ust']); ciz();
 });
 akisKap.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('ak-kart')) { e.preventDefault(); D.secili = e.target.dataset.id; ciz(); } });
-document.addEventListener('click', e => { if (!e.target.closest('.ak-menu')) for (const m of document.querySelectorAll('.ak-menu-ic')) m.hidden = true; });
+const menuKapat = () => { for (const m of document.querySelectorAll('.ak-menu-ic')) { m.hidden = true; const d = m.parentElement.querySelector('[aria-expanded]'); if (d) d.setAttribute('aria-expanded', 'false'); } };
+document.addEventListener('click', e => { if (!e.target.closest('.ak-menu')) menuKapat(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') menuKapat(); });
 
 /* ---------- Gösterme matrisi ---------- */
 function matrisCiz() {
@@ -422,6 +446,7 @@ mxKap.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.mx) {
+    if (kilitli('yeni')) return;
     const V = v(), c = V.karakterler.find(x => x.id === b.dataset.k), n = V.nesneler.find(x => x.id === b.dataset.mx);
     const bil = A.bilgiler(V).find(x => x.kid === c.id && (x.b.ipucu || []).includes(n.id));
     const k = Object.assign(A.bos(V, 'goster'), {ad: VS.td(VS.olayDili ? VS.olayDili(V) : 'tr', '{n} gösterilir: {k}', {n: A.nesneAd(n), k: c.ad}), tetik: {tur: 'goster', nesne: n.id, karakter: c.id},
@@ -431,6 +456,7 @@ mxKap.addEventListener('click', e => {
     return;
   }
   if (b.dataset.ad === 'kullan-yeni') {
+    if (kilitli('kullan-yeni')) return;
     const V = v(), kucuk = V.nesneler.find(x => x.tasinir) || V.nesneler.find(x => (VS.tur(x.tip) || {}).kucuk);
     ekle(Object.assign(A.bos(V, 'kullan'), {ad: 'Nesne kullanma', tetik: {tur: 'kullan', nesne: kucuk && kucuk.id}, etkiler: [{tur: 'bildirim', metin: ''}]}));
     return;
