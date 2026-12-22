@@ -254,6 +254,20 @@ D.benzerlik = (a, b) => {
   const jac = a.kok.size && b.kok.size ? ortak / Math.min(a.kok.size, b.kok.size) : 0;
   return 0.55 * kos + 0.45 * jac;
 };
+/* Serbest yazılan cümlenin olaya özgü hazır cümleye benzerliği: karakter üçlülerinin kosinüsü ile kök örtüşmesinin F1 değeri.
+   Kök örtüşmesi iki yönde ölçülür; kısa bir cümlenin uzun bir cümlenin birkaç sözcüğünü içermesi tek başına yüksek puan vermez. */
+D.cumleBenzerlik = (a, b) => {
+  let ic = 0;
+  a.uc.forEach((v, t) => { const w = b.uc.get(t); if (w) ic += v * w; });
+  const kos = ic / (a.n * b.n);
+  const es = (k, m) => k === m || (k.length >= 4 && m.length >= 4 && (k.startsWith(m) || m.startsWith(k)));
+  let oa = 0, ob = 0;
+  a.kok.forEach(k => { for (const m of b.kok) if (es(k, m)) { oa++; break; } });
+  b.kok.forEach(m => { for (const k of a.kok) if (es(k, m)) { ob++; break; } });
+  const p = a.kok.size ? oa / a.kok.size : 0, r = b.kok.size ? ob / b.kok.size : 0;
+  const f1 = p + r ? 2 * p * r / (p + r) : 0;
+  return 0.5 * kos + 0.5 * f1;
+};
 D.ornekler = (metin, dil = 'tr') => String(metin || '').split(/\n+/).map(s => s.trim()).filter(s => s.length > 3).map(s => D.vektor(s, dil));
 D.enBenzer = (vektor, liste) => liste.reduce((en, o) => Math.max(en, D.benzerlik(vektor, o)), 0);
 }

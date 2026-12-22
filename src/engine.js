@@ -116,7 +116,7 @@ const L_TR = {
     'utanmalı', 'ayıp', 'kabul edilemez', 'yalan söylü', 'bencil', 'aptal', 'yanlış yapıyor', 'yanlış yaptın', 'yanlış yaptınız', 'hata yaptın', 'hata yaptınız',
     'kendi hatan', 'kendi hatanız', 'umursamıyor', 'sızlan'],
   tavsiye: ['tavsiye', 'öneririm', 'önerim şu', 'bence hemen', 'hemen şunu'],
-  kapanis: ['görüşmek üzere', 'hoşça kal', 'hoşçakal', 'zaman ayırdığ', 'bir sonraki görüşme', 'tekrar görüş', 'yeniden görüş', 'yine görüş', 'haftaya görüş', 'haftaya yeniden', 'haftaya tekrar', 'şimdilik bu kadar', 'kendine iyi bak', 'kendinize iyi bak']
+  kapanis: ['görüşmek üzere', 'hoşça kal', 'hoşçakal', 'zaman ayırdığ', 'bir sonraki görüşme', 'tekrar görüş', 'yeniden görüş', 'yine görüş', 'haftaya görüş', 'haftaya yeniden', 'haftaya tekrar', 'şimdilik bu kadar', 'kendine iyi bak', 'kendinize iyi bak', 'bitirelim', 'bitirebiliriz', 'noktalayalım', 'noktalayabiliriz']
 };
 const MI = /^m[ıiuü](s[ıiuü]n([ıiuü]z)?|y[ıiuü]m|y[ıiuü]z|d[ıiuü]r|yd[ıiuü]|ym[ıiuü]ş)?$/;
 const TAVSIYE_RE = /(m[ae]l[ıi]s[ıi]n|zorundas[ıi]n|mecbursun)/;
@@ -353,6 +353,28 @@ function kodla(metin, ctx) {
 }
 VS.kodla = kodla;
 
+/* Olaya özgü ölçekler: olayın kendi sonucunu (ör. hastanın durumu, değişim konuşması, risk düzeyi) izleyen 0-100 arası değerler.
+   Etkiler davranış kodlarından, açılan bilgilerden, konuşulan konulardan, uygulanan eylemlerden ve incelenen ipuçlarından gelir;
+   dakikalık değişim zaman baskısını modeller ve belirtilen bir eylem ya da bilgiyle durur. Tanımlar dizi ya da nesne biçiminde yazılabilir. */
+const kis = v => Math.max(0, Math.min(100, v));
+const OLCEK_TUR = ['kod', 'bilgi', 'konu', 'eylem', 'ipucu'];
+VS.olcekEtkileri = o => (Array.isArray(o && o.etkiler) ? o.etkiler : []).map(e => Array.isArray(e) ? {tur: e[0], ref: e[1], deger: Number(e[2])} : {tur: e && e.tur, ref: e && e.ref, deger: Number(e && e.deger)})
+  .filter(e => OLCEK_TUR.includes(e.tur) && e.ref && Number.isFinite(e.deger) && e.deger);
+VS.olcekDilimleri = o => (Array.isArray(o && o.dilimler) ? o.dilimler : []).map(d => Array.isArray(d) ? {alt: Number(d[0]), ad: String(d[1] || ''), metin: String(d[2] || '')} : {alt: Number(d && d.alt), ad: String((d && d.ad) || ''), metin: String((d && d.metin) || '')})
+  .filter(d => Number.isFinite(d.alt)).sort((a, b) => b.alt - a.alt);
+VS.olcekDilim = (o, deger) => VS.olcekDilimleri(o).find(d => deger >= d.alt) || null;
+/* Dilimin tonu: yüksek değerin iyi olduğu ölçekte en üst dilim, düşük değerin iyi olduğu ölçekte en alt dilim iyidir */
+VS.olcekTon = (o, deger) => {
+  const dl = VS.olcekDilimleri(o), d = dl.find(x => deger >= x.alt), i = d ? dl.indexOf(d) : -1, en = dl.length - 1, dusuk = o && o.iyi === 'dusuk';
+  return i < 0 || dl.length < 2 ? '' : i === (dusuk ? en : 0) ? 'iyi' : i === (dusuk ? 0 : en) ? 'kotu' : 'orta';
+};
+
+/* Serbest cümlenin hazır cümleyle eşleşme eşikleri (paraphrase sınamalarıyla ayarlandı: /tmp/t23/kalibre.js, test/serbest_cumle_test.js):
+   anahtar sözcük hiçbir konu ya da bilgiyle eşleşmediğinde düşük, eşleştiğinde yüksek eşik; olumsuz cümle benzerliği yalnızca kod ekler */
+const HAZIR_ESIK = {dusuk: 0.34, yuksek: 0.5, olumsuz: 0.55};
+/* Benzeyen hazır cümleden devralınan iletişim kodları ve olumsuz kodlar */
+const HAZIR_KOD = new Set(['selam', 'izin', 'gizlilik', 'acik_soru', 'empati', 'onay', 'ozet', 'kapanis']);
+const KOTU_KOD = new Set(['yargi', 'suclayici_soru', 'erken_tavsiye']);
 class Motor {
   constructor(s) {
     this.s = s;
@@ -386,6 +408,88 @@ class Motor {
         araya: (kar.araya || []).map(a => Object.assign({}, a, {_k: anahtarlar(a.anahtar, dil)}))
       };
     }
+    this.olcekT0 = this.t0; this.olcekSon = null;
+    this.olcekler = (Array.isArray(s.meta && s.meta.olcekler) ? s.meta.olcekler : []).filter(o => o && String(o.ad || '').trim()).map((o, i) => {
+      const bas = kis(Number.isFinite(Number(o.bas)) ? Number(o.bas) : 50);
+      const dur = (Array.isArray(o.dur) ? o.dur : String(o.dur || '').split(',')).map(x => String(x).trim()).filter(Boolean);
+      return {id: o.id || 'o' + (i + 1), tanim: o, etki: VS.olcekEtkileri(o), dur, deger: bas, son: 0, durdu: false, say: {}, uygulandi: new Set(),
+        gecmis: [{zaman: 0, tur: 0, deger: bas}], katki: {}};
+    });
+  }
+  /* Oyun brifingden sonra başladığında ölçeklerin saati başlar; oyun bittiğinde ölçekler donar */
+  olcekBasla() { this.olcekT0 = Date.now(); this.olcekler.forEach(O => { O.son = 0; }); }
+  olcekBitir() { if (this.olcekSon === null) { this.olcekZaman(); this.olcekSon = Date.now() - this.olcekT0; } }
+  olcekZaman() {
+    const z = this.olcekSon !== null ? this.olcekSon : Date.now() - this.olcekT0;
+    for (const O of this.olcekler) {
+      const T = O.tanim, hiz = O.durdu ? Number(T.sonra) || 0 : Number(T.dakika) || 0, dt = (z - O.son) / 60000;
+      if (dt > 0 && hiz) {
+        const once = O.deger;
+        O.deger = kis(O.deger + hiz * dt);
+        if (O.deger !== once) { const a = O.durdu ? 'zaman_sonra' : 'zaman', k = O.katki[a] || (O.katki[a] = {tur: a, ref: O.durdu ? O.durma || '' : '', deger: 0, n: 0}); k.deger += O.deger - once; k.n = 1; }
+      }
+      if (dt > 0) O.son = z;
+    }
+    return z;
+  }
+  /* Bir olayın (davranış kodu, açılan bilgi, konuşulan konu, uygulanan eylem, incelenen ipucu) ölçeklere etkisi.
+     Ölçeği iyi yöne götüren davranış kodlarının etkisi tekrarlandıkça azalır (n. kez 1/n), kötü yöne götürenlerin etkisi azalmaz;
+     bilgi, konu, eylem ve ipucu etkisi bir kez uygulanır. */
+  olcekEtki(tur, ref) {
+    if (!this.olcekler.length || !ref) return;
+    const z = this.olcekZaman();
+    for (const O of this.olcekler) {
+      const anahtar = tur + ':' + ref;
+      let degisti = false;
+      for (const e of O.etki) {
+        if (e.tur !== tur || e.ref !== ref) continue;
+        let d = e.deger;
+        if (tur === 'kod') { const n = (O.say[ref] = (O.say[ref] || 0) + 1); if ((d > 0) === (O.tanim.iyi !== 'dusuk')) d = d / n; }
+        else if (O.uygulandi.has(anahtar)) continue;
+        const once = O.deger;
+        O.deger = kis(O.deger + d);
+        const k = O.katki[anahtar] || (O.katki[anahtar] = {tur, ref, deger: 0, n: 0});
+        k.deger += O.deger - once; k.n++;
+        degisti = degisti || O.deger !== once;
+      }
+      if (tur !== 'kod') O.uygulandi.add(anahtar);
+      if (!O.durdu && tur !== 'kod' && O.dur.includes(ref)) { O.durdu = true; O.durma = tur + ':' + ref; degisti = true; }
+      if (degisti) O.gecmis.push({zaman: z, tur: this.kayit.length, deger: Math.round(O.deger * 10) / 10});
+    }
+  }
+  /* Rapor için ölçekler: başlangıç ve son değer, dilim, seyir ve değere en çok etki eden olaylar */
+  olcekRapor() {
+    if (!this.olcekler.length) return [];
+    const z = this.olcekZaman(), s = this.s;
+    const ad = (tur, ref) => {
+      for (const kar of s.karakterler || []) {
+        const l = tur === 'bilgi' ? kar.bilgiler : tur === 'konu' ? kar.konular : tur === 'eylem' ? kar.eylemler : null, x = (l || []).find(y => y.id === ref);
+        if (x) return x.baslik || x.ad || ref;
+      }
+      if (tur === 'ipucu') { const n = this.ipuclari.find(x => x.id === ref); if (n) return n.ad || ref; }
+      return ref;
+    };
+    const etiket = (tur, ref) => {
+      if (tur === 'zaman') return this.t('Geçen süre');
+      if (tur === 'zaman_sonra') { const [t2, r2] = String(ref).split(':'); return r2 ? this.t('Geçen süre: {0} sonrası', [ad(t2, r2)]) : this.t('Geçen süre'); }
+      if (tur === 'kod') return this.t((VS.ETKI[ref] || {}).ad || ref);
+      return this.t({bilgi: 'Açılan bilgi: {0}', konu: 'Konuşulan konu: {0}', eylem: 'Uygulanan eylem: {0}', ipucu: 'İncelenen ipucu: {0}'}[tur] || '{0}', [ad(tur, ref)]);
+    };
+    return this.olcekler.map(O => {
+      const T = O.tanim, son = Math.round(O.deger), g = O.gecmis.concat(O.gecmis[O.gecmis.length - 1].zaman < z ? [{zaman: z, tur: this.kayit.length, deger: Math.round(O.deger * 10) / 10}] : []);
+      const katki = Object.values(O.katki).filter(k => Math.abs(k.deger) >= 0.5).map(k => ({tur: k.tur, ref: k.ref, etiket: etiket(k.tur, k.ref), deger: Math.round(k.deger * 10) / 10, n: k.n}))
+        .sort((a, b) => Math.abs(b.deger) - Math.abs(a.deger));
+      return {id: O.id, ad: T.ad, cerceve: T.cerceve || '', aciklama: T.aciklama || '', iyi: T.iyi === 'dusuk' ? 'dusuk' : 'yuksek', bas: Math.round(O.gecmis[0].deger), son,
+        enAz: Math.round(Math.min(...g.map(x => x.deger))), enCok: Math.round(Math.max(...g.map(x => x.deger))), dilim: VS.olcekDilim(T, O.deger), dilimler: VS.olcekDilimleri(T), ton: VS.olcekTon(T, O.deger),
+        gecmis: g, katki, kaynak: (Array.isArray(T.kaynak) ? T.kaynak : String(T.kaynak || '').split(',')).map(x => String(x).trim()).filter(Boolean), sure: z,
+        zamanli: !!(Number(T.dakika) || Number(T.sonra))};
+    });
+  }
+  /* Oyunda gösterilecek ölçekler: güncel değer ve dilim */
+  olcekDurum() {
+    this.olcekZaman();
+    return this.olcekler.map(O => ({id: O.id, ad: O.tanim.ad, deger: Math.round(O.deger), iyi: O.tanim.iyi === 'dusuk' ? 'dusuk' : 'yuksek', goster: !!O.tanim.goster,
+      dilim: VS.olcekDilim(O.tanim, O.deger), ton: VS.olcekTon(O.tanim, O.deger)}));
   }
   uslup(id) { return (this.k[id] && this.k[id].ref.uslup) === 'genc' ? 'genc' : 'yetiskin'; }
   t(m, p) { return VS.td ? VS.td(this.dil, m, p) : m; }
@@ -485,6 +589,7 @@ class Motor {
     if (!e || this.tur[id] !== 'edilgen') return null;
     const r = {sira: this.eylemKaydi.length + 1, zaman: Date.now() - this.t0, kim: id, eylem: eid, ad: e.ad, tur: e.tur || 'beklenen'};
     this.eylemKaydi.push(r);
+    this.olcekEtki('eylem', eid);
     return r;
   }
   /* Nesne eylemi: atölyede tanımlanan nesnenin eylemi uygulanır; dönüt metni ve durum değişimi döner */
@@ -586,6 +691,7 @@ class Motor {
     const D = this.d[id], b = this.k[id] && this.k[id].bilgi.find(x => x.id === bid);
     if (!D || !b || D.acilan[bid]) return null;
     D.acilan[bid] = this.kayit.length + 1;
+    this.olcekEtki('bilgi', bid);
     return {kim: id, metin: this.sec(b.acilis, b.id + ':acilis'), tur: 'soz'};
   }
   ipucuEkle(n) {
@@ -596,36 +702,50 @@ class Motor {
   ipucuBul(nid) {
     if (this.ipucu[nid]) return false;
     this.ipucu[nid] = {zaman: Date.now() - this.t0};
+    this.olcekEtki('ipucu', nid);
     return true;
   }
   imaBul(id, atif) {
     const D = this.d[id];
     return this.k[id].bilgi.find(b => b.ima && !D.acilan[b.id] && !D.ima[b.id] && D.guven >= this.esik(b, atif) - 20);
   }
+  /* Serbest yazılan cümleye en çok benzeyen hazır cümle: koşulu sağlanmamış cümleler (henüz açılmamış bilgiye dayanan özet ve
+     planlar, selamlaşmadan sonra selam) aday olmaz. Olumsuz hazır cümleler ayrıca aranır; yalnızca davranış kodları için kullanılır. */
+  hazirBul(id, metin) {
+    const K = this.k[id], D = this.d[id], kar = K && K.ref, sonuc = {en: null, olumsuz: null};
+    if (!VS.dil || !kar || !Array.isArray(kar.cumleler) || !kar.cumleler.length) return sonuc;
+    if (!K.hazir) K.hazir = kar.cumleler.filter(s => s && String(s.metin || '').trim()).map(s => {
+      const kd = kodla(s.metin, this.ctx).kod;
+      return {s, v: VS.dil.vektor(s.metin, this.dil), kod: kd.filter(k => HAZIR_KOD.has(k)), kotu: kd.filter(k => KOTU_KOD.has(k))};
+    });
+    const v = VS.dil.vektor(metin, this.dil);
+    if (!v.kok.size && !v.uc.size) return sonuc;
+    for (const h of K.hazir) {
+      const s = h.s;
+      if (s.olumsuz) {
+        if (!h.kotu.length) continue;
+        const p = VS.dil.cumleBenzerlik(v, h.v);
+        if (!sonuc.olumsuz || p > sonuc.olumsuz.puan) sonuc.olumsuz = {s, puan: p, kotu: h.kotu};
+        continue;
+      }
+      if (VS.cumleSonra(s).some(x => !D.acilan[x])) continue;
+      if (s.tur === 'selam' && D.selam) continue;
+      const p = VS.dil.cumleBenzerlik(v, h.v);
+      if (!sonuc.en || p > sonuc.en.puan) sonuc.en = {s, puan: p, kod: h.kod};
+    }
+    return sonuc;
+  }
   /* niyet: olaya özgü hazır cümlenin amacı ({bilgi, konu}); verildiğinde eşleşme anahtar sözcüklere değil bu amaca göre yapılır */
   isle(id, metin, niyet) {
     if (!this.k[id] || this.tur[id] !== 'muhatap') return null;
     const K = this.k[id], D = this.d[id], kar = K.ref, ham = String(metin || '');
+    const konuOnce = new Set(Object.keys(D.konuVer).map(k => k.split(':')[0]));
     const g0 = D.guven, r0 = D.gerginlik;
     const c = kodla(metin, this.ctx);
     const kod = new Set(c.kod);
     /* Meslektaş karakterler (hekim, hemşire, öğretim üyesi) teknik terimlere olumsuz tepki vermez */
     if (kar.meslektas) kod.delete('jargon');
-    /* Plan önerisi olarak seçilen hazır cümle, kibar bir soru biçiminde kurulmuş olsa da öneri sayılır */
-    if (niyet && niyet.tur === 'plan') { ['acik_soru', 'kapali_soru', 'coklu_soru', 'izin'].forEach(x => kod.delete(x)); kod.add('tavsiye'); }
-    /* Haber verme ya da açıklama olarak seçilen hazır cümle öneri sayılmaz */
-    if (niyet && niyet.tur === 'aciklama') kod.delete('tavsiye');
-    if (kod.has('tavsiye') && D.guven < 50) { kod.delete('tavsiye'); kod.add('erken_tavsiye'); }
-    if (kod.has('selam') && D.selam) kod.delete('selam');
-    const yeniSelam = kod.has('selam');
-    /* Görüşmenin başındaki "geldiğiniz için teşekkürler" bir karşılamadır, vedalaşma sayılmaz */
-    if (yeniSelam) kod.delete('kapanis');
-    if (kod.has('kapali_soru')) { D.kapaliSeri++; if (D.kapaliSeri >= 3) kod.add('seri_kapali'); }
-    else if (c.soru || kod.has('empati')) D.kapaliSeri = 0;
-    if (c.n && c.n === D.son) kod.add('tekrar');
-    D.son = c.n;
     const atif = this.ipuclari.filter(ip => this.ipucu[ip.id] && eslestir(c.tk, ip._k).n);
-    if (atif.length) kod.add('ipucu_atif');
 
     let bilgi = null, bp = 0;
     for (const b of K.bilgi) {
@@ -634,6 +754,26 @@ class Motor {
     }
     let konu = null, kp = 0;
     for (const t of K.konu) { const m = eslestir(c.tk, t._k); if (m.puan > kp) { konu = t; kp = m.puan; } }
+    /* Serbest yazılan cümle karakterin olaya özgü hazır cümlelerinden birine yeterince benziyorsa o cümlenin amacıyla işlenir.
+       Anahtar sözcük henüz açılmamış bir bilgiyle ya da konuşulmamış bir konuyla eşleştiğinde bu eşleşmenin önüne yalnızca çok yakın
+       bir benzerlik geçer; açılmış bir bilgiye ya da konuşulmuş bir konuya değinen cümle (özet, onay, plan) düşük eşikle eşleşir. */
+    let hazir = null;
+    if (!niyet) {
+      const a = this.hazirBul(id, metin);
+      const yeniHedef = (bilgi && !D.acilan[bilgi.id]) || (konu && !Object.keys(D.konuVer).some(k => k.startsWith(konu.id + ':')));
+      /* Selamlaşma, gizlilik güvencesi ve kapanış genellikle kalıplarından tanınır; bunlara benzetme yalnızca çok yakın cümlede yapılır */
+      const guclu = yeniHedef || (a.en && ['selam', 'gizlilik', 'kapanis'].includes(a.en.s.tur));
+      if (a.en && a.en.puan >= (guclu ? HAZIR_ESIK.yuksek : HAZIR_ESIK.dusuk)) {
+        hazir = a.en;
+        /* Karşılama, güvence ya da kapanış cümlesine benzeyen ifade yeni bir konuya ya da bilgiye de değiniyorsa ("Merhaba, ben ...;
+           neler olduğunu anlatır mısınız?") amacı anahtar sözcüklerden belirlenir; benzeyen cümleden yalnızca iletişim kodları alınır */
+        const kalip = ['selam', 'gizlilik', 'kapanis'].includes(a.en.s.tur) && !a.en.s.bilgi && !a.en.s.konu && !a.en.s.ipucu;
+        if (!(kalip && yeniHedef)) niyet = VS.cumleNiyeti(a.en.s);
+      }
+      /* Olumsuz bir hazır cümleye çok benzeyen ifade, o cümlenin olumsuz davranış kodunu taşır */
+      if (a.olumsuz && a.olumsuz.puan >= HAZIR_ESIK.olumsuz && !a.olumsuz.kotu.some(k => kod.has(k))) a.olumsuz.kotu.forEach(k => kod.add(k));
+      if (hazir) { c.benzerlik = hazir.puan; hazir.kod.forEach(k => kod.add(k)); }
+    }
     /* Anahtar sözcük tutmadığında, öğretim elemanının yazdığı örnek sorulara benzerlik denenir */
     if (!niyet && !bilgi && !konu && VS.dil && c.soru !== false) {
       const vek = VS.dil.vektor(metin, this.dil);
@@ -649,6 +789,21 @@ class Motor {
       const nb = niyet.bilgi ? K.bilgi.find(b => b.id === niyet.bilgi) : null, nk = niyet.konu ? K.konu.find(t => t.id === niyet.konu) : null;
       bilgi = nb || null; konu = nb ? null : nk || null;
     }
+
+    /* Plan önerisi olarak seçilen hazır cümle, kibar bir soru biçiminde kurulmuş olsa da öneri sayılır */
+    if (niyet && niyet.tur === 'plan') { ['acik_soru', 'kapali_soru', 'coklu_soru', 'izin'].forEach(x => kod.delete(x)); kod.add('tavsiye'); }
+    /* Haber verme ya da açıklama olarak seçilen hazır cümle öneri sayılmaz */
+    if (niyet && niyet.tur === 'aciklama') kod.delete('tavsiye');
+    if (kod.has('tavsiye') && D.guven < 50) { kod.delete('tavsiye'); kod.add('erken_tavsiye'); }
+    if (kod.has('selam') && D.selam) kod.delete('selam');
+    const yeniSelam = kod.has('selam');
+    /* Görüşmenin başındaki "geldiğiniz için teşekkürler" bir karşılamadır, vedalaşma sayılmaz */
+    if (yeniSelam) kod.delete('kapanis');
+    if (kod.has('kapali_soru')) { D.kapaliSeri++; if (D.kapaliSeri >= 3) kod.add('seri_kapali'); }
+    else if (c.soru || kod.has('empati')) D.kapaliSeri = 0;
+    if (c.n && c.n === D.son) kod.add('tekrar');
+    D.son = c.n;
+    if (atif.length) kod.add('ipucu_atif');
 
     const ks = kar.kisilik || {};
     const has = Number(ks.hassasiyet ?? 1), sav = Number(ks.savunma ?? 1);
@@ -761,7 +916,15 @@ class Motor {
     D.gecmis.push({tur: this.kayit.length + 1, guven: D.guven, gerginlik: D.gerginlik});
     const kayit = {sira: this.kayit.length + 1, zaman: Date.now() - this.t0, kime: id, metin: String(metin), kod: VS.KOD_SIRA.filter(k => kod.has(k)),
       etkiler, dg: D.guven - g0, dr: D.gerginlik - r0, eslesme, acilan, atif: atif.map(a => a.id), satirlar: sat};
+    /* Serbest cümle bir hazır cümleye benzetildiyse hangi cümleye ve ne ölçüde benzediği kayda geçer */
+    if (hazir) kayit.benzer = {metin: hazir.s.metin, puan: Math.round(hazir.puan * 100) / 100};
     this.kayit.push(kayit);
+    /* Olaya özgü ölçekler: bu turdaki davranış kodları, açılan bilgi ve ilk kez konuşulan konular */
+    if (this.olcekler.length) {
+      for (const k of kayit.kod) this.olcekEtki('kod', k);
+      if (acilan) this.olcekEtki('bilgi', acilan);
+      for (const k of new Set(Object.keys(D.konuVer).map(x => x.split(':')[0]))) if (!konuOnce.has(k)) this.olcekEtki('konu', k);
+    }
     this.degisen.add(id);
     this.yay(id, D.guven - g0, D.gerginlik - r0);
     return kayit;
@@ -909,7 +1072,7 @@ class Motor {
     }
     const gecmis = {};
     for (const kar of s.karakterler || []) if (this.tur[kar.id] === 'muhatap' || this.tur[kar.id] === 'tanik') gecmis[kar.id] = {ad: kar.ad, tur: this.tur[kar.id], veri: this.d[kar.id].gecmis, ruh: this.ruh(kar.id)};
-    return {say, soru, acikOran, destek, bilgiler, ipuc, iletisim, parca: {a, b, c, d}, oneriler: on, gecmis, uygulama, rehber, gorev, mod, ceza, konular, muhatapVar, uzman, nesne, cozum, yaklasim: yk,
+    return {say, soru, acikOran, destek, bilgiler, ipuc, iletisim, parca: {a, b, c, d}, oneriler: on, gecmis, uygulama, rehber, gorev, mod, ceza, konular, muhatapVar, uzman, nesne, cozum, yaklasim: yk, olcekler: this.olcekRapor(),
       puan: {toplam: mod === 'yansitma' ? null : toplam, bilgi: Math.round(bilgiOran * 100), ipucu: Math.round(ipOran * 100), iletisim,
         uygulama: uygulama.length ? Math.round(uygulama.reduce((x, u) => x + u.puan, 0) / uygulama.length) : null, iletisimVar: muhatapVar && uzman},
       kayit: this.kayit, eslesmeyen: this.kayit.filter(r => r.eslesme === 'eslesmedi').map(r => r.metin), sure: Date.now() - this.t0};

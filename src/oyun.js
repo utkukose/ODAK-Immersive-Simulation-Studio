@@ -142,10 +142,11 @@ function basla(vrIle) {
   $('#brifing').hidden = true;
   O.basladi = true;
   O.baslaZaman = Date.now();
+  O.motor.olcekBasla();
   if (O.vaka.meta.yaklasim) VS.depo.yaz(denemeAnahtar(), String(O.motor.deneme + 1));
   clearInterval(saatId);
-  saatId = setInterval(() => { sureYaz(); if (O.akis && O.basladi && !O.bitti) O.akis.tik(); }, 1000);
-  sureYaz();
+  saatId = setInterval(() => { sureYaz(); olcekYaz(); if (O.akis && O.basladi && !O.bitti) O.akis.tik(); }, 1000);
+  sureYaz(); olcekYaz();
   hudGoster();
   if (O.akis) O.akis.basla();
   gorevCiz();
@@ -160,6 +161,14 @@ function hudGoster() {
   const alt = $('#hud-alt');
   alt.hidden = dokunmatik;
   if (!dokunmatik) { clearTimeout(hudGoster.z); hudGoster.z = setTimeout(() => { alt.hidden = true; }, 14000); }
+}
+/* Olaya özgü ölçekler: oyunda gösterilmesi istenen ölçekler üst çubukta değer ve dilim rengiyle görünür */
+function olcekYaz() {
+  const el = $('#hud-olcek');
+  const l = O.motor && O.vaka ? O.motor.olcekDurum().filter(o => o.goster) : [];
+  el.hidden = !l.length;
+  if (!l.length) return;
+  el.innerHTML = l.map(o => `<span class="ho ${o.ton}" title="${esc(o.ad + ': ' + o.deger + (o.dilim ? ', ' + o.dilim.ad : ''))}"><span class="ho-ad" translate="no">${esc(o.ad)}</span><span class="ho-cubuk"><i style="width:${o.deger}%"></i></span><b>${o.deger}</b></span>`).join('');
 }
 function sureYaz() {
   const el = $('#hud-sure');
@@ -467,6 +476,8 @@ async function gonder(metin, ek = '', niyet = null) {
   const once = acikBilgiler();
   const r = O.motor.isle(id, ek ? metin + ' ' + ek : metin, niyet);
   r.metin = metin;
+  /* Yazılan cümle bir hazır cümleye benzetildiyse o cümle de söylenmiş sayılır ve öneri listesinden çıkar */
+  if (r.benzer && r.benzer.metin) { const kul = O.motor._kullanilan = O.motor._kullanilan || {}; (kul[id] = kul[id] || new Set()).add(r.benzer.metin); }
   for (const s of r.satirlar) await satirGoster(s, 450);
   O.vaka.karakterler.forEach(k => ruhGuncelle(k.id));
   O.motor.degisenAl();
@@ -567,16 +578,33 @@ function oneriler(id) {
   return l;
 }
 const oneriAcik = () => O.konusma ? O.konusma !== 'yazi' : !!O.vaka.meta.oneriler;
+/* Öneri listesi daraltılabilir; tercih tarayıcıda saklanır. Yalnızca önerilerle konuşulan olaylarda liste hep açıktır. */
+let oneriKapali = null;
+const oneriKapaliMi = () => {
+  if (oneriKapali === null) { try { oneriKapali = localStorage.getItem('odak-oneri-kapali') === '1'; } catch (e) { oneriKapali = false; } }
+  return oneriKapali;
+};
 function oneriCiz() {
-  const kap = $('#s-oneri');
+  const kap = $('#s-oneri'), bas = $('#s-oneri-bas');
   $('#s-form').classList.toggle('yalniz-oneri', O.konusma === 'oneri');
-  if (!O.aktif || !oneriAcik()) { kap.hidden = true; return; }
+  if (!O.aktif || !oneriAcik()) { kap.hidden = true; bas.hidden = true; return; }
   const l = oneriler(O.aktif);
   O.sonOneriler = l;
   kap.innerHTML = l.map((s, i) => `<button type="button" data-i="${i}" title="${esc(s.metin)}">${esc(s.metin)}</button>`).join('');
   kap.classList.remove('bekle');
-  kap.hidden = false;
+  const yalniz = O.konusma === 'oneri', kapali = !yalniz && oneriKapaliMi();
+  bas.hidden = yalniz || !l.length;
+  $('#s-oneri-say').textContent = l.length ? '(' + l.length + ')' : '';
+  const ac = $('#s-oneri-ac');
+  ac.setAttribute('aria-expanded', String(!kapali));
+  ac.title = t(kapali ? 'Önerileri göster' : 'Önerileri gizle');
+  kap.hidden = kapali || !l.length;
 }
+$('#s-oneri-ac').addEventListener('click', () => {
+  oneriKapali = !oneriKapaliMi();
+  try { localStorage.setItem('odak-oneri-kapali', oneriKapali ? '1' : '0'); } catch (e) { /* saklanamazsa yalnızca bu oturumda geçerlidir */ }
+  oneriCiz();
+});
 $('#s-oneri').addEventListener('click', e => {
   const b = e.target.closest('button[data-i]');
   const s = b && (O.sonOneriler || [])[Number(b.dataset.i)];
@@ -827,6 +855,7 @@ O.bitir = () => {
   if (!O.motor) return;
   O.bitti = true;
   clearInterval(saatId);
+  O.motor.olcekBitir();
   O.kapat();
   $('#sohbet').hidden = true;
   const r = O.motor.rapor({elde: O.canta || []});

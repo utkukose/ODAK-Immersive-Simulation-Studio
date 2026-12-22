@@ -474,7 +474,137 @@ function olayTuruAyar(m) {
   }
   /* Pedagojik yaklaşım: ders ve kurum içi eğitim olaylarında */
   if (VS.pedagoji && VS.pedagoji.uygun(v())) h += VS.pedagoji.panelHtml(v(), A, dugme, acikBolum);
-  return h;
+  return h + olcekAyar(m);
+}
+
+/* ---------- Olaya özgü ölçekler ----------
+   Güven ve gerginliğin yanında olayın kendi hedefini izleyen ölçekler. Şablonlar literatüre dayanır; öğe etkileri olaydaki
+   gizli bilgi, konu, eylem ve ipuçlarına göre dağıtılır, davranış kodlarının etkisi şablonda tanımlıdır. */
+const OLCEK_DILIM = {
+  hedef: [[70, 'Yüksek', 'Olayın bu ölçekle izlenen hedefine büyük ölçüde ulaşılmıştır.'], [40, 'Orta', 'Hedefe kısmen ulaşılmıştır; bazı önemli adımlar eksik kalmıştır.'], [0, 'Düşük', 'Hedefe ulaşılamamıştır.']],
+  risk: [[70, 'Yüksek risk', 'Ciddi tehlikeler belirlenmemiştir; çalışma bu biçimde sürerse kaza olasılığı yüksektir.'], [40, 'Önemli risk', 'Tehlikelerin bir bölümü belirlenmiştir; diğerleri için önlem alınması gerekmektedir.'], [0, 'Kontrol altında', 'Başlıca tehlikeler belirlenmiş ve önlemler üzerinde anlaşılmıştır.']],
+  durum: [[70, 'İyileşme eğiliminde', 'Doğru girişimler zamanında yapılmış ve durum düzelmeye başlamıştır.'], [40, 'Dikkat gerektiren', 'Durum stabil değildir; temel girişimler geciktirilmemelidir.'], [0, 'Kritik', 'Temel girişimler geç kalmış ya da zararlı bir girişim yapılmıştır.']]
+};
+/* kod: davranış kodlarının etkisi; olay: olaydaki öğelere dağıtılan toplam etki (beklenen ve kaçınılacak eylemler ayrı) */
+const OLCEK_SABLON = [
+  {id: 'mg', yaklasim: 'mg', ad: 'Değişim konuşmasını besleme', cerceve: 'Motivasyonel görüşme (MITI 4)', aciklama: 'Görüşmenin, kişinin değişim için kendi gerekçelerini dile getirmesine ne ölçüde yardım ettiğini gösterir. Açık sorular, yansıtmalar, takdir ve özetler değeri artırır; yüzleştirme, suçlama ve istenmeden verilen öneriler düşürür.',
+    bas: 20, kod: {acik_soru: 3, empati: 5, onay: 5, ozet: 5, izin: 3, tavsiye: 6, yargi: -12, suclayici_soru: -10, erken_tavsiye: -10, coklu_soru: -2}, olay: {bilgi: 30, ipucu: 6}, kaynak: ['miller2013', 'moyers2016']},
+  {id: 'calgary', yaklasim: 'calgary', ad: 'Klinik tablonun bütünlüğü', cerceve: 'Calgary-Cambridge rehberi', aciklama: 'Sorunu değerlendirmek için gereken bilgilerin ne kadarının toplandığını gösterir. Konuşulan konular ve ortaya çıkan gizli bilgiler değeri artırır; açık sorular ve özetler bilgi toplamayı kolaylaştırır, art arda sorular ve teknik terimler zorlaştırır.',
+    bas: 10, kod: {acik_soru: 2, ozet: 5, empati: 2, coklu_soru: -3, jargon: -4, yargi: -5}, olay: {bilgi: 50, konu: 30, ipucu: 8}, kaynak: ['kurtz2003']},
+  {id: 'spikes', yaklasim: 'spikes', ad: 'Haberi almaya hazırlık', cerceve: 'SPIKES protokolü', aciklama: 'Kişinin haberi duymaya ve içselleştirmeye ne kadar hazırlandığını gösterir. Kişinin ne bildiğinin ve ne kadar bilgi istediğinin öğrenilmesi, mahremiyete özen, empati ve özetler değeri artırır; teknik terimler, yargılar ve erken tavsiye düşürür.',
+    bas: 25, kod: {gizlilik: 6, empati: 6, ozet: 4, onay: 3, acik_soru: 2, jargon: -10, yargi: -15, erken_tavsiye: -8, suclayici_soru: -10}, olay: {bilgi: 35, konu: 20, ipucu: 4}, kaynak: ['baile2000']},
+  {id: 'teachback', yaklasim: 'teachback', ad: 'Anlaşılırlığın doğrulanması', cerceve: 'Geri anlattırma (teach-back)', aciklama: 'Verilen bilgilerin kişi tarafından ne kadar anlaşıldığını ve uygulanabilir hâle geldiğini gösterir. Sade dille yapılan açıklamalar, özetler ve üzerinde anlaşılan değişiklikler değeri artırır; teknik terimler ve yargılayıcı ifadeler düşürür.',
+    bas: 20, kod: {ozet: 6, tavsiye: 6, onay: 3, acik_soru: 2, jargon: -8, yargi: -10, coklu_soru: -3}, olay: {bilgi: 45, konu: 15, ipucu: 9}, kaynak: ['schillinger2003']},
+  {id: 'abcde', ad: 'Hastanın durumu', cerceve: 'ABCDE yaklaşımı', aciklama: 'Hastanın klinik durumunu gösterir. Değer, durduran öğe gerçekleşene kadar dakikadaki değişim kadar, ardından ikinci hız kadar değişir. Beklenen girişimler durumu destekler, kaçınılması gereken girişimler kötüleştirir.',
+    bas: 45, goster: true, dakika: -2, sonra: 2, dilim: 'durum', kod: {}, olay: {eylem: 30, kacin: -20, bilgi: 6}, kaynak: ['thim2012']},
+  {id: 'cerrahi', yaklasim: 'cerrahi', ad: 'Ameliyat güvenliği', cerceve: 'DSÖ Güvenli Cerrahi Kontrol Listesi', aciklama: 'Ameliyat öncesi kontrolde güvenlik açıklarının ne kadarının yakalandığını gösterir. Ortaya çıkan her risk bilgisi ve doğrulanan konu değeri artırır; teknik terimler ve yargılayıcı ifadeler düşürür.',
+    bas: 20, kod: {ozet: 4, tavsiye: 5, jargon: -4, yargi: -8}, olay: {bilgi: 55, konu: 12, ipucu: 8}, kaynak: ['haynes2009']},
+  {id: 'risk', yaklasim: 'risk', ad: 'Risk düzeyi', cerceve: 'Fine-Kinney risk değerlendirmesi', aciklama: 'Ortamdaki tehlikelerden geriye kalan riski gösterir. Tehlikelerin ortaya çıkarılması ve önlemler üzerinde anlaşılması riski düşürür; suçlayıcı tutum, çalışanların sorunları bildirmekten vazgeçmesine yol açtığı için riski artırır.',
+    bas: 85, iyi: 'dusuk', dilim: 'risk', kod: {tavsiye: -8, yargi: 8, suclayici_soru: 6}, olay: {bilgi: -50, ipucu: -12, konu: -5}, kaynak: ['fine1971', 'kinney1976']},
+  {id: 'kok_neden', yaklasim: 'kok_neden', ad: 'Kök nedenin aydınlanması', cerceve: 'Kök neden analizi (5 Neden, balık kılçığı diyagramı)', aciklama: 'Sorunun kök nedenine ne kadar yaklaşıldığını gösterir. Ortaya çıkan bilgiler ve incelenen kanıtlar değeri artırır; suçlayıcı tutum, ekibin bilgi paylaşmasını zorlaştırdığı için düşürür.',
+    bas: 0, kod: {acik_soru: 2, ozet: 3, yargi: -10, suclayici_soru: -10}, olay: {bilgi: 70, ipucu: 12, konu: 8}, kaynak: ['ohno1988', 'ishikawa1986']},
+  {id: 'gereksinim', yaklasim: 'gereksinim', ad: 'Gereksinimlerin açıklığa kavuşması', cerceve: 'Gereksinim belirleme görüşmesi', aciklama: 'Paydaşın gereksinimlerinin ne kadarının ortaya çıkarılıp doğrulandığını gösterir. Açık sorular, özetler ve ortaya çıkan örtük gereksinimler değeri artırır; erken çözüm önerileri ve teknik terimler düşürür.',
+    bas: 10, kod: {acik_soru: 3, ozet: 5, onay: 2, erken_tavsiye: -6, jargon: -4, coklu_soru: -3}, olay: {bilgi: 55, konu: 20, ipucu: 4}, kaynak: ['ferrari2016']},
+  {id: 'tinto', ad: 'Öğrenimi sürdürme olasılığı', cerceve: 'Tinto’nun okul bırakma modeli', aciklama: 'Öğrencinin öğrenimini sürdürme olasılığını gösterir. Akademik ve sosyal bütünleşmeyi ve okul dışındaki yükümlülükleri ortaya çıkaran konuşmalar ve sunulan destek değeri artırır; yargılayıcı ve suçlayıcı ifadeler düşürür.',
+    bas: 35, kod: {empati: 4, onay: 5, acik_soru: 2, tavsiye: 6, yargi: -12, suclayici_soru: -10, erken_tavsiye: -8}, olay: {bilgi: 40, konu: 6, ipucu: 6}, kaynak: ['tinto1975']},
+  {id: 'yas', ad: 'Yaşama yeniden yönelme', cerceve: 'Yasla başa çıkmada ikili süreç modeli', aciklama: 'Görüşmenin, kişinin yas ile gündelik yaşamı yeniden kurma arasında gidip gelmesine ne kadar yardım ettiğini gösterir. Empatiyle dinleme ve küçük adımların konuşulması değeri artırır; yargılar ve acele ettirme düşürür.',
+    bas: 15, kod: {empati: 5, onay: 4, ozet: 3, acik_soru: 2, tavsiye: 8, yargi: -12, erken_tavsiye: -10, suclayici_soru: -10}, olay: {bilgi: 33, konu: 5, ipucu: 6}, kaynak: ['stroebe1999']},
+  {id: 'muzakere', ad: 'Anlaşma olasılığı', cerceve: 'İlkeli müzakere', aciklama: 'Tarafların iki tarafa da yarayan bir anlaşmaya varma olasılığını gösterir. Karşı tarafın çıkarlarının ve seçeneklerinin anlaşılması ve bunlara dayalı bir çözüm önerisi değeri artırır; katı tutumlar ve suçlamalar düşürür.',
+    bas: 30, kod: {ozet: 5, acik_soru: 2, empati: 3, tavsiye: 8, erken_tavsiye: -6, yargi: -15, suclayici_soru: -10}, olay: {bilgi: 47, konu: 9, ipucu: 4}, kaynak: ['fisher2011']},
+  {id: 'psikolojik', ad: 'Psikolojik güvenlik', cerceve: 'Ekiplerde psikolojik güvenlik', aciklama: 'Kişinin hatalarını ve zorlandığı konuları güvenle dile getirebilme düzeyini gösterir. Gizliliğe özen, empati ve takdir değeri artırır; yargılayıcı ve suçlayıcı ifadeler, hatanın gizlenmesine yol açtığı için belirgin biçimde düşürür.',
+    bas: 30, kod: {gizlilik: 5, empati: 5, onay: 6, acik_soru: 2, tavsiye: 5, yargi: -15, suclayici_soru: -12, erken_tavsiye: -6}, olay: {bilgi: 45, ipucu: 9}, kaynak: ['edmondson1999']},
+  {id: 'ittifak', ad: 'Çalışma ittifakı', cerceve: 'Çalışma ittifakı: bağ, amaçlar ve görevler', aciklama: 'Görüşmede kurulan ittifakın gücünü gösterir. Empati, takdir ve özetler bağı; sorunun anlaşılması amaçlar üzerinde uzlaşmayı; ortak bir plan görevler üzerinde uzlaşmayı güçlendirir. Yargılar, suçlayıcı sorular ve erken tavsiye ittifakı zayıflatır.',
+    bas: 25, kod: {empati: 5, onay: 5, ozet: 5, acik_soru: 2, izin: 3, tavsiye: 8, yargi: -12, suclayici_soru: -10, erken_tavsiye: -8, coklu_soru: -2}, olay: {bilgi: 36, konu: 9, ipucu: 4}, kaynak: ['bordin1979']},
+  {id: 'durustluk', ad: 'Raporlama dürüstlüğü', cerceve: 'Araştırma ve raporlama dürüstlüğü', aciklama: 'Sonuçların dürüst ve eksiksiz raporlanmasına ne kadar yaklaşıldığını gösterir. Baskının ve sorunların ortaya çıkarılması, gizliliğe özen ve doğru raporlama için yol önerilmesi değeri artırır; yargılayıcı ve suçlayıcı ifadeler düşürür.',
+    bas: 30, kod: {gizlilik: 4, empati: 3, onay: 4, tavsiye: 8, yargi: -12, suclayici_soru: -10}, olay: {bilgi: 45, ipucu: 8}, kaynak: ['steneck2006']},
+  {id: 'dusme', ad: 'Evde güvenli yaşam', cerceve: 'Yaşlılarda düşmelerin önlenmesi', aciklama: 'Kişinin evde güvenle yaşamasını tehdit eden risklerin ne kadarının ortaya çıkarılıp ele alındığını gösterir. Ortaya çıkan riskler ve önerilen önlemler değeri artırır; yargılayıcı ve suçlayıcı ifadeler düşürür.',
+    bas: 25, kod: {empati: 3, onay: 4, tavsiye: 6, yargi: -12, suclayici_soru: -8}, olay: {bilgi: 50, ipucu: 12, konu: 3}, kaynak: ['gillespie2012']}
+];
+const OLCEK_TUR_AD = [['kod', 'Davranış kodu'], ['bilgi', 'Gizli bilgi'], ['konu', 'Konuşma konusu'], ['eylem', 'Eylem'], ['ipucu', 'İpucu']];
+/* Ölçeğin etkileyebileceği öğeler: [kimlik, görünen ad] (bilgi, konu ve eylem kimlikleri olay içinde benzersizdir) */
+function olcekOgeleri(V, tur) {
+  const kar = V.karakterler || [], t = c => VS.etmenTuru(c);
+  switch (tur) {
+    case 'kod': return (VS.KOD_SIRA || []).map(k => [k, VS.t((VS.ETKI[k] || {}).ad || k)]);
+    case 'bilgi': return kar.filter(c => t(c) === 'muhatap').flatMap(c => (c.bilgiler || []).map(b => [b.id, c.ad + ': ' + b.baslik]));
+    case 'konu': return kar.filter(c => t(c) === 'muhatap').flatMap(c => (c.konular || []).map(k => [k.id, c.ad + ': ' + k.ad]));
+    case 'eylem': return kar.filter(c => t(c) === 'edilgen').flatMap(c => (c.eylemler || []).map(e => [e.id, c.ad + ': ' + e.ad]));
+    case 'ipucu': return (V.nesneler || []).filter(n => n.ipucu && n.ipucu.acik).map(n => [n.id, n.ipucu.baslik || n.ad || (VS.tur(n.tip) || {}).ad || n.id]);
+    default: return [];
+  }
+}
+/* Örnek olaylardaki dizi biçimi ([tür, öğe, değer], [alt, ad, metin]) düzenleme için nesne biçimine çevrilir; motor iki biçimi de okur */
+function olcekDuzelt(m) {
+  if (!Array.isArray(m.olcekler)) { m.olcekler = []; return; }
+  for (const o of m.olcekler) {
+    if (!o.id) o.id = VS.yeniId('o');
+    o.etkiler = (Array.isArray(o.etkiler) ? o.etkiler : []).map(e => Array.isArray(e) ? {tur: e[0], ref: e[1], deger: Number(e[2]) || 0} : e);
+    o.dilimler = (Array.isArray(o.dilimler) ? o.dilimler : []).map(d => Array.isArray(d) ? {alt: Number(d[0]) || 0, ad: d[1] || '', metin: d[2] || ''} : d);
+    if (Array.isArray(o.dur)) o.dur = o.dur.join(',');
+    if (!Array.isArray(o.kaynak)) o.kaynak = String(o.kaynak || '').split(',').map(x => x.trim()).filter(Boolean);
+    for (const e of o.etkiler) { const l = olcekOgeleri(v(), e.tur); if (l.length && !l.some(([k]) => k === e.ref)) e.ref = l[0][0]; }
+  }
+}
+/* Şablondan ölçek: metinler olayın dilinde, öğe etkileri olaydaki öğelere bölünerek */
+function olcekSablondan(S) {
+  const V = v(), et = [];
+  for (const [k, d] of Object.entries(S.kod || {})) et.push({tur: 'kod', ref: k, deger: d});
+  const dagit = (tur, toplam, l) => { if (!toplam || !l.length) return; const d = Math.sign(toplam) * Math.max(1, Math.round(Math.abs(toplam) / l.length)); l.forEach(([id]) => et.push({tur, ref: id, deger: d})); };
+  const O = S.olay || {};
+  dagit('bilgi', O.bilgi, olcekOgeleri(V, 'bilgi'));
+  dagit('konu', O.konu, olcekOgeleri(V, 'konu'));
+  dagit('ipucu', O.ipucu, olcekOgeleri(V, 'ipucu'));
+  if (O.eylem || O.kacin) {
+    const ey = V.karakterler.filter(c => VS.etmenTuru(c) === 'edilgen').flatMap(c => c.eylemler || []);
+    dagit('eylem', O.eylem, ey.filter(e => (e.tur || 'beklenen') === 'beklenen').map(e => [e.id]));
+    if (O.kacin) ey.filter(e => e.tur === 'kacinilmali').forEach(e => et.push({tur: 'eylem', ref: e.id, deger: O.kacin}));
+  }
+  return {id: VS.yeniId('o'), ad: icTd(S.ad), cerceve: icTd(S.cerceve), aciklama: icTd(S.aciklama), bas: S.bas, iyi: S.iyi || 'yuksek', goster: !!S.goster,
+    dakika: S.dakika || 0, dur: '', sonra: S.sonra || 0, etkiler: et, dilimler: OLCEK_DILIM[S.dilim || 'hedef'].map(([alt, ad, metin]) => ({alt, ad: icTd(ad), metin: icTd(metin)})), kaynak: S.kaynak.slice()};
+}
+const kaynakKisa = k => { const m = /^([^,(]+)[^(]*\((\d{4})/.exec((VS.KAYNAKLAR || {})[k] || ''); return m ? m[1].trim() + ' (' + m[2] + ')' : k; };
+function olcekAyar(m) {
+  olcekDuzelt(m);
+  const V = v(), l = m.olcekler;
+  const durSec = [['', 'Durduran öğe yok']].concat(['eylem', 'bilgi', 'konu', 'ipucu'].flatMap(t => olcekOgeleri(V, t).map(([k, a]) => [k, VS.t((OLCEK_TUR_AD.find(x => x[0] === t) || [, t])[1]) + ': ' + a])));
+  const kart = (o, i) => {
+    const y = `meta.olcekler.${i}`;
+    const etkiler = o.etkiler.map((e, j) => {
+      const se = olcekOgeleri(V, e.tur);
+      return `<div class="olcek-etki">${A.sec('Tür', `${y}.etkiler.${j}.tur`, e.tur, OLCEK_TUR_AD, 'data-yeniden')}${A.sec('Öğe', `${y}.etkiler.${j}.ref`, e.ref, se.length ? se : [['', 'Uygun öğe yok']])}${A.sayi('Değer', `${y}.etkiler.${j}.deger`, e.deger, -100, 100)}
+        <button type="button" class="d kucuk tehlike" data-islem="olcek-etki-sil" data-i="${i}" data-j="${j}" aria-label="${esc(VS.t('Etkiyi sil'))}" title="${esc(VS.t('Etkiyi sil'))}">×</button></div>`;
+    }).join('');
+    const dilimler = o.dilimler.map((d, j) => `<div class="kart olcek-dilim"><div class="iki">${A.sayi('Alt sınır', `${y}.dilimler.${j}.alt`, d.alt, 0, 100)}${A.metin('Dilim adı', `${y}.dilimler.${j}.ad`, d.ad)}</div>
+      ${A.uzun('Dilim açıklaması', `${y}.dilimler.${j}.metin`, d.metin, 2)}${dugme('olcek-dilim-sil', 'Dilimi sil', 'tehlike', `data-i="${i}" data-j="${j}"`)}</div>`).join('');
+    const kaynak = o.kaynak.map((k, j) => `<li><span>${esc((VS.KAYNAKLAR || {})[k] || k)}</span> ${dugme('olcek-kaynak-sil', 'Kaldır', '', `data-i="${i}" data-j="${j}"`)}</li>`).join('');
+    const kalan = Object.keys(VS.KAYNAKLAR || {}).filter(k => !o.kaynak.includes(k)).map(k => [k, kaynakKisa(k)]).sort((a, b) => a[1].localeCompare(b[1]));
+    const zamanli = Number(o.dakika) || Number(o.sonra);
+    return `<details class="kart olcek-kart" data-ac="olcek-${esc(o.id)}"${acikBolum.has('olcek-' + o.id) ? ' open' : ''}><summary>${o.ad ? `<span translate="no">${esc(o.ad)}</span>` : esc(VS.t('Adsız ölçek'))}</summary>
+      ${A.metin('Ölçek adı', `${y}.ad`, o.ad)}${A.metin('Kuramsal çerçeve', `${y}.cerceve`, o.cerceve || '')}${A.uzun('Açıklama', `${y}.aciklama`, o.aciklama || '', 3)}
+      ${A.sec('İyi yön', `${y}.iyi`, o.iyi === 'dusuk' ? 'dusuk' : 'yuksek', [['yuksek', 'Yüksek değer iyidir'], ['dusuk', 'Düşük değer iyidir']])}${A.sayi('Başlangıç değeri', `${y}.bas`, o.bas ?? 50, 0, 100)}
+      ${A.kutu('Oyunda ekranın üst kısmında göster', `${y}.goster`, !!o.goster)}
+      <div class="baslik">Süre etkisi</div>
+      <div class="iki">${A.sayi('Dakikadaki değişim', `${y}.dakika`, o.dakika || 0, -20, 20, 0.5)}${A.sayi('Durduktan sonra dakikadaki değişim', `${y}.sonra`, o.sonra || 0, -20, 20, 0.5)}</div>
+      ${A.sec('Durduran öğe', `${y}.dur`, String(o.dur || '').split(',')[0] || '', durSec, 'data-yeniden')}
+      <p class="not">Süre, öğrenci brifingi kapatıp olayı başlattığında işlemeye başlar. Durduran öğe gerçekleştiğinde ikinci hız geçerli olur.</p>${zamanli && !o.dur ? '<p class="not olcek-uyari">Durduran öğe seçilmediği için değer oyun boyunca aynı hızla değişir.</p>' : ''}
+      <div class="baslik">Etkiler (${o.etkiler.length})</div>
+      <p class="not">Davranış kodunun ölçeği iyi yöne götüren etkisi tekrarlandıkça azalır; gizli bilgi, konu, eylem ve ipucu etkisi bir kez uygulanır.</p>
+      ${etkiler}<div class="dugme-sira" style="justify-content:flex-start">${dugme('olcek-etki-ekle', 'Etki ekle', '', `data-i="${i}"`)}</div>
+      <details class="kart" data-ac="olcek-dilim-${esc(o.id)}"${acikBolum.has('olcek-dilim-' + o.id) ? ' open' : ''}><summary>Dilimler (${o.dilimler.length})</summary>
+        <p class="not">Değer, alt sınırı geçtiği en yüksek dilimde değerlendirilir. Dilimin adı ve açıklaması raporda gösterilir.</p>${dilimler}
+        <div class="dugme-sira" style="justify-content:flex-start">${dugme('olcek-dilim-ekle', 'Dilim ekle', '', `data-i="${i}"`)}</div></details>
+      <div class="baslik">Kaynaklar</div>${kaynak ? `<ol class="yk-kaynakca olcek-kaynak">${kaynak}</ol>` : '<p class="not">Bu ölçeğe kaynak eklenmemiştir.</p>'}
+      ${kalan.length ? `<div class="olcek-kaynak-ekle">${A.sec('Kaynak', '', '', kalan).replace(' data-yol=""', ` id="olcek-kaynak-${i}"`)}${dugme('olcek-kaynak-ekle', 'Kaynak ekle', '', `data-i="${i}"`)}</div>` : ''}
+      <div class="dugme-sira" style="justify-content:flex-start">${dugme('olcek-sil', 'Ölçeği sil', 'tehlike', `data-i="${i}"`)}</div></details>`;
+  };
+  const yk = m.yaklasim && OLCEK_SABLON.find(S => S.yaklasim === m.yaklasim.id);
+  const sablonlar = OLCEK_SABLON.map(S => [S.id, VS.t(S.ad) + ' (' + VS.t(S.cerceve) + ')']);
+  return `<div class="baslik">Olaya özgü ölçekler (${l.length})</div>
+    <p class="not" style="margin-top:-2px">Güven ve gerginliğin yanında olayın kendi hedefini izleyen ölçeklerdir: hastanın durumu, değişim konuşması, risk düzeyi ya da anlaşma olasılığı gibi. Ölçekler öğrencinin davranış kodlarından, açılan bilgilerden, konuşulan konulardan, uygulanan eylemlerden, incelenen ipuçlarından ve geçen süreden etkilenir; raporda seyirleri ve kaynaklarıyla gösterilir.</p>
+    ${l.map(kart).join('')}
+    <div class="olcek-ekle">${A.sec('Literatüre dayalı şablon', '', yk ? yk.id : OLCEK_SABLON[0].id, sablonlar).replace(' data-yol=""', ' id="olcek-sablon"')}
+      <div class="dugme-sira" style="justify-content:flex-start">${dugme('olcek-sablon', 'Şablondan ekle')}${dugme('olcek-ekle', 'Boş ölçek ekle')}</div></div>
+    ${yk ? `<p class="not">${esc(VS.t('Seçili pedagojik yaklaşıma uygun şablon: {0}.', [VS.t(yk.ad)]))}</p>` : ''}`;
 }
 function platformAyar(m) {
   const p = VS.platformDuzelt(m.platform), y = 'meta.platform';
@@ -605,6 +735,28 @@ $('#sag').addEventListener('click', async e => {
     VS.degisti('hepsi');
   }
   else if (i === 'gorev-sil') { VS.kayitNoktasi(); v().meta.gorevler.splice(idx, 1); VS.degisti('hepsi'); }
+  else if (i === 'olcek-sablon' || i === 'olcek-ekle') {
+    const m = v().meta, S = OLCEK_SABLON.find(x => x.id === ($('#olcek-sablon') || {}).value);
+    if (i === 'olcek-sablon' && !S) { VS.tost('Önce bir şablon seçiniz.'); return; }
+    VS.kayitNoktasi(); olcekDuzelt(m);
+    const o = i === 'olcek-sablon' ? olcekSablondan(S) : {id: VS.yeniId('o'), ad: icTd('Yeni ölçek'), cerceve: '', aciklama: '', bas: 50, iyi: 'yuksek', goster: false, dakika: 0, dur: '', sonra: 0, etkiler: [],
+      dilimler: OLCEK_DILIM.hedef.map(([alt, ad, metin]) => ({alt, ad: icTd(ad), metin: icTd(metin)})), kaynak: []};
+    m.olcekler.push(o); acikBolum.add('olcek-' + o.id); VS.degisti('hepsi');
+    VS.tost(i === 'olcek-sablon' ? VS.t('Ölçek eklendi: {0} etki olaydaki öğelere göre hazırlandı.', [o.etkiler.length]) : VS.t('Ölçek eklendi.'), 3400);
+  }
+  else if (i.startsWith('olcek-')) {
+    const m = v().meta, o = (m.olcekler || [])[idx], j = Number(b.dataset.j);
+    if (!o) return;
+    VS.kayitNoktasi(); olcekDuzelt(m);
+    if (i === 'olcek-sil') m.olcekler.splice(idx, 1);
+    else if (i === 'olcek-etki-ekle') { const l = olcekOgeleri(v(), 'kod'); o.etkiler.push({tur: 'kod', ref: (l[0] || [''])[0], deger: 3}); }
+    else if (i === 'olcek-etki-sil') o.etkiler.splice(j, 1);
+    else if (i === 'olcek-dilim-ekle') { o.dilimler.push({alt: 50, ad: icTd('Yeni dilim'), metin: ''}); acikBolum.add('olcek-dilim-' + o.id); }
+    else if (i === 'olcek-dilim-sil') o.dilimler.splice(j, 1);
+    else if (i === 'olcek-kaynak-sil') o.kaynak.splice(j, 1);
+    else if (i === 'olcek-kaynak-ekle') { const k = ($('#olcek-kaynak-' + idx) || {}).value; if (k && !o.kaynak.includes(k)) o.kaynak.push(k); }
+    VS.degisti('hepsi');
+  }
   else if (i === 'yk-sihirbaz') VS.pedagoji.sihirbaz();
   else if (i === 'yk-kaldir') {
     if (!await VS.onay('Yaklaşım kaldırılsın mı?', 'Adımlar, brifing eki ve onaylanmamış etkileşim önerileri kaldırılacaktır. Yaklaşımla eklenen karakter, nesne ve konuşma konuları olayda kalır; isterseniz bunları ayrıca silebilirsiniz.', 'Kaldır', 'tehlike')) return;
@@ -710,6 +862,8 @@ $('#sag').addEventListener('change', e => {
   const el = e.target;
   const gm = /^meta\.gorevler\.(\d+)\.kosul\.tur$/.exec(el.dataset && el.dataset.yol || '');
   if (gm) { const g = v().meta.gorevler[+gm[1]]; if (g) { g.kosul.ref = (VS.gorevSecenek(v(), g.kosul.tur)[0] || [''])[0]; VS.degisti('hepsi'); } }
+  const om = /^meta\.olcekler\.(\d+)\.etkiler\.(\d+)\.tur$/.exec(el.dataset && el.dataset.yol || '');
+  if (om) { const e = ((v().meta.olcekler || [])[+om[1]] || {etkiler: []}).etkiler[+om[2]]; if (e) { e.ref = (olcekOgeleri(v(), e.tur)[0] || [''])[0]; VS.degisti('hepsi'); } }
   const ym = /^meta\.yaklasim\.adimlar\.(\d+)\.kosul\.tur$/.exec(el.dataset && el.dataset.yol || '');
   if (ym && VS.pedagoji) { VS.pedagoji.adimTurDegisti(v(), +ym[1]); VS.degisti('hepsi'); }
   if (el.dataset && el.dataset.yol === 'meta.altTur' && v().meta.tur === 'danismanlik' && el.value === 'psikolojik' && v().meta.gizlilik !== 'ogrencide') {

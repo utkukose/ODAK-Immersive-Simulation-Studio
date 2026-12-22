@@ -33,8 +33,19 @@ const KAYNAK = {
   collins1991: 'Collins, A., Brown, J. S., & Holum, A. (1991). Cognitive apprenticeship: Making thinking visible. American Educator, 15(3), 6–11, 38–46.',
   wood1976: 'Wood, D., Bruner, J. S., & Ross, G. (1976). The role of tutoring in problem solving. Journal of Child Psychology and Psychiatry, 17(2), 89–100.',
   ericsson2004: 'Ericsson, K. A. (2004). Deliberate practice and the acquisition and maintenance of expert performance in medicine and related domains. Academic Medicine, 79(10 Suppl.), S70–S81.',
-  ericsson2008: 'Ericsson, K. A. (2008). Deliberate practice and acquisition of expert performance: A general overview. Academic Emergency Medicine, 15(11), 988–994.'
+  ericsson2008: 'Ericsson, K. A. (2008). Deliberate practice and acquisition of expert performance: A general overview. Academic Emergency Medicine, 15(11), 988–994.',
+  /* Olaya özgü ölçeklerin dayandığı ek kaynaklar */
+  thim2012: 'Thim, T., Krarup, N. H. V., Grove, E. L., Rohde, C. V., & Løfgren, B. (2012). Initial assessment and treatment with the Airway, Breathing, Circulation, Disability, Exposure (ABCDE) approach. International Journal of General Medicine, 5, 117–121.',
+  tinto1975: 'Tinto, V. (1975). Dropout from higher education: A theoretical synthesis of recent research. Review of Educational Research, 45(1), 89–125.',
+  stroebe1999: 'Stroebe, M., & Schut, H. (1999). The dual process model of coping with bereavement: Rationale and description. Death Studies, 23(3), 197–224.',
+  fisher2011: 'Fisher, R., Ury, W., & Patton, B. (2011). Getting to yes: Negotiating agreement without giving in (3rd ed.). Penguin Books.',
+  edmondson1999: 'Edmondson, A. (1999). Psychological safety and learning behavior in work teams. Administrative Science Quarterly, 44(2), 350–383.',
+  steneck2006: 'Steneck, N. H. (2006). Fostering integrity in research: Definitions, current knowledge, and future directions. Science and Engineering Ethics, 12(1), 53–74.',
+  gillespie2012: 'Gillespie, L. D., Robertson, M. C., Gillespie, W. J., Sherrington, C., Gates, S., Clemson, L., & Lamb, S. E. (2012). Interventions for preventing falls in older people living in the community. Cochrane Database of Systematic Reviews, 2012(9), Article CD007146.',
+  bordin1979: 'Bordin, E. S. (1979). The generalizability of the psychoanalytic concept of the working alliance. Psychotherapy: Theory, Research & Practice, 16(3), 252–260.'
 };
+/* Olaya özgü ölçekler de bu kaynakları kullanır (rapor ve tasarım ekranı) */
+VS.KAYNAKLAR = Object.assign(VS.KAYNAKLAR || {}, KAYNAK);
 const ALAN = [['saglik', 'Tıp ve sağlık'], ['muhendislik', 'Mühendislik'], ['genel', 'Her alan']];
 /* Yaklaşımlar yalnızca ders ve kurum içi eğitim olaylarında sunulur */
 const UYGUN_TUR = ['ders', 'kurum'];

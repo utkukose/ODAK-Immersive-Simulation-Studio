@@ -31,6 +31,22 @@ function grafik(seri, toplamTur, genislik, renk) {
   return {s, X, sol, iw};
 }
 const RENK_ACIK = {s1: '#257de0', s2: '#f47230', yazi: '#111214', yazi2: '#585c63', cizgi: '#e3e5e8', zemin: '#ffffff'};
+/* Olaya özgü ölçeğin seyri: zamanlı ölçeklerde dakika, diğerlerinde tur ekseni; dilim sınırları kesikli çizgiyle gösterilir */
+function olcekGrafik(o, renk) {
+  const g = 560, y = 176, sol = 34, sag = 16, ust = 12, alt = 30, iw = g - sol - sag, ih = y - ust - alt;
+  const zamanli = o.zamanli, xm = zamanli ? Math.max(1, o.sure / 60000) : Math.max(1, ...o.gecmis.map(p => p.tur));
+  const X = p => sol + Math.min(1, (zamanli ? p.zaman / 60000 : p.tur) / xm) * iw, Y = v => ust + (1 - v / 100) * ih;
+  let s = `<svg viewBox="0 0 ${g} ${y}" width="${g}" height="${y}" role="img" aria-label="${esc(VS.t('{ad} ölçeğinin seyri', {ad: o.ad}))}">`;
+  for (const v of [0, 50, 100]) s += `<line x1="${sol}" x2="${sol + iw}" y1="${Y(v)}" y2="${Y(v)}" stroke="${renk.cizgi}" stroke-width="1"/><text x="${sol - 8}" y="${Y(v) + 4}" text-anchor="end" font-size="12" fill="${renk.yazi2}">${v}</text>`;
+  for (const d of o.dilimler || []) if (d.alt > 0 && d.alt < 100 && d.alt !== 50) s += `<line x1="${sol}" x2="${sol + iw}" y1="${Y(d.alt)}" y2="${Y(d.alt)}" stroke="${renk.yazi2}" stroke-width="1" stroke-dasharray="3 4" opacity=".6"/>`;
+  const adim = zamanli ? Math.max(1, Math.ceil(xm / 6)) : Math.max(1, Math.ceil(xm / 8));
+  for (let t = 0; t <= xm + 1e-9; t += adim) s += `<text x="${sol + (t / xm) * iw}" y="${y - 10}" text-anchor="middle" font-size="12" fill="${renk.yazi2}">${zamanli ? esc(VS.t('{n}. dk', {n: Math.round(t)})) : t}</text>`;
+  const yol = o.gecmis.map((p, i) => (i ? 'L' : 'M') + X(p).toFixed(1) + ' ' + Y(p.deger).toFixed(1)).join(' ');
+  s += `<path d="${yol}" fill="none" stroke="${renk.s1}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>`;
+  const son = o.gecmis[o.gecmis.length - 1];
+  s += `<circle cx="${X(son)}" cy="${Y(son.deger)}" r="4.5" fill="${renk.s1}" stroke="${renk.zemin}" stroke-width="2"/></svg>`;
+  return s;
+}
 function renkler() {
   const T = VS.tema;
   return {s1: T.s1, s2: T.s2, yazi: T.ink, yazi2: T.soft, cizgi: T.line, zemin: T.pn};
@@ -66,6 +82,21 @@ function icerik(R, canli) {
   /* Çözüm odakları: olaya özgü ulaşılması gereken noktalar ve iyi bir çözümün tarifi */
   const CZ = r.cozum;
   const cozumKart = CZ && CZ.odaklar && CZ.odaklar.length ? `<section class="r-kart r-cozum" style="margin-bottom:12px"><h2>${esc(t('Çözüm odakları'))}</h2>${CZ.ozet ? `<p style="margin-top:0">${esc(CZ.ozet)}</p>` : ''}${CZ.odaklar.map(o => `<div class="durum"><div><b style="font-weight:500">${esc(o.ad)}</b>${o.tamam === false && o.yol ? `<br><small style="color:var(--soft)">${esc(o.yol)}</small>` : ''}</div>${o.tamam === null ? '' : `<span class="rozet ${o.tamam ? 'iyi' : 'kotu'}">${esc(t(o.tamam ? 'ulaşıldı' : 'ulaşılmadı'))}</span>`}</div>`).join('')}${CZ.iyi ? `<p class="not" style="margin:10px 0 0"><b style="font-weight:500;color:var(--ink)">${esc(t('İyi bir çözüm'))}:</b> ${esc(CZ.iyi)}</p>` : ''}</section>` : '';
+  /* Olaya özgü ölçekler: olayın kendi sonucunu izleyen, alanyazına dayanan göstergeler */
+  const olcekKart = (r.olcekler || []).map(o => {
+    const ton = o.ton || '';
+    const katki = (o.katki || []).slice(0, 6).map(k => {
+      const olumlu = o.iyi === 'dusuk' ? k.deger < 0 : k.deger > 0;
+      return `<div class="durum"><div>${esc(k.etiket)}${k.tur === 'kod' && k.n > 1 ? ` <small style="color:var(--soft)">(${esc(t('{n} kez', {n: k.n}))})</small>` : ''}</div><span class="rozet ${olumlu ? 'iyi' : 'kotu'}">${k.deger > 0 ? '+' : '−'}${Math.abs(Math.round(k.deger))}</span></div>`;
+    }).join('');
+    const kaynak = (o.kaynak || []).map(k => (VS.KAYNAKLAR || {})[k]).filter(Boolean);
+    return `<section class="r-kart r-olcek" style="margin-bottom:12px"><h2>${esc(o.ad)}</h2>${o.cerceve ? `<p class="not" style="margin-top:-6px">${esc(o.cerceve)}</p>` : ''}${o.aciklama ? `<p style="margin-top:0">${esc(o.aciklama)}</p>` : ''}
+      <div class="durum"><div><b style="font-weight:500">${esc(t('Başlangıç {a}, son {b}', {a: o.bas, b: o.son}))}</b><br><small style="color:var(--soft)">${esc(t('En düşük {a}, en yüksek {b}', {a: o.enAz, b: o.enCok}))}</small></div>${o.dilim ? `<span class="rozet ${ton}">${esc(o.dilim.ad)}</span>` : ''}</div>
+      ${o.dilim && o.dilim.metin ? `<p>${esc(o.dilim.metin)}</p>` : ''}
+      <div class="olcek-grafik" style="margin:8px 0">${olcekGrafik(o, canli ? renkler() : RENK_ACIK)}</div>
+      ${katki ? `<h3 style="font-size:15px;font-weight:600;margin:12px 0 4px">${esc(t('Değeri en çok etkileyenler'))}</h3>${katki}` : ''}
+      ${kaynak.length ? `<p class="not" style="margin:10px 0 0">${esc(t(kaynak.length > 1 ? 'Kaynaklar' : 'Kaynak'))}: ${kaynak.map(esc).join(' ')}</p>` : ''}</section>`;
+  }).join('');
   const sonucKart = R.sonuc ? `<section class="r-kart" style="margin-bottom:12px"><h2>${esc(t('Olayın sonucu'))}</h2><p>${esc(R.sonuc)}</p></section>` : '';
   const tile = (ad, d, alt, ana) => `<div class="puan${ana ? ' ana' : ''}"><span>${esc(ad)}</span><b>${d}</b>${alt}</div>`;
   const cub = x => `<div class="cubuk"><i style="width:${x}%"></i></div>`;
@@ -120,6 +151,7 @@ function icerik(R, canli) {
     ${tiles ? `<div class="puanlar">${tiles}</div>` : ''}
     <p class="not" style="margin:-4px 0 14px">${esc(aciklama)}</p>
     ${cozumKart}
+    ${olcekKart}
     <div class="r-izgara">
       ${seriler.length || muhatapVar ? `<section class="r-kart"><h2>${esc(t('Güven ve gerginlik'))}</h2><div class="lejant"><span><i style="background:var(--s1)"></i>${esc(t('Güven'))}</span><span><i style="background:var(--s2)"></i>${esc(t('Gerginlik (kesikli)'))}</span></div>${grafikler}</section>` : ''}
       <section class="r-kart"><h2>${esc(t('Öneriler'))}</h2>${oneri}</section>
