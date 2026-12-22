@@ -211,6 +211,133 @@ function istemTaslak() {
     + '"gerekce": "senaryodaki dayanağı, tek cümle", "ipucu": {"nesne": "tür ya da yok", "baslik": "nesnenin kısa adı", "aciklama": "öğrencinin nesneyi incelediğinde gördüğü, tek cümle"}}]}\n'
     + 'Sayısal alanlar: guven ve gerginlik 0-100, hassasiyet ve savunma 0,5-2 (yargılayıcı ifadelere ve sorgulayıcı sorulara tepkinin çarpanı), esik 0-100.';
 }
+/* Söyleyiş çeşitliliği: aynı alandaki seçenekler yalnızca sözcükleri değiştirilmiş kopyalar olmamalıdır */
+const CESITLILIK = 'Aynı alandaki söyleyişler birkaç sözcüğü değiştirilmiş kopyalar olmamalıdır. İçerik aynı kalsa da cümle yapısı, uzunluk ve ton bakımından belirgin biçimde ayrışmalıdır: '
+  + 'biri kısa ve dolaysız, biri tereddüt ya da duygu taşıyan, biri küçük bir kişisel ayrıntı ekleyen ya da karşı soru soran olabilir. Aynı sözcükle başlayan iki söyleyiş yazma ve "evet", "aslında", "doğrusu" gibi '
+  + 'girişleri her söyleyişte yineleme. Bazı söyleyişlerin başına parantez içinde kısa bir beden dili eklenebilir (ör. "(Gözlerini kaçırır.)"). Karakterin sözcük seçimi, hitabı ve konuşma temposu yaşına, rolüne '
+  + 've kişiliğine uygun olmalı, bütün alanlarda tutarlı kalmalıdır. Genel geçer kalıplar yerine karakterin yaşamından, işinden ve kaygılarından somut ayrıntılar kullan. ';
+/* Karaktere özgü iletişim tepkileri: öğrencinin davranışına verilen yanıtlar genel tepki bankası yerine karakterin ağzından yazılır.
+   Dil modeline her tür için öğrencinin örnek sözü ile genel tepki bankasındaki yanıt verilir ve bu yanıtı karakterin ağzından yeniden
+   yazması istenir. Hazır yanıttan yola çıkmak, küçük modellerin öğrencinin sözünü yazmasını önler. Alanlar: tür, onay kartındaki etiket,
+   öğrencinin örnek sözü, yanıtın niteliği. */
+const TEPKI_TUR = [
+  ['selam', 'Selamlaşmaya', 'Merhaba, ben {rol}. Biraz konuşabilir miyiz?', 'selama karşılık verir'],
+  ['gizlilik', 'Gizlilik güvencesine', 'Burada konuştuklarımız aramızda kalacak.', 'bu güvenceyi duyunca ne hissettiğini söyler'],
+  ['izin', 'Soru için izin istenince', 'Size birkaç soru sorabilir miyim?', 'izin verir ya da çekincesini belirtir'],
+  ['kapanis', 'Görüşme kapatılırken', 'Paylaştığınız için teşekkür ederim, görüşmek üzere.', 'vedalaşır'],
+  ['empati_0', 'Empatiye, güven düşükken', 'Anladığım kadarıyla bu durum sizi epey zorluyor.', 'güven düşükken mesafeli ve kısa yanıt verir'],
+  ['empati_1', 'Empatiye, güven orta düzeydeyken', 'Anladığım kadarıyla bu durum sizi epey zorluyor.', 'güven orta düzeydeyken duygusunu biraz açar'],
+  ['empati_2', 'Empatiye, güven yüksekken', 'Anladığım kadarıyla bu durum sizi epey zorluyor.', 'güven yüksekken duygusunu içtenlikle anlatır'],
+  ['acik_0', 'Açık uçlu soruya, güven düşükken', 'Son zamanlarda neler oluyor, biraz anlatır mısınız?', 'güven düşükken geçiştirir'],
+  ['acik_1', 'Açık uçlu soruya, güven orta düzeydeyken', 'Son zamanlarda neler oluyor, biraz anlatır mısınız?', 'güven orta düzeydeyken biraz açılır'],
+  ['acik_2', 'Açık uçlu soruya, güven yüksekken', 'Son zamanlarda neler oluyor, biraz anlatır mısınız?', 'güven yüksekken anlatmaya hazır olduğunu sezdirir, sakladığı bilgiyi söylemez'],
+  ['onay', 'Destekleyici söze', 'Bunları paylaşmanız çok değerli.', 'takdire karşılık verir'],
+  ['ozet', 'Özetlemeye', 'Özetlersem, son zamanlarda bu durum sizi epey yormuş.', 'özetin doğru olduğunu onaylar ya da küçük bir düzeltme yapar'],
+  ['devam', 'Kısa dinleme sözlerine', 'Hı hı... Anlıyorum.', 'sözü kısaca sürdürür ya da öğrencinin sorusunu bekler'],
+  ['tavsiye', 'Zamanında verilen öneriye', 'Birlikte küçük bir plan yapabiliriz.', 'güven kurulduktan sonra gelen öneriyi kabul eder ya da kaygısını söyler'],
+  ['kapali', 'Kapalı soruya', 'Her şey yolunda mı?', 'evet ya da hayır yönünde, kesin bilgi vermeyen 1-5 sözcüklük yanıt verir'],
+  ['yargi', 'Yargılayıcı söze', 'Bu çok sorumsuzca bir davranış.', 'kırılır, savunmaya geçer ya da kapanır'],
+  ['suclayici', 'Suçlayıcı soruya', 'Neden bunu daha önce söylemediniz?', 'savunmaya geçer'],
+  ['tavsiye_erken', 'Erken verilen öğüde', 'Hemen bir çözüm bulmalısınız.', 'dinlenmediğini hisseder ve itiraz eder'],
+  ['coklu', 'Art arda sorulan sorulara', 'Ne zaman başladı, kime söylediniz, neden şimdiye kadar beklediniz?', 'hangi soruya yanıt vereceğini bilemez'],
+  ['jargon', 'Teknik terime', '{terim}', 'terimi anlamadığını söyler'],
+  ['tekrar', 'Yinelenen soruya', '(az önce sorduğu soruyu yineler)', 'bunu az önce konuştuklarını hatırlatır'],
+  ['anlamadim', 'Anlaşılmayan söze', '(anlamı belirsiz bir söz söyler)', 'ne demek istendiğini anlamadığını söyler']
+];
+/* Türkçe dışındaki olaylarda öğrencinin örnek sözleri İngilizce verilir (genel yanıt olayın dilindedir) */
+const TEPKI_ORNEK_EN = {selam: 'Hello, I am the {rol}. Could we talk for a moment?', gizlilik: 'What we talk about here stays between us.', izin: 'May I ask you a few questions?',
+  kapanis: 'Thank you for sharing this with me. See you soon.', empati_0: 'It sounds like this has been really hard for you.', empati_1: 'It sounds like this has been really hard for you.',
+  empati_2: 'It sounds like this has been really hard for you.', acik_0: 'What has been happening lately? Could you tell me a bit about it?', acik_1: 'What has been happening lately? Could you tell me a bit about it?',
+  acik_2: 'What has been happening lately? Could you tell me a bit about it?', onay: 'It means a lot that you shared this.', ozet: 'So, to sum up, things have been exhausting for you lately.',
+  devam: 'Mm-hmm... I see.', tavsiye: 'We could make a small plan together.', kapali: 'Is everything all right?', yargi: 'That is really irresponsible.', suclayici: 'Why did you not tell anyone before?',
+  tavsiye_erken: 'You have to find a solution right away.', coklu: 'When did it start, who did you tell and why did you wait so long?', jargon: '{terim}',
+  tekrar: '(repeats the question asked a moment ago)', anlamadim: '(says something unclear)'};
+const tepkiOrnek = (a, tr) => tr || !TEPKI_ORNEK_EN[a] ? (TEPKI_TUR.find(x => x[0] === a) || [])[2] || '' : TEPKI_ORNEK_EN[a];
+const TEPKI_AD = Object.fromEntries(TEPKI_TUR.map(x => [x[0], x[1]]));
+const TEPKI_SIK = new Set(['empati_0', 'empati_1', 'empati_2', 'acik_0', 'acik_1', 'acik_2', 'kapali', 'onay', 'devam']);
+const TEPKI_GRUP = [
+  ['karsilama', 'Karşılama ve kapanış', ['selam', 'gizlilik', 'izin', 'kapanis']],
+  ['destek', 'Destekleyici iletişime tepkiler', ['empati_0', 'empati_1', 'empati_2', 'acik_0', 'acik_1', 'acik_2', 'onay', 'ozet', 'devam', 'tavsiye']],
+  ['hata', 'Kapalı sorulara ve iletişim hatalarına tepkiler', ['kapali', 'yargi', 'suclayici', 'tavsiye_erken', 'coklu', 'jargon', 'tekrar', 'anlamadim']]
+];
+const tepkiMetni = x => Array.isArray(x) ? x.join('\n') : String(x || '');
+function istemTepki(kid) {
+  const t = H.t, k = t.karakterler.find(x => x.gid === kid), D = H.d[kid];
+  const rol = String(t.meta.ogrenciRolu || 'uzman').toLocaleLowerCase('tr-TR'), terim = String(t.meta.jargon || '').split(',').map(x => x.trim()).filter(Boolean)[0];
+  const tr = olayDili() === 'tr';
+  const terimSozu = terim ? (tr ? 'Durumu ' + terim + ' açısından değerlendirelim.' : 'Let us look at this in terms of ' + terim + '.') : (tr ? '(gündelik dilde bilinmeyen teknik bir terim kullanır)' : '(uses a technical term the person does not know)');
+  /* Genel tepki bankasındaki ilk yanıt, olayın dilinde ve karakterin yaşına uygun söyleyişle */
+  const B = (VS.BANKALAR && VS.BANKALAR[olayDili()]) || VS.BANKA, us = k.yas < 18 ? 'genc' : 'yetiskin';
+  const genel = a => { const b = B[a] || VS.BANKA[a]; const l = Array.isArray(b) ? b : (b && (b[us] || b.yetiskin)) || []; return String(l[0] || '').trim(); };
+  /* Poliklinik ve görüşme odasında karakter konuktur; selamlaşmada konuk karşılığı örnek alınır */
+  const konuk = ['poliklinik', 'gorusme'].includes(t.meta.ortam);
+  const ornek = D ? [D.acilis && D.acilis.metin].concat((D.konular || []).slice(0, 2).map(x => x.acik || x.temkinli)).map(x => satirlarL(x)[0]).filter(Boolean) : [];
+  const gizli = onayli(t.bilgiler).filter(b => b.kim === kid).map(b => b.baslik);
+  let mevcut = '';
+  if (H.hedef) {
+    const c = VS.st.vaka.karakterler.find(x => x.id === kid);
+    if (c && c.tepkiler) mevcut = '\nKarakterin mevcut tepkileri (JSON): ' + JSON.stringify(Object.fromEntries(Object.entries(c.tepkiler).map(([a, x]) => [a, satirlarL(tepkiMetni(x))])))
+      + '\nYazdığın söyleyişler mevcutlara eklenir; mevcutları yineleme.\n';
+  }
+  return 'AŞAMA: tepki\n\nVaka: ' + t.meta.ad + '\nAlan: ' + t.meta.alan + '\nÖğrencinin rolü: ' + t.meta.ogrenciRolu + '\nSenaryo metni: ' + (H.girdi.metin.trim() || '-') + '\n\n'
+    + 'Karakter: ' + k.ad + ' (' + k.rol + ', ' + k.yas + ' yaşında, ' + (k.cinsiyet === 'erkek' ? 'erkek' : 'kadın') + '). Başlangıç güveni ' + k.guven + ', gerginliği ' + k.gerginlik
+    + ', yargıya duyarlılığı ' + String(k.hassasiyet).replace('.', ',') + ', savunmacılığı ' + String(k.savunma).replace('.', ',') + ' (1 ortalamadır).\n'
+    + (ornek.length ? 'Karakterin konuşmasından örnekler: ' + ornek.map(x => '"' + x + '"').join(' ') + '\n' : '')
+    + (gizli.length ? 'Karakterin sakladığı bilgiler (hiçbir tepkide açık edilmez, adı anılmaz): ' + gizli.join('; ') + '\n' : '') + mevcut + '\n'
+    + 'Görev: Aşağıda her tür için öğrencinin örnek bir sözü ve karakterin bu söze verdiği genel bir yanıt vardır. Her genel yanıtı ' + k.ad + ' söylüyormuş gibi, onun durumuna, yaşına ve kişiliğine uygun biçimde yeniden yaz. '
+    + 'Yanıtın işlevi aynı kalır (ör. kapanır, biraz açılır, savunmaya geçer, vedalaşır). Genel yanıtı aynen yazma; ondan belirgin biçimde farklı söyleyişler yaz. Her satırı ' + k.ad + ' söyler; öğrencinin sözünü yazma ve yineleme. '
+    + k.ad + ' görüşmeyi yönetmez: Kendi durumunu, duygusunu ve tepkisini birinci tekil kişiyle anlatır; öğrenciye soru sormaz, öğüt vermez, onun duygularını anladığını söylemez. '
+    + 'Yalnızca anlamadığı bir şey olduğunda (coklu, jargon, anlamadim) kısa bir soruyla açıklama isteyebilir. Yanıtlar genel geçer kalıplar değil, bu karakterin ağzından ve durumuna özgü olmalıdır. '
+    + 'Sık karşılaşılan türler (empati_0, empati_1, empati_2, acik_0, acik_1, acik_2, kapali, onay, devam) için ' + (H.hedef ? '2-3 yeni' : '3') + ', diğer türler için ' + (H.hedef ? '1-2 yeni' : '2') + ' söyleyiş ver. ' + CESITLILIK
+    + 'Her söyleyiş en fazla iki kısa cümledir. Güven düzeyleri arasındaki fark yanıtlarda hissedilmelidir. '
+    + 'Başka bir olaydaki bir karakterin doğru yanıtlarına örnekler: empati_0 için "(Omuz silker.) Bilmem... Alıştım sayılır.", yargi için "Siz de mi beni suçlayacaksınız?", acik_2 için "Aslında size anlatmak istediğim bir şey var." '
+    + (tr ? '' : 'Bütün söyleyişler ' + DIL_ADI[olayDili()] + ' olmalıdır; öğrencinin örnek sözleri yalnızca durumu anlatmak için İngilizce verilmiştir. ')
+    + '\n\nTürler (öğrencinin örnek sözü, genel yanıt ve yanıtın niteliği):\n' + TEPKI_TUR.map(x => '- ' + x[0] + ': Öğrenci: "' + tepkiOrnek(x[0], tr).replace('{rol}', rol).replace('{terim}', terimSozu) + '" Genel yanıt: "' + genel(x[0] === 'selam' && konuk ? 'selam_konuk' : x[0]) + '" (' + x[3] + ')').join('\n')
+    + '\n\nJSON biçimi:\n{"tepkiler": {' + TEPKI_TUR.map(x => '"' + x[0] + '": [' + (TEPKI_SIK.has(x[0]) ? '"...", "...", "..."' : '"...", "..."') + ']').join(', ') + '}}';
+}
+/* Öğrencinin ağzından yazılmış satırlar elenir: Karakter bu türlerde soru sormaz; bir türün yanıtı, o türü tetikleyen öğrenci davranışının
+   kendisi olamaz (empatiye empatiyle, yargıya yargıyla, öğüde öğütle karşılık verilmez). Davranış kodları motorun kodlayıcısından gelir. */
+const TEPKI_SORUSUZ = new Set(['selam', 'izin', 'kapanis', 'empati_1', 'empati_2', 'acik_0', 'acik_1', 'acik_2', 'onay', 'ozet', 'kapali']);
+const TEPKI_KODSUZ = {gizlilik: ['gizlilik'], izin: ['izin'], ozet: ['ozet'], tavsiye: ['tavsiye', 'erken_tavsiye'], tavsiye_erken: ['tavsiye', 'erken_tavsiye'],
+  yargi: ['yargi'], suclayici: ['suclayici_soru'], coklu: ['coklu_soru']};
+/* Öğrencinin empati ve takdir kalıpları (Türkçe ve İngilizce): karakterin empatiye ya da takdire verdiği yanıtta bulunmaz */
+const OGRENCI_SESI = {tr: /(paylaştığınız|anlattığınız|açıldığınız) için|(^|[^\p{L}])olmalı([^\p{L}]|$)|anlıyorum[.!]?\s*$|hissedebiliyorum|tahmin edebiliyorum|anladığım kadarıyla|özetlersem/iu,
+  en: /\bfor (sharing|telling me|opening up)\b|\bmust (be|have been)\b|\bI (can )?(understand|see how|imagine)\b|\bI can (tell|see)\b|\btell me what('s| is) on your mind\b|\btell me (more )?about (it|that|your)\b|\bit sounds like\b|\byou('re| are) (going through|carrying)\b|^tell me\b|\bif I understand correctly\b|\bto sum up\b/i};
+const OGRENCI_SESI_TUR = new Set(['empati_0', 'empati_1', 'empati_2', 'onay', 'ozet', 'acik_0', 'acik_1', 'acik_2']);
+function ogrenciAgzindan(a, y) {
+  if (TEPKI_SORUSUZ.has(a) && /[?？]\s*$/.test(y)) return true;
+  if (OGRENCI_SESI_TUR.has(a) && OGRENCI_SESI[olayDili()] && OGRENCI_SESI[olayDili()].test(y)) return true;
+  /* Öğrencinin istemde verilen örnek sözüne çok benzeyen satır, o sözün kopyasıdır */
+  const ornek = tepkiOrnek(a, olayDili() === 'tr'), x0 = ornek && !/^[({]/.test(ornek) ? vek(ornek) : null, x1 = x0 ? vek(y) : null;
+  if (x0 && x1 && VS.dil.cumleBenzerlik(x1, x0) >= 0.5) return true;
+  const yasak = TEPKI_KODSUZ[a];
+  if (!yasak || !VS.kodla) return false;
+  let kod = [];
+  try { kod = VS.kodla(y, {dil: olayDili(), jargon: []}).kod || []; } catch (e) { kod = []; }
+  return yasak.some(x => kod.includes(x));
+}
+/* Tepkiler üç onay kartında toplanır; öğrencinin ağzından yazılmış, gizli bilgiyi sızdıran ve birbirine çok benzeyen söyleyişler elenir */
+function tepkiAl(kid, j) {
+  const T = j && typeof j === 'object' ? (j.tepkiler && typeof j.tepkiler === 'object' ? j.tepkiler : j) : null;
+  if (!T || Array.isArray(T)) throw bicimHatasi();
+  const gizliSozcuk = gizliAnahtarlar(onayli(H.t.bilgiler));
+  const c0 = H.hedef ? VS.st.vaka.karakterler.find(x => x.id === kid) : null, eski = (c0 && c0.tepkiler) || {};
+  /* Genel tepki bankasındaki yanıtları yineleyen satırlar karaktere yeni bir söyleyiş kazandırmaz */
+  const kar = H.t.karakterler.find(x => x.gid === kid) || {}, us = kar.yas < 18 ? 'genc' : 'yetiskin', B = (VS.BANKALAR && VS.BANKALAR[olayDili()]) || VS.BANKA;
+  const banka = a => { const b = B[a] || VS.BANKA[a]; return (Array.isArray(b) ? b : (b && (b[us] || b.yetiskin)) || []).map(String); };
+  const l = [];
+  for (const [g, , turler] of TEPKI_GRUP) {
+    const s = {};
+    for (const a of turler) {
+      const v = cesitli(satirlar(T[a], 240, 8).split('\n').filter(y => y && !sizdiriyor(y, gizliSozcuk) && !ogrenciAgzindan(a, y)), satirlarL(tepkiMetni(eski[a])).concat(banka(a))).slice(0, TEPKI_SIK.has(a) ? 4 : 3).join('\n');
+      if (v) s[a] = v;
+    }
+    if (Object.keys(s).length) l.push({gid: `d:${kid}:r:${g}`, grup: g, durum: 'bekliyor', s});
+  }
+  /* Zenginleştirmede yalnızca mevcutları yineleyen yanıt yeni tepki getirmez; bu bir hata sayılmaz */
+  if (!l.length && !H.hedef) throw bicimHatasi();
+  return l;
+}
 function istemDiyalog(kid) {
   const t = H.t, k = t.karakterler.find(x => x.gid === kid);
   const digerleri = t.karakterler.filter(x => x.gid !== kid && x.durum !== 'red').map(x => x.ad + ' (' + x.rol + (muhatapMi(x) ? '' : ', ' + VS.ETMEN[x.etmen].ad.toLocaleLowerCase('tr-TR') + ' etmen') + ')');
@@ -220,13 +347,14 @@ function istemDiyalog(kid) {
   if (H.hedef) {
     const c = VS.st.vaka.karakterler.find(x => x.id === kid);
     if (c) mevcut = '\nKarakterin olaydaki mevcut metinleri (JSON): ' + JSON.stringify({acilis: c.acilis, konular: c.konular.map(x => ({ad: x.ad, anahtar: x.anahtar, temkinli: x.temkinli, acik: x.acik})), gizliBilgiler: c.bilgiler.map(b => ({baslik: b.baslik, acilis: b.acilis, kacamak: b.kacamak, ima: b.ima, devam: b.devam}))})
-      + '\nMevcut söyleyişleri koru ve her alana birbirinden farklı yeni söyleyişler ekle; mevcut konuları aynı adla yeniden yaz, gerekirse yeni konular öner.\n';
+      + '\nYazdığın söyleyişler mevcutların yerine geçmez, onlara eklenir. Bu yüzden mevcut söyleyişleri yineleme; her alana mevcutlardan ve birbirinden belirgin biçimde farklı 2-3 yeni söyleyiş yaz. '
+      + 'Mevcut konuları aynı adla, yalnızca yeni söyleyişleriyle yaz; gerekirse yeni konular öner.\n';
   }
   return 'AŞAMA: diyalog\n\nVaka: ' + t.meta.ad + '\nAlan: ' + t.meta.alan + '\nÖğrencinin rolü: ' + t.meta.ogrenciRolu + '\nBrifing: ' + t.meta.brifing + '\nSenaryo metni: ' + (H.girdi.metin.trim() || '-') + '\n\n'
     + 'Karakter: ' + k.ad + ' (' + k.rol + ', ' + k.yas + ' yaşında, ' + (k.cinsiyet === 'erkek' ? 'erkek' : 'kadın') + '). Açılış cümlesi: ' + k.acilis + '\n'
     + (digerleri.length ? 'Ortamdaki diğer karakterler: ' + digerleri.join('; ') + '\n' : 'Ortamda başka karakter yok.\n')
     + 'Bu karakterin gizli bilgileri (JSON): ' + JSON.stringify(bilgiler) + '\n' + mevcut + '\n'
-    + 'Görev: Bu karakterin görüşmede kullanacağı metinleri yaz. Söyleyiş istenen her alan için birbirinden farklı en az iki söyleyiş ver. '
+    + 'Görev: Bu karakterin görüşmede kullanacağı metinleri yaz. Söyleyiş istenen her alan için ' + (H.hedef ? '2-3 yeni' : '3') + ' söyleyiş ver. ' + CESITLILIK
     + 'Konular, karakterin rahatça konuşabildiği 3-5 başlıktır ve gizli bilgileri açık etmez: "temkinli" güven düşükken verdiği kısa yanıt, "acik" güven arttığında verdiği daha ayrıntılı yanıttır. '
     + 'Her gizli bilgi için "acilis", karakterin "dayanak" alanında anlatılan durumu açıkça itiraf ettiği cümledir; okuyan kişi neyin saklandığını bu cümleden anlamalıdır. '
     + '"kacamak" güven yetersizken durumu saklayan ya da geçiştiren yanıttır, "ima" güven eşiğe yaklaşınca durumu söylemeden sezdiren üstü kapalı işarettir, "devam" bilgi açıldıktan sonra yeniden sorulunca eklediği yeni bir ayrıntıdır. '
@@ -234,8 +362,8 @@ function istemDiyalog(kid) {
     + '"ornekSorular", öğrencinin o konuya ya da bilgiye ulaşmak için sorabileceği birbirinden farklı ' + (cihazlar().includes('vr') ? '3-4' : '2-3') + ' sorudur. '
     + (digerleri.length ? '"araya", öğrenci diğer karakterle konuşurken bu karakterin söze karıştığı 0-2 durumdur: "tetik" araya girmeye yol açan sözcükler, "soz" araya girerken söylediği, "guven" ve "gerginlik" öğrencinin o sırada konuştuğu karaktere etkisidir (-10 ile 10 arası).'
       : '"araya" boş dizi olmalıdır.')
-    + '\n\nJSON biçimi:\n{"acilis": ["...", "..."], "konular": [{"ad": "...", "anahtar": "4-8 sözcük ya da kök, virgülle", "ornekSorular": ["...", "..."], "temkinli": ["...", "..."], "acik": ["...", "..."]}], '
-    + '"gizliBilgiler": [{"baslik": "verilen başlık, aynen", "ornekSorular": ["...", "..."], "acilis": ["...", "..."], "kacamak": ["...", "..."], "ima": ["..."], "devam": ["..."]}], "araya": [{"tetik": "...", "soz": "...", "guven": 0, "gerginlik": 0}]}';
+    + '\n\nJSON biçimi:\n{"acilis": ["...", "...", "..."], "konular": [{"ad": "...", "anahtar": "4-8 sözcük ya da kök, virgülle", "ornekSorular": ["...", "..."], "temkinli": ["...", "...", "..."], "acik": ["...", "...", "..."]}], '
+    + '"gizliBilgiler": [{"baslik": "verilen başlık, aynen", "ornekSorular": ["...", "..."], "acilis": ["...", "...", "..."], "kacamak": ["...", "...", "..."], "ima": ["...", "..."], "devam": ["...", "..."]}], "araya": [{"tetik": "...", "soz": "...", "guven": 0, "gerginlik": 0}]}';
 }
 function istemDeneme(v) {
   const kars = v.karakterler.filter(c => VS.etmenTuru(c) === 'muhatap').map(c => ({ad: c.ad, rol: c.rol}));
@@ -272,6 +400,24 @@ const NOTR = {tr: 'Merhaba, buyurun.', en: 'Hello, please come in.', es: 'Hola, 
   zh: '您好，请进。', ja: 'こんにちは。どうぞお入りください。', ru: 'Здравствуйте, проходите.', hi: 'नमस्ते, आइए।'};
 /* Karakterin bilgi verdiği alanlar düz cümle olmalıdır; soru biçimindeki satırlar elenir */
 const beyanlar = (x, n = 300, en = 3) => satirlar((Array.isArray(x) ? x : (typeof x === 'string' ? x.split('\n') : [])).filter(y => typeof y === 'string' && !/\?\s*$/.test(y.trim())), n, en);
+/* Birbirine çok benzeyen söyleyişler elenir: aynı cümleyi birkaç sözcüğünü değiştirerek yineleyen satır karaktere yeni bir söyleyiş
+   kazandırmaz. Benzerlik, motorun serbest cümleleri hazır cümlelere benzetirken kullandığı ölçüdür (karakter üçlüleri ve kök örtüşmesi). */
+const BENZER_ESIK = 0.62, VAR_EN = 4, VAR_EN_ZENGIN = 7;
+const vek = y => VS.dil && VS.dil.vektor ? VS.dil.vektor(y, olayDili()) : null;
+function cesitli(l, once = []) {
+  const kalan = [], v = once.map(vek).filter(Boolean), gor = new Set(once.map(normal));
+  for (const y of l) {
+    const x = vek(y), n = normal(y);
+    if (!n || gor.has(n) || (x && v.some(z => VS.dil.cumleBenzerlik(x, z) >= BENZER_ESIK))) continue;
+    kalan.push(y); gor.add(n); if (x) v.push(x);
+  }
+  return kalan;
+}
+/* Diyalogları zenginleştirirken yeni söyleyişler mevcutların yerine geçmez, onlara eklenir */
+const birles = (eski, yeni, en = VAR_EN_ZENGIN) => {
+  const l0 = satirlarL(eski);
+  return l0.concat(cesitli(satirlarL(yeni), l0)).slice(0, Math.max(en, l0.length)).join('\n');
+};
 const sayiAl = (x, a, b, v) => { const n = Number(String(x).replace(',', '.')); return Number.isFinite(n) ? Math.max(a, Math.min(b, n)) : v; };
 const ondalik = x => Math.round(x * 10) / 10;
 const normal = s => (VS.dil && VS.dil.sade ? VS.dil.sade(String(s || '')) : String(s || '').toLocaleLowerCase('tr-TR')).replace(/\s+/g, ' ').trim();
@@ -455,25 +601,30 @@ function diyalogAl(kid, j) {
      sözcüğünü birlikte içeren satırlar elenir (başka karakterin bilgisi de dâhil) */
   const gizliSozcuk = gizliAnahtarlar(onayli(t.bilgiler));
   const sizar = y => sizdiriyor(y, gizliSozcuk);
-  const temiz = (x, n, en) => beyanlar(x, n, en).split('\n').filter(y => y && !sizar(y)).join('\n');
-  const D = {durum: 'hazir', kaynak: kaynak(), acilis: {gid: `d:${kid}:acilis`, durum: 'bekliyor', metin: satirlar(j.acilis).split('\n').filter(y => y && !sizar(y)).join('\n') || (sizar(k.acilis) ? NOTR[olayDili()] : k.acilis)}, konular: [], bilgi: {}, araya: []};
+  const once = H.hedef ? VS.st.vaka.karakterler.find(x => x.id === kid) : null;
+  const sec = (l, en = VAR_EN, eski = '') => cesitli(l, satirlarL(eski)).slice(0, en).join('\n');
+  const temiz = (x, en = VAR_EN, eski = '') => sec(beyanlar(x, 300, 9).split('\n').filter(y => y && !sizar(y)), en, eski);
+  const D = {durum: 'hazir', kaynak: kaynak(), acilis: {gid: `d:${kid}:acilis`, durum: 'bekliyor', metin: sec(satirlar(j.acilis, 300, 9).split('\n').filter(y => y && !sizar(y)), VAR_EN, once ? once.acilis : '') || (H.hedef ? '' : sizar(k.acilis) ? NOTR[olayDili()] : k.acilis)}, konular: [], bilgi: {}, araya: [], tepki: []};
   for (const x of (Array.isArray(j.konular) ? j.konular : []).slice(0, 6)) {
     const ad = metin(x && x.ad, 60);
     if (!ad || D.konular.some(y => normal(y.ad) === normal(ad))) continue;
-    const temkinli = temiz(x.temkinli), acik = temiz(x.acik);
+    const k0 = once && once.konular.find(y => normal(y.ad) === normal(ad));
+    const temkinli = temiz(x.temkinli, VAR_EN, k0 && k0.temkinli), acik = temiz(x.acik, VAR_EN, k0 && k0.acik);
     if (!temkinli && !acik) continue;
-    D.konular.push({gid: `d:${kid}:t${D.konular.length + 1}`, durum: 'bekliyor', ad, anahtar: metin(x.anahtar, 200), ornek: satirlar(x.ornekSorular, 160, 4), temkinli, acik});
+    D.konular.push({gid: `d:${kid}:t${D.konular.length + 1}`, durum: 'bekliyor', ad, anahtar: metin(x.anahtar, 200), ornek: sec(satirlar(x.ornekSorular, 160, 8).split('\n'), 4, k0 && k0.ornek), temkinli, acik});
   }
   const bl = Array.isArray(j.gizliBilgiler) ? j.gizliBilgiler.filter(x => x && typeof x === 'object') : [];
   onayli(t.bilgiler).filter(b => b.kim === kid).forEach((b, i) => {
     const x = bl.find(y => normal(metin(y.baslik)) === normal(b.baslik)) || bl[i];
-    if (!x) { D.bilgi[b.gid] = varsayilanSatir(kid, b, genc); return; }
+    const b0 = once && once.bilgiler.find(y => y.id === b.gid);
+    if (!x) { if (!b0) D.bilgi[b.gid] = varsayilanSatir(kid, b, genc); return; }
     const v0 = varsayilanSatir(kid, b, genc);
     /* Açılış cümleleri bilgiyi açmalıdır: düz cümle olmalı ve bilginin anahtar sözcüklerinden en az birini içermelidir */
     const anahtar = VS.anahtarlar(b.anahtar + ', ' + b.baslik);
-    const acan = beyanlar(x.acilis).split('\n').filter(y => y && VS.eslestir(VS.kelimeler(y), anahtar).n > 0).join('\n');
-    D.bilgi[b.gid] = {gid: v0.gid, bid: b.gid, durum: 'bekliyor', acilis: acan || v0.acilis, kacamak: beyanlar(x.kacamak).split('\n').filter(y => y && !SIZINTI.test(y.toLocaleLowerCase('tr-TR'))).join('\n') || v0.kacamak, ima: beyanlar(x.ima, 300, 2).split('\n').filter(y => y && !SIZINTI.test(y.toLocaleLowerCase('tr-TR'))).join('\n'), devam: beyanlar(x.devam, 300, 2), ornek: satirlar(x.ornekSorular, 160, 4),
-      uyari: acan ? '' : 'Dil modelinin yazdığı açılış cümleleri bilgiyi açmadığı için hazır söyleyiş kullanılmıştır. Onaylamadan önce bu cümleyi senaryoya göre düzenleyiniz.'};
+    const acan = sec(beyanlar(x.acilis, 300, 9).split('\n').filter(y => y && VS.eslestir(VS.kelimeler(y), anahtar).n > 0), VAR_EN, b0 && b0.acilis);
+    const sizmaz = (l, en, eski) => sec(beyanlar(l, 300, 9).split('\n').filter(y => y && !SIZINTI.test(y.toLocaleLowerCase('tr-TR'))), en, eski);
+    D.bilgi[b.gid] = {gid: v0.gid, bid: b.gid, durum: 'bekliyor', acilis: acan || (b0 ? '' : v0.acilis), kacamak: sizmaz(x.kacamak, VAR_EN, b0 && b0.kacamak) || (b0 ? '' : v0.kacamak), ima: sizmaz(x.ima, 3, b0 && b0.ima), devam: sec(beyanlar(x.devam, 300, 6).split('\n'), 3, b0 && b0.devam), ornek: sec(satirlar(x.ornekSorular, 160, 8).split('\n'), 4, b0 && b0.ornek),
+      uyari: acan || b0 ? '' : 'Dil modelinin yazdığı açılış cümleleri bilgiyi açmadığı için hazır söyleyiş kullanılmıştır. Onaylamadan önce bu cümleyi senaryoya göre düzenleyiniz.'};
   });
   if (t.karakterler.filter(x => x.gid !== kid && x.durum !== 'red').length) {
     for (const x of (Array.isArray(j.araya) ? j.araya : []).slice(0, 3)) {
@@ -508,6 +659,7 @@ function bul(gid) {
   if (!D) return null;
   if (m[2] === 'acilis') return {o: D.acilis, tur: 'acilis', kid: m[1]};
   if (m[2].startsWith('b:')) { const o = D.bilgi[m[2].slice(2)]; return o ? {o, tur: 'satir', kid: m[1]} : null; }
+  if (m[2].startsWith('r:')) { const o = (D.tepki || []).find(x => x.gid === gid); return o ? {o, tur: 'tepki', kid: m[1]} : null; }
   x = D.konular.find(k => k.gid === gid);
   if (x) return {o: x, tur: 'konu', kid: m[1]};
   x = D.araya.find(k => k.gid === gid);
@@ -517,7 +669,9 @@ const diyalogOgeleri = kid => {
   const D = H.d[kid];
   if (!D || D.durum !== 'hazir') return [];
   const bids = new Set(onayli(H.t.bilgiler).filter(b => b.kim === kid).map(b => b.gid));
-  return [D.acilis, ...D.konular, ...Object.values(D.bilgi).filter(x => bids.has(x.bid)), ...D.araya];
+  /* Zenginleştirmede yeni söyleyiş önerilmeyen açılış ve gizli bilgi öğeleri onaya sunulmaz */
+  const dolu = o => !H.hedef || (o.s ? Object.values(o.s).some(x => String(x || '').trim()) : ['metin', 'acilis', 'kacamak', 'ima', 'devam', 'ornek', 'temkinli', 'acik', 'soz'].some(a => String(o[a] || '').trim()));
+  return [D.acilis, ...D.konular, ...Object.values(D.bilgi).filter(x => bids.has(x.bid)), ...D.araya, ...(D.tepki || [])].filter(dolu);
 };
 const taslakOgeleri = () => H.t ? [H.t.meta, ...H.t.karakterler.filter(k => k.durum !== 'baglam'), ...H.t.bilgiler] : [];
 const say = l => ({onay: l.filter(x => x.durum === 'onay').length, red: l.filter(x => x.durum === 'red').length, bekliyor: l.filter(x => !x.durum || x.durum === 'bekliyor').length, duzen: l.filter(x => x.durum === 'onay' && x.duz).length});
@@ -534,18 +688,37 @@ function kayitBilgisi() {
 /* ---------- Olaya dönüştürme ---------- */
 function diyalogUygula(c, D, hepsi) {
   const al = o => o && (hepsi || o.durum === 'onay');
-  if (al(D.acilis) && String(D.acilis.metin || '').trim()) c.acilis = D.acilis.metin;
+  /* Diyaloglar zenginleştirilirken onaylanan söyleyişler mevcutların yerine geçmez, onlara eklenir */
+  const ekle = !!H.hedef, yaz = (eski, yeni) => ekle ? birles(eski, yeni) : yeni;
+  if (al(D.acilis) && String(D.acilis.metin || '').trim()) c.acilis = yaz(c.acilis, D.acilis.metin);
   for (const x of D.konular.filter(al)) {
-    const yeni = {ad: x.ad, anahtar: x.anahtar, ornek: x.ornek, temkinli: x.temkinli, acik: x.acik};
     const var0 = c.konular.find(y => normal(y.ad) === normal(x.ad));
+    if (var0 && ekle) {
+      for (const a of ['temkinli', 'acik']) if (String(x[a] || '').trim()) var0[a] = birles(var0[a], x[a]);
+      if (String(x.ornek || '').trim()) var0.ornek = birles(var0.ornek, x.ornek, 6);
+      var0.anahtar = [...new Set(String(var0.anahtar || '').split(',').concat(String(x.anahtar || '').split(',')).map(y => y.trim()).filter(Boolean))].join(', ');
+      continue;
+    }
+    const yeni = {ad: x.ad, anahtar: x.anahtar, ornek: x.ornek, temkinli: x.temkinli, acik: x.acik};
     if (var0) Object.assign(var0, yeni); else c.konular.push(Object.assign({id: VS.yeniId('t')}, yeni));
   }
   for (const b of c.bilgiler) {
     const x = D.bilgi[b._gid || b.id];
     if (!al(x)) continue;
-    for (const a of ['acilis', 'kacamak', 'ima', 'devam', 'ornek']) if (String(x[a] || '').trim()) b[a] = x[a];
+    for (const a of ['acilis', 'kacamak', 'ima', 'devam', 'ornek']) if (String(x[a] || '').trim()) b[a] = yaz(b[a], x[a]);
   }
   for (const x of D.araya.filter(al)) c.araya.push({id: VS.yeniId('a'), anahtar: x.anahtar, soz: x.soz, etki: {guven: x.guven, gerginlik: x.gerginlik}});
+  /* Karaktere özgü iletişim tepkileri motorda genel tepki bankasının önüne geçer. Sık yinelenen türlerde (selamlaşma, gizlilik, izin ve
+     kapanış dışındakiler) genel bankanın satırları da sona eklenir; dil modeli tek bir söyleyiş yazdığında karakter aynı cümleyi yinelemez. */
+  const dil = (VS.BANKALAR && VS.BANKALAR[olayDili()]) || VS.BANKA, us = c.uslup === 'genc' ? 'genc' : 'yetiskin';
+  const genel = a => { const b = dil[a] || VS.BANKA[a]; return (Array.isArray(b) ? b : (b && (b[us] || b.yetiskin)) || []).join('\n'); };
+  for (const x of (D.tepki || []).filter(al)) {
+    for (const [a, l] of Object.entries(x.s || {})) {
+      if (!String(l || '').trim()) continue;
+      const kt = c.tepkiler = c.tepkiler || {};
+      kt[a] = kt[a] ? birles(tepkiMetni(kt[a]), l, 6) : ['selam', 'gizlilik', 'izin', 'kapanis'].includes(a) ? l : birles(l, genel(a), 6);
+    }
+  }
   for (const b of c.bilgiler) {
     if (!String(b.acilis || '').trim()) b.acilis = 'Aslında bununla ilgili size söylemediğim bir şey var.';
     if (!String(b.kacamak || '').trim()) b.kacamak = c.uslup === 'genc' ? 'Bilmem... Bir şey yok.' : 'Bu konuda söylenecek pek bir şey yok.';
@@ -717,9 +890,21 @@ async function diyalogOlustur(kidler, yeni) {
       calisma.alt = (kidler.length > 1 ? (i + 1) + '/' + kidler.length + ': ' : '') + kar.ad;
       calisma.uz = 0;
       ilerlemeGoster();
-      H.d[kid] = k === 'kural' ? diyalogKural(kid) : diyalogAl(kid, await modelSor(istemDiyalog(kid), {tier: 'default', yeni, enCok: 2600}));
+      H.d[kid] = k === 'kural' ? diyalogKural(kid) : diyalogAl(kid, await modelSor(istemDiyalog(kid), {tier: 'default', yeni, enCok: 3200}));
       kullanilanEkle(k);
       kaydet();
+      /* Karaktere özgü tepkiler ayrı bir istekle yazılır; bu istek başarısız olursa diyaloglar korunur ve genel tepkiler kullanılır */
+      if (k !== 'kural') {
+        calisma.alt = (kidler.length > 1 ? (i + 1) + '/' + kidler.length + ': ' : '') + VS.t('{ad}, iletişim tepkileri', {ad: kar.ad});
+        calisma.uz = 0;
+        ilerlemeGoster();
+        try { H.d[kid].tepki = tepkiAl(kid, await modelSor(istemTepki(kid), {tier: 'default', yeni, enCok: 2200})); delete H.d[kid].tepkiHata; }
+        catch (e) {
+          if ((calisma && calisma.iptal && calisma.iptal.signal.aborted) || (e && e.name === 'AbortError')) throw e;
+          H.d[kid].tepki = []; H.d[kid].tepkiHata = true;
+        }
+        kaydet();
+      }
     }
   });
   if (ok) VS.tost('Diyaloglar hazır. Söyleyişleri gözden geçirip onaylayınız.');
@@ -871,6 +1056,12 @@ const TUR = {
     form: o => girU('Bilgiyi açtığı cümle', 'acilis', o.acilis, 3, VAR_NOT) + girU('Güven yetersizken kaçamak yanıtı', 'kacamak', o.kacamak, 2, VAR_NOT) + girU('İma', 'ima', o.ima, 2)
       + girU('Yeniden sorulunca eklediği', 'devam', o.devam, 2) + girU('Örnek sorular', 'ornek', o.ornek, 2, 'Her satıra bir soru yazınız.')
   },
+  tepki: {
+    baslik: o => (TEPKI_GRUP.find(g => g[0] === o.grup) || [0, 'İletişim tepkileri'])[1], alt: () => 'Karaktere özgü tepkiler',
+    gor: o => '<p class="not" style="margin:0 0 8px">Her satır karakterin öğrenciye verdiği yanıttır. Öğrencinin ağzından yazılmış bir satır görürseniz düzenleyiniz ya da siliniz.</p>'
+      + (Object.entries(o.s || {}).map(([a, l]) => gorV(TEPKI_AD[a] || a, l)).join('') || '<p class="not" style="margin:0">Bu grupta tepki yazılmadı.</p>'),
+    form: o => (TEPKI_GRUP.find(g => g[0] === o.grup) || [0, 0, []])[2].map(a => girU(TEPKI_AD[a], 's.' + a, (o.s || {})[a] || '', 2)).join('') + `<small class="varyant-not">${esc(VAR_NOT)}</small>`
+  },
   araya: {
     baslik: () => 'Araya girme', alt: o => 'Tetikleyen sözcükler: ' + o.anahtar,
     gor: o => gorV('Araya girerken söylediği', o.soz) + `<div class="oge-izgara">${gorA('Güvene etkisi', isaretli(o.guven))}${gorA('Gerginliğe etkisi', isaretli(o.gerginlik))}</div>`,
@@ -913,6 +1104,7 @@ function formOku(gid, onayla = true) {
     if (a === 'yas') deger = Math.round(Math.max(3, Math.min(100, deger || 30)));
     if (a === 'sureDk') deger = Math.round(Math.max(3, Math.min(120, deger || 15)));
     if (typeof deger === 'string') deger = (r.tur === 'meta' || r.tur === 'kar' || r.tur === 'bilgi') && !['bek', 'kac', 'ser', 'ipuclari'].includes(a) ? deger.trim() : deger.split('\n').map(x => x.trim()).filter(Boolean).join('\n');
+    if (a.startsWith('s.')) { o.s = o.s || {}; if (deger) o.s[a.slice(2)] = deger; else delete o.s[a.slice(2)]; continue; }
     if (a.startsWith('ipucu.')) {
       const alt = a.slice(6);
       if (alt === 'nesne') { if (deger === 'yok') o.ipucu = null; else o.ipucu = Object.assign({baslik: VS.KATALOG[deger].ad, aciklama: ''}, o.ipucu || {}, {nesne: deger}); }
@@ -1034,7 +1226,7 @@ function adim3() {
     const D = H.d[kr.gid], ogeler = diyalogOgeleri(kr.gid), s = say(ogeler);
     bekleyen += s.bekliyor;
     const dug = D ? `${s.bekliyor ? `<button type="button" class="d kucuk" data-hz="tumu" data-grup="d:${esc(kr.gid)}">Tümünü onayla</button>` : ''}<button type="button" class="d kucuk" data-hz="diyalog" data-k="${esc(kr.gid)}" data-yeni="1">Yeniden oluştur</button>` : '';
-    const ic = D ? [D.acilis.gid, ...D.konular.map(x => x.gid), ...ogeler.filter(x => x.bid).map(x => x.gid), ...D.araya.map(x => x.gid)].map(kart).join('')
+    const ic = D ? ogeler.map(x => x.gid).map(kart).join('') + (D.tepkiHata ? `<p class="not">${esc(VS.t('Karaktere özgü tepkiler yazılamadı; karakter öğrencinin davranışlarına genel tepkilerle yanıt verecektir. Diyalogları yeniden oluşturarak yeniden deneyebilirsiniz.'))}</p>` : '')
       : `<div class="kart bos-kart"><p class="not" style="margin:0">${H.hedef ? 'Dil modeli bu karakter için yeni konular ve söyleyiş seçenekleri önerecektir.' : 'Bu karakterin diyalogları henüz oluşturulmadı. Oluşturulmazsa karakter, ortama uygun hazır kalıplarla konuşur.'}</p><button type="button" class="d koyu" data-hz="diyalog" data-k="${esc(kr.gid)}">${IK_YZ}Diyalogları oluştur</button></div>`;
     return `<section class="hz-bolum" id="hz-${esc(kr.gid)}"><header><h2>${esc(kr.ad)}<small>${esc(kr.rol)}</small></h2><div class="dugme-sira" style="margin:0">${dug}</div></header>${ic}</section>`;
   }).join('');

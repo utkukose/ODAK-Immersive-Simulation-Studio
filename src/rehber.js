@@ -104,7 +104,7 @@ const R = {
     ['', T('Olayın oynanması'), T('Oyna görünümü olayı öğrencinin göreceği biçimde açar. Ortamda dolaşarak ipuçlarını inceler, karakterlerle görüşür ve görevleri tamamlarsınız.')],
     ['#sahne', T('Ortamda dolaşma'), T('Masaüstünde W, A, S ve D tuşlarıyla yürüyünüz ve fareyi sürükleyerek bakınız. Telefonda ve tablette sol alttaki çubuğu kullanınız. Bir karakterle konuşmak ya da bir nesneyi incelemek için E tuşuna basınız ya da üzerine tıklayınız.')],
     ['#hud-ust', T('Üst bilgi'), T('Üst bölümde olayın adı, rolünüz, incelenen ipucu ve geçen süre yer alır. Tam ekran düğmesi görünümü genişletir.')],
-    ['#sohbet', T('Görüşme paneli'), T('Bir karaktere yaklaştığınızda görüşme paneli açılır. Yazarak, mikrofonla ya da hazır cümleleri seçerek konuşabilirsiniz. Güven ve gerginlik göstergeleri karakterin size ne ölçüde açıldığını gösterir.')],
+    ['#sohbet', T('Görüşme paneli'), T('Bir karaktere yaklaştığınızda görüşme paneli açılır. Yazarak, mikrofonla ya da hazır cümleleri seçerek konuşabilirsiniz. Öneri iste düğmesi önce bir strateji ipucu, ardından örnek cümleler getirir; zorlandığınızda bu destek kendiliğinden de belirir. Güven ve gerginlik göstergeleri karakterin size ne ölçüde açıldığını gösterir.')],
     ['#canta, #gorev-hud', T('Çanta ve görevler'), T('İncelediğiniz nesneler çantaya girer. Çantadaki bir nesneyi görüşme sırasında bir karaktere gösterebilirsiniz. Görevler listesi tamamlanması beklenen işleri gösterir.')],
     ['#b-bitir', T('Görüşmenin bitirilmesi'), T('Görüşmeyi bitir düğmesi oturumu kapatır ve rapor görünümüne geçer.')],
     ['#b-geri-oyun', T('Tasarıma dönüş'), T('Bu düğme denemeyi bırakıp Tasarla görünümüne döner.'), ogretim]

@@ -427,8 +427,11 @@ const HAZIR_ESIK = {dusuk: 0.34, yuksek: 0.5, olumsuz: 0.55};
 const HAZIR_KOD = new Set(['selam', 'izin', 'gizlilik', 'acik_soru', 'empati', 'onay', 'ozet', 'kapanis']);
 const KOTU_KOD = new Set(['yargi', 'suclayici_soru', 'erken_tavsiye']);
 class Motor {
-  constructor(s) {
+  constructor(s, o = {}) {
     this.s = s;
+    /* Canlı oturumda her söyleyiş dizisi rastgele bir sıradan başlar; aynı olay yeniden oynandığında karakter aynı cümlelerle açmaz.
+       Prova, sentetik sınıf ve sınamalarda sıra sabittir (ilk söyleyiş), sonuçlar yinelenebilir kalır. */
+    this.karistir = o.karistir ? (typeof o.karistir === 'function' ? o.karistir : Math.random) : null;
     /* Poliklinik ve görüşme odasında karakterler konuktur, öğrenci ev sahibidir */
     this.konuk = ['poliklinik', 'gorusme'].includes((s.meta && s.meta.ortam) || '');
     this.t0 = Date.now();
@@ -550,7 +553,7 @@ class Motor {
     if (l.length <= 1) return l[0] || '';
     const s = this._sec || (this._sec = {});
     const k = anahtar || l[0];
-    const i = s[k] === undefined ? 0 : (s[k] + 1) % l.length;
+    const i = s[k] === undefined ? this.ilkSira(l.length) : (s[k] + 1) % l.length;
     s[k] = i;
     return l[i];
   }
@@ -561,7 +564,7 @@ class Motor {
       const o = kt[kat] !== undefined ? kt[kat] : kt[kat === 'selam_konuk' ? 'selam' : kat.replace(/_\d$/, '')];
       const l = (Array.isArray(o) ? o : String(o || '').split('\n')).map(x => String(x).trim()).filter(Boolean);
       if (l.length) {
-        const anahtar = id + ':' + kat, i = this.say[anahtar] || 0;
+        const anahtar = id + ':' + kat, i = this.say[anahtar] ?? this.ilkSira(l.length);
         this.say[anahtar] = i + 1;
         return l[i % l.length];
       }
@@ -571,10 +574,11 @@ class Motor {
     if (!b) return '';
     const arr = Array.isArray(b) ? b : (b[this.uslup(id)] || b.yetiskin);
     const anahtar = id + ':' + kat;
-    const i = this.say[anahtar] || 0;
+    const i = this.say[anahtar] ?? this.ilkSira(arr.length);
     this.say[anahtar] = i + 1;
     return arr[i % arr.length];
   }
+  ilkSira(n) { return this.karistir && n > 1 ? Math.floor(this.karistir() * n) % n : 0; }
   bant(id) {
     const D = this.d[id];
     if (D.gerginlik >= 65 || D.guven < 35) return 0;

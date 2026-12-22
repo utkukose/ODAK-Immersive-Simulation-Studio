@@ -448,8 +448,10 @@ function vakaPaneli() {
     <p class="not">Olayda bulunmayan bileşenler toplam puana girmez. Rehberden alınan ipuçlarının kesintisi toplamdan düşülür.</p>` : ''}
     ${platformAyar(m)}
     <div class="baslik">Görüşme sırasında</div>
-    ${A.kutu('Güven ve gerginlik göstergelerini göster', 'meta.gostergeler', m.gostergeler)}${A.kutu('Hazır cümle önerilerini göster', 'meta.oneriler', m.oneriler)}
-    <p class="not">Göstergeler kapalıyken öğrenci karakterin durumunu yalnızca beden dili satırlarından anlar. Hazır cümle önerileri sanal gerçeklik gözlüğünde her zaman açıktır.</p>
+    ${A.kutu('Güven ve gerginlik göstergelerini göster', 'meta.gostergeler', m.gostergeler)}
+    ${A.sec('Hazır cümle desteği', 'meta.oneriKademe', m.oneriKademe === 'acik' ? 'acik' : 'kademeli', [['kademeli', 'Öğrenci zorlandıkça kademeli olarak'], ['acik', 'Görüşme boyunca bütünüyle']])}
+    <p class="not">Göstergeler kapalıyken öğrenci karakterin durumunu yalnızca beden dili satırlarından anlar.</p>
+    <p class="not">Kademeli destekte öğrenci önce kendi cümlesini kurar. Zorlandığında sırasıyla bir strateji ipucu, iki örnek cümle ve bütün öneriler görünür; öğrenci kendi cümleleriyle ilerledikçe destek geri çekilir. Bu ayar, yazarak ve hazır cümlelerle birlikte konuşulan cihazlarda geçerlidir. Yalnızca hazır cümlelerle konuşulan cihazlarda (ör. sanal gerçeklik gözlüğü) öneriler her zaman bütünüyle gösterilir.</p>
     <details class="kart" data-ac="motor"${acikBolum.has('motor') ? ' open' : ''}><summary>Yapay zekâ motoru nasıl çalışır?</summary>
     <p class="not">Motor dil modeli kullanmaz ve cihazda çalışır. Öğrencinin her ifadesi önce davranış kodlarına ayrılır: açık ya da kapalı soru, empati ve yansıtma, yargı, erken tavsiye, gizlilik güvencesi, teknik terim gibi. Her kodun karakterin güven ve gerginlik düzeyine belirli bir etkisi vardır ve bu etki karakterin kişilik çarpanlarıyla ölçeklenir. Ardından ifade, karakterin konuları ve gizli bilgileriyle anahtar sözcük kökleri üzerinden eşleştirilir. Gizli bilgi, yalnızca güven eşiğe ulaştığında açılır. Aksi durumda karakter kaçamak yanıt verir. Bu yapı her yanıtın gerekçesini açıklanabilir kılar ve raporda tur tur gösterilir.</p></details>`;
 }

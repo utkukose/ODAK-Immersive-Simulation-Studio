@@ -30,13 +30,14 @@ function hedefGecmis(y) {
 }
 function yeniOturum() {
   O.vaka = JSON.parse(JSON.stringify(VS.st.vaka));
-  O.motor = new VS.Motor(O.vaka);
+  O.motor = new VS.Motor(O.vaka, {karistir: true});
   O.motor.deneme = denemeSayisi();
   O.akis = new VS.akis.Calistirici(O.vaka, O.motor, uygulayici());
   O.secili = null; O.sonuc = '';
   O.canta = [];
   O.surum = VS.st.vaka.zaman;
   O.aktif = null; O.basladi = false; O.bitti = false; O.tanisilan = new Set(); O.mesgul = false; O.destekGosterildi = false; sureUyari = false;
+  O.iskele = null; clearTimeout(bekleId);
   $('#s-akis').innerHTML = '';
   $('#sohbet').hidden = true;
   cantaCiz(); $('#bildirim').hidden = true; $('#altyazi').hidden = true;
@@ -225,7 +226,7 @@ W.vrSecim = (i, metin) => {
   if (!s) return;
   const kul = O.motor._kullanilan = O.motor._kullanilan || {};
   (kul[O.aktif] = kul[O.aktif] || new Set()).add(s.metin);
-  gonder(s.metin, s.ek, s.niyet);
+  gonder(s.metin, s.ek, s.niyet, true);
 };
 W.vrBitti = () => { O.vrMod = null; };
 
@@ -356,7 +357,7 @@ function konus(id) {
       vrYenile(satir.length ? satir[satir.length - 1].metin : '');
       /* Karşılama sürerken seçilen ya da yazılan cümle karşılama bitince gönderilir */
       const sonraki = O.sira && O.sira.shift();
-      if (sonraki && sonraki[2] === O.aktif && !O.bitti) gonder(sonraki[0], sonraki[1], sonraki[3]);
+      if (sonraki && sonraki[2] === O.aktif && !O.bitti) gonder(sonraki[0], sonraki[1], sonraki[3], sonraki[4]);
       else { if (O.sira) O.sira.length = 0; if (O.aktif === id) oneriCiz(); }
     })();
   } else {
@@ -456,12 +457,12 @@ async function satirGoster(s, gecikme) {
     if (O.ses) seslendir(s.metin, c);
   }
 }
-async function gonder(metin, ek = '', niyet = null) {
+async function gonder(metin, ek = '', niyet = null, oneri = false) {
   metin = String(metin || '').trim();
   if (!metin || !O.aktif || O.bitti) return;
   if (O.mesgul) {
     /* Karakter yanıt verirken yazılan cümle sıraya alınır ve yanıt bitince gönderilir */
-    (O.sira = O.sira || []).push([metin, ek, O.aktif, niyet]);
+    (O.sira = O.sira || []).push([metin, ek, O.aktif, niyet, oneri]);
     const g0 = $('#s-girdi'); g0.value = ''; boyutla();
     return;
   }
@@ -473,11 +474,13 @@ async function gonder(metin, ek = '', niyet = null) {
   destekKontrol(metin);
   O.mesgul = true;
   const id = O.aktif;
-  const once = acikBilgiler();
+  const once = acikBilgiler(), konuOnce = Object.keys((O.motor.d[id] || {}).konuVer || {}).length;
   const r = O.motor.isle(id, ek ? metin + ' ' + ek : metin, niyet);
   r.metin = metin;
+  if (oneri) r.oneri = true;
   /* Yazılan cümle bir hazır cümleye benzetildiyse o cümle de söylenmiş sayılır ve öneri listesinden çıkar */
   if (r.benzer && r.benzer.metin) { const kul = O.motor._kullanilan = O.motor._kullanilan || {}; (kul[id] = kul[id] || new Set()).add(r.benzer.metin); }
+  iskeleIsle(id, r, oneri, Object.keys((O.motor.d[id] || {}).konuVer || {}).length > konuOnce);
   for (const s of r.satirlar) await satirGoster(s, 450);
   O.vaka.karakterler.forEach(k => ruhGuncelle(k.id));
   O.motor.degisenAl();
@@ -492,11 +495,11 @@ async function gonder(metin, ek = '', niyet = null) {
   oneriCiz();
   vrYenile(r.satirlar.filter(s => s.tur !== 'beden').map(s => s.metin).join(' '));
   const sonraki = O.sira && O.sira.shift();
-  if (sonraki && sonraki[2] === O.aktif && !O.bitti) gonder(sonraki[0], sonraki[1], sonraki[3]);
+  if (sonraki && sonraki[2] === O.aktif && !O.bitti) gonder(sonraki[0], sonraki[1], sonraki[3], sonraki[4]);
   else if (O.sira) O.sira.length = 0;
 }
 function boyutla() { const g = $('#s-girdi'); g.style.height = 'auto'; g.style.height = Math.min(132, g.scrollHeight + 2) + 'px'; }
-$('#s-girdi').addEventListener('input', boyutla);
+$('#s-girdi').addEventListener('input', () => { boyutla(); bekleKur(); });
 $('#s-girdi').addEventListener('keydown', e => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); gonder($('#s-girdi').value); }
   if (e.key === 'Escape') { e.preventDefault(); sohbetKapat(); }
@@ -504,6 +507,7 @@ $('#s-girdi').addEventListener('keydown', e => {
 $('#s-form').addEventListener('submit', e => { e.preventDefault(); gonder($('#s-girdi').value); });
 function sohbetKapat() {
   if (O.aktif) W.birak(O.aktif);
+  clearTimeout(bekleId);
   O.aktif = null; W.odak = null;
   $('#sohbet').hidden = true;
   const c = $('#sahne canvas'); if (c) c.focus({preventScroll: true});
@@ -536,7 +540,7 @@ function ozelOneriler(c, D) {
     if (s.konu && konusuldu(s.konu)) continue;
     /* Gizli ek, ipucuna yapılan atfın tanınması içindir; hedeflenen bilgi ya da konu, cümlenin amacı (niyet) ile iletilir */
     const ek = s.ek !== undefined ? String(s.ek) : (n && n.ipucu ? ilk(n.ipucu.anahtar) : '');
-    const o = {metin, ek, niyet: VS.cumleNiyeti(s), olumsuz: !!s.olumsuz, kapanis: !!s.kapanis || s.tur === 'kapanis'};
+    const o = {metin, ek, niyet: VS.cumleNiyeti(s), olumsuz: !!s.olumsuz, kapanis: !!s.kapanis || s.tur === 'kapanis', tur: s.tur || (s.bilgi ? 'bilgi' : s.konu ? 'konu' : ''), ipucu: !!s.ipucu};
     (o.olumsuz ? neg : o.kapanis ? kap : (s.tur === 'selam' || s.ipucu || sonra.length) ? ust : orta).push(o);
   }
   return [...ust, ...orta].slice(0, 7).concat(neg.slice(0, 2), kap.slice(0, 1));
@@ -550,17 +554,17 @@ function oneriler(id) {
   const l = [];
   /* Öğrenci kendisi olarak katılıyorsa (danışmanlık, oryantasyon) öğrencinin bakışından cümleler */
   if (O.vaka.meta.konum === 'kendisi') {
-    if (!D.selam) l.push({metin: t('Merhaba, size bir konuda danışmak istiyorum.')});
-    for (const k of c.konular.slice(0, 3)) l.push({metin: t('{ad} hakkında bilgi verebilir misiniz?', {ad: icinde(k.ad)}), ek: ilk(k.anahtar)});
-    for (const b of c.bilgiler.filter(x => !D.acilan[x.id]).slice(0, 2)) l.push({metin: t('Bilmem gereken başka bir şey var mı?'), ek: ilk(b.anahtar)});
-    l.push({metin: t('Bunu biraz daha açıklar mısınız?')});
-    l.push({metin: t('Teşekkür ederim, çok yardımcı oldunuz. İyi günler.')});
+    if (!D.selam) l.push({metin: t('Merhaba, size bir konuda danışmak istiyorum.'), tur: 'selam'});
+    for (const k of c.konular.slice(0, 3)) l.push({metin: t('{ad} hakkında bilgi verebilir misiniz?', {ad: icinde(k.ad)}), ek: ilk(k.anahtar), tur: 'konu'});
+    for (const b of c.bilgiler.filter(x => !D.acilan[x.id]).slice(0, 2)) l.push({metin: t('Bilmem gereken başka bir şey var mı?'), ek: ilk(b.anahtar), tur: 'bilgi'});
+    l.push({metin: t('Bunu biraz daha açıklar mısınız?'), tur: 'acik'});
+    l.push({metin: t('Teşekkür ederim, çok yardımcı oldunuz. İyi günler.'), kapanis: true});
     return l.filter((x, i, a) => a.findIndex(y => y.metin === x.metin) === i);
   }
-  if (!D.selam) l.push({metin: t('Merhaba, ben {rol}. Biraz konuşabilir miyiz?', {rol})});
-  l.push({metin: t('Burada konuştuklarımız aramızda kalacak.')});
-  l.push({metin: f('Son zamanlarda neler oluyor, biraz anlatır mısın?', 'Son zamanlarda neler oluyor, biraz anlatır mısınız?')});
-  for (const k of c.konular.slice(0, 2)) l.push({metin: t(sen ? '{ad} hakkında biraz anlatır mısın?' : '{ad} hakkında biraz anlatır mısınız?', {ad: d === 'tr' ? k.ad : icinde(k.ad)}), ek: ilk(k.anahtar)});
+  if (!D.selam) l.push({metin: t('Merhaba, ben {rol}. Biraz konuşabilir miyiz?', {rol}), tur: 'selam'});
+  l.push({metin: t('Burada konuştuklarımız aramızda kalacak.'), tur: 'gizlilik'});
+  l.push({metin: f('Son zamanlarda neler oluyor, biraz anlatır mısın?', 'Son zamanlarda neler oluyor, biraz anlatır mısınız?'), tur: 'acik'});
+  for (const k of c.konular.slice(0, 2)) l.push({metin: t(sen ? '{ad} hakkında biraz anlatır mısın?' : '{ad} hakkında biraz anlatır mısınız?', {ad: d === 'tr' ? k.ad : icinde(k.ad)}), ek: ilk(k.anahtar), tur: 'konu'});
   for (const nid of Object.keys(O.motor.ipucu)) {
     const n = nesne(nid);
     if (!n || !n.ipucu) continue;
@@ -568,16 +572,112 @@ function oneriler(id) {
     if (!b) continue;
     const ad = n.ipucu.baslik ? (d === 'tr' ? n.ipucu.baslik : icinde(n.ipucu.baslik)) : '';
     const metin = ad ? t(sen ? '{ad} dikkatimi çekti. Bunu biraz anlatır mısın?' : '{ad} dikkatimi çekti. Bunu biraz anlatır mısınız?', {ad}) : t(sen ? 'Bu dikkatimi çekti. Bunu biraz anlatır mısın?' : 'Bu dikkatimi çekti. Bunu biraz anlatır mısınız?');
-    l.push({metin, ek: ilk(n.ipucu.anahtar) + ' ' + ilk(b.anahtar), olumsuz: false});
+    l.push({metin, ek: ilk(n.ipucu.anahtar) + ' ' + ilk(b.anahtar), olumsuz: false, tur: 'bilgi', ipucu: true});
     if (l.length > 6) break;
   }
-  l.push({metin: f('Anladığım kadarıyla bu durum seni epey zorluyor.', 'Anladığım kadarıyla bu durum sizi epey zorluyor.')});
+  l.push({metin: f('Anladığım kadarıyla bu durum seni epey zorluyor.', 'Anladığım kadarıyla bu durum sizi epey zorluyor.'), tur: 'empati'});
   l.push({metin: f('Neden bunu daha önce söylemedin?', 'Neden bunu daha önce söylemediniz?'), olumsuz: true});
   l.push({metin: f('Hemen bir çözüm bulmalısın.', 'Hemen bir çözüm bulmalısınız.'), olumsuz: true});
   l.push({metin: f('Paylaştığın için teşekkür ederim, görüşmek üzere.', 'Paylaştığınız için teşekkür ederim, görüşmek üzere.'), kapanis: true});
   return l;
 }
 const oneriAcik = () => O.konusma ? O.konusma !== 'yazi' : !!O.vaka.meta.oneriler;
+
+/* ---------- Kademeli öneri desteği ----------
+   Öğrenci hem yazarak hem hazır cümlelerle konuşabiliyorsa öneriler baştan bütünüyle gösterilmez. Destek, koşullu öğretim
+   kuralına göre ayarlanır: öğrenci zorlandığında bir kademe artar, kendi cümleleriyle ilerlediğinde bir kademe azalır
+   (Wood, Wood ve Middleton 1978; koşulluluk ve desteğin azaltılması: van de Pol, Volman ve Beishuizen 2010; Collins, Brown ve
+   Holum 1991). Kademeler: 0 yalnızca "Öneri iste" düğmesi, 1 konuşmanın durumuna göre seçilen strateji ipucu, 2 ipucuna uygun
+   iki örnek cümle, 3 bütün öneriler. */
+const kademeli = () => O.konusma === 'ikisi' && (O.vaka.meta.oneriKademe || 'kademeli') !== 'acik' && !(O.vrAktif && O.vrAktif());
+let bekleId = 0;
+const iskeleDurumu = () => O.iskele || (O.iskele = {kademe: 0, zor: 0, iyi: 0, durgun: 0, enCok: 0, istek: 0, secilen: 0, yazilan: 0, gecmis: [], son: null});
+function kademeAyarla(k, neden) {
+  const S = iskeleDurumu(), y = Math.max(0, Math.min(3, k));
+  S.zor = 0; S.iyi = 0;
+  if (y === S.kademe) return;
+  S.kademe = y; S.enCok = Math.max(S.enCok, y);
+  if (S.gecmis.length < 80) S.gecmis.push({saniye: O.basladi ? Math.round((Date.now() - O.baslaZaman) / 1000) : 0, kademe: y, neden});
+}
+/* Her turdan sonra zorlanma ve ilerleme işaretleri toplanır. Önerilen cümleyle sağlanan ilerleme desteği azaltmaz. */
+function iskeleIsle(id, r, oneri, yeniKonu) {
+  const S = iskeleDurumu();
+  if (oneri) S.secilen++; else S.yazilan++;
+  if (!kademeli()) return;
+  const kod = new Set(r.kod || []), D = O.motor.d[id] || {};
+  S.son = {id, kod: [...kod], eslesme: r.eslesme};
+  let zor = 0, iyi = 0;
+  if (r.eslesme === 'eslesmedi') zor += 2;
+  if (kod.has('yargi') || kod.has('suclayici_soru')) zor += 2;
+  zor += Math.min(2, ['erken_tavsiye', 'coklu_soru', 'seri_kapali', 'jargon', 'tekrar'].filter(k => kod.has(k)).length);
+  if (r.eslesme === 'kacamak') zor += 1;
+  if (r.dg <= -5) zor += 1;
+  if (r.eslesme === 'devam' && (D.devamSeri || 0) >= 2) zor += 1;
+  /* Durgunluk: hata içermeyen ama yeni bilgi, konu ya da ima getirmeyen art arda turlar (selamlaşma ve gizlilik güvencesi sayılmaz) */
+  const ilerledi = !!r.acilan || yeniKonu || ['ima', 'hazir'].includes(r.eslesme);
+  S.durgun = ilerledi || zor || kod.has('selam') || kod.has('gizlilik') ? 0 : S.durgun + 1;
+  if (S.durgun >= 4) { zor += 1; S.durgun = 0; }
+  if (!oneri && !zor) {
+    if (r.acilan) iyi = 2;
+    else if (yeniKonu || r.eslesme === 'ima') iyi = 1;
+    else if (r.dg > 0 && ['empati', 'acik_soru', 'ozet', 'onay', 'gizlilik'].some(k => kod.has(k))) iyi = 1;
+  }
+  if (zor) { S.zor += zor; S.iyi = 0; }
+  if (iyi) { S.iyi += iyi; S.zor = 0; }
+  if (S.zor >= 2) kademeAyarla(S.kademe + 1, 'zorlanma');
+  else if (S.iyi >= 2) kademeAyarla(S.kademe - 1, 'ilerleme');
+}
+/* Strateji ipucu: son turdaki davranışa ve karakterin durumuna göre tek bir yönlendirme */
+function iskeleIpucu(id) {
+  const c = karakter(id), D = O.motor.d[id], S = iskeleDurumu();
+  if (!c || !D) return null;
+  const kendisi = O.vaka.meta.konum === 'kendisi', son = S.son && S.son.id === id ? S.son : {kod: []}, kod = new Set(son.kod);
+  const ip = (k, m) => ({k, m});
+  const acik = (c.bilgiler || []).filter(b => !D.acilan[b.id]);
+  if (kod.has('yargi') || kod.has('suclayici_soru')) return ip('yargi', t('Yargılayan ya da suçlayan ifadeler yerine durumu anlamaya yönelik bir soru sorunuz.'));
+  if (kod.has('jargon')) return ip('dil', t('Teknik terimler yerine gündelik bir dil kullanınız.'));
+  if (kod.has('erken_tavsiye')) return ip('dinle', t('Öneride bulunmadan önce yaşananları dinleyiniz.'));
+  if (kod.has('coklu_soru')) return ip('tek', t('Her seferinde tek bir soru sorunuz.'));
+  if (!D.selam) return ip('selam', kendisi ? t('Kendinizi tanıtarak ne için geldiğinizi belirtebilirsiniz.') : t('Kendinizi tanıtarak ve görüşmenin amacını belirterek başlayabilirsiniz.'));
+  if (kod.has('seri_kapali') || kod.has('kapali_soru')) return ip('acik', t('Evet ya da hayır ile yanıtlanan sorular yerine açık uçlu bir soru deneyiniz.'));
+  if (kod.has('tekrar')) return ip('konu', t('Aynı soruyu yinelemek yerine henüz konuşulmamış bir konuya geçiniz.'));
+  if (son.eslesme === 'eslesmedi') return ip('konu', t('Olaydaki somut bir konu ya da durum hakkında kısa ve açık bir soru sorunuz.'));
+  if (!kendisi && acik.length && (son.eslesme === 'kacamak' || D.guven < 40 || D.gerginlik >= 65)) return ip('guven', t('Güven henüz düşük. Duygularını anladığınızı gösteren ya da gizlilik güvencesi veren bir cümle kurabilirsiniz.'));
+  if (acik.some(b => (b.ipucu || []).some(n => O.motor.ipucu[n]))) return ip('ipucu', t('Ortamda bulduğunuz ipucuna değinerek soru sorabilirsiniz.'));
+  if (!acik.length) return ip('kapanis', kendisi ? t('Teşekkür ederek görüşmeyi kapatabilirsiniz.') : t('Konuşulanları özetleyip görüşmeyi uygun biçimde kapatabilirsiniz.'));
+  /* Konuşulmamış konu kalmadıysa ya da görüşme birkaç turdur ilerlemiyorsa ortamdaki ipuçlarına yönlendirilir */
+  const konusulmamis = (c.konular || []).some(k => !Object.keys(D.konuVer || {}).some(x => x.startsWith(k.id + ':')));
+  if (acik.some(b => (b.ipucu || []).length) && (!konusulmamis || S.durgun >= 2)) return ip('ortam', t('Ortamı incelemek yeni sorular için ipucu verebilir.'));
+  return ip('konu', kendisi ? t('Henüz sormadığınız bir konuyu sorabilirsiniz.') : t('Henüz konuşulmamış bir konuyu açık uçlu bir soruyla açmayı deneyiniz.'));
+}
+/* İkinci kademede ipucuyla uyumlu iki örnek cümle; olumsuz örnekler bu kademede gösterilmez */
+const ISKELE_TUR = {selam: ['selam', 'gizlilik'], guven: ['empati', 'gizlilik', 'onay'], yargi: ['empati', 'acik', 'konu'], acik: ['acik', 'konu', 'bilgi'], konu: ['konu', 'bilgi', 'acik'],
+  dil: ['acik', 'konu', 'empati'], dinle: ['empati', 'acik', 'konu'], tek: ['acik', 'konu', 'bilgi'], ipucu: [], ortam: ['konu', 'bilgi', 'acik'], kapanis: ['ozet', 'plan', 'kapanis']};
+function ikiOneri(l, ipc, D) {
+  const k = ipc ? ipc.k : 'konu', sira = ISKELE_TUR[k] || [];
+  const aday = l.filter(s => !s.olumsuz && (!s.kapanis || k === 'kapanis'));
+  const puan = s => k === 'ipucu' ? (s.ipucu ? 0 : 9) : (sira.indexOf(s.kapanis ? 'kapanis' : s.tur) + 1 || 9);
+  const sirali = aday.map((s, i) => [s, puan(s), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]);
+  /* Henüz selamlaşılmadıysa selam cümlesi örneklerden biri olarak kalır */
+  const selam = D && !D.selam ? aday.find(s => s.tur === 'selam') : null;
+  return (selam ? [selam].concat(sirali.filter(s => s !== selam)) : sirali).slice(0, 2);
+}
+/* Öğrenci uzun süre bir şey yazmazsa yalnızca strateji ipucu görünür; örnek cümleler zorlanma ya da istek gerektirir */
+function bekleKur() {
+  clearTimeout(bekleId);
+  if (!O.aktif || O.bitti || !kademeli() || iskeleDurumu().kademe > 0) return;
+  bekleId = setTimeout(() => {
+    if (!O.aktif || O.bitti || O.mesgul || !kademeli() || $('#sohbet').hidden || document.hidden) return;
+    if ($('#s-girdi').value.trim()) { bekleKur(); return; }
+    if (iskeleDurumu().kademe === 0) { kademeAyarla(1, 'bekleme'); oneriCiz(); }
+  }, 40000);
+}
+/* Rapora giden özet: hangi destek biçimi kullanıldı, en yüksek kademe, istek ve öneriden seçilen cümle sayısı */
+function oneriOzeti() {
+  if (!oneriAcik() || !O.vaka.karakterler.some(c => VS.etmenTuru(c) === 'muhatap')) return null;
+  const S = iskeleDurumu(), kip = O.konusma === 'oneri' ? 'yalniz' : (O.vaka.meta.oneriKademe || 'kademeli') === 'acik' ? 'acik' : 'kademeli';
+  return {kip, enYuksekKademe: kip === 'kademeli' ? S.enCok : null, istek: S.istek, secilen: S.secilen, yazilan: S.yazilan, gecmis: kip === 'kademeli' ? S.gecmis.slice() : []};
+}
 /* Öneri listesi daraltılabilir; tercih tarayıcıda saklanır. Yalnızca önerilerle konuşulan olaylarda liste hep açıktır. */
 let oneriKapali = null;
 const oneriKapaliMi = () => {
@@ -585,21 +685,42 @@ const oneriKapaliMi = () => {
   return oneriKapali;
 };
 function oneriCiz() {
-  const kap = $('#s-oneri'), bas = $('#s-oneri-bas');
+  const kap = $('#s-oneri'), bas = $('#s-oneri-bas'), ac = $('#s-oneri-ac'), ipK = $('#s-ipucu'), iste = $('#s-oneri-iste');
   $('#s-form').classList.toggle('yalniz-oneri', O.konusma === 'oneri');
   if (!O.aktif || !oneriAcik()) { kap.hidden = true; bas.hidden = true; return; }
-  const l = oneriler(O.aktif);
-  O.sonOneriler = l;
-  kap.innerHTML = l.map((s, i) => `<button type="button" data-i="${i}" title="${esc(s.metin)}">${esc(s.metin)}</button>`).join('');
-  kap.classList.remove('bekle');
+  const tum = oneriler(O.aktif);
+  const yaz = l => { O.sonOneriler = l; kap.innerHTML = l.map((s, i) => `<button type="button" data-i="${i}" title="${esc(s.metin)}">${esc(s.metin)}</button>`).join(''); kap.classList.remove('bekle'); };
+  if (kademeli()) {
+    const S = iskeleDurumu(), k = S.kademe, ipc = k >= 1 ? iskeleIpucu(O.aktif) : null;
+    const l = k >= 3 ? tum : k === 2 ? ikiOneri(tum, ipc, O.motor.d[O.aktif]) : [];
+    yaz(l);
+    ac.hidden = true;
+    ipK.hidden = !ipc;
+    if (ipc) ipK.querySelector('span').textContent = ipc.m;
+    iste.hidden = k >= 3 || (k >= 1 && tum.length <= l.length);
+    iste.querySelector('span').textContent = k === 0 ? t('Öneri iste') : k === 1 ? t('Örnek cümle göster') : t('Daha fazla öneri');
+    bas.hidden = ipK.hidden && iste.hidden;
+    kap.hidden = !l.length;
+    bekleKur();
+    return;
+  }
+  yaz(tum);
+  ac.hidden = false; ipK.hidden = true; iste.hidden = true;
   const yalniz = O.konusma === 'oneri', kapali = !yalniz && oneriKapaliMi();
-  bas.hidden = yalniz || !l.length;
-  $('#s-oneri-say').textContent = l.length ? '(' + l.length + ')' : '';
-  const ac = $('#s-oneri-ac');
+  bas.hidden = yalniz || !tum.length;
+  $('#s-oneri-say').textContent = tum.length ? '(' + tum.length + ')' : '';
   ac.setAttribute('aria-expanded', String(!kapali));
   ac.title = t(kapali ? 'Önerileri göster' : 'Önerileri gizle');
-  kap.hidden = kapali || !l.length;
+  kap.hidden = kapali || !tum.length;
 }
+$('#s-oneri-iste').addEventListener('click', () => {
+  const S = iskeleDurumu();
+  S.istek++;
+  kademeAyarla(S.kademe + 1, 'istek');
+  oneriCiz();
+  /* Düğme son kademede kaybolursa klavye odağı ilk öneriye geçer */
+  if ($('#s-oneri-iste').hidden) { const b = $('#s-oneri button'); if (b) b.focus(); }
+});
 $('#s-oneri-ac').addEventListener('click', () => {
   oneriKapali = !oneriKapaliMi();
   try { localStorage.setItem('odak-oneri-kapali', oneriKapali ? '1' : '0'); } catch (e) { /* saklanamazsa yalnızca bu oturumda geçerlidir */ }
@@ -613,7 +734,7 @@ $('#s-oneri').addEventListener('click', e => {
   (kul[O.aktif] = kul[O.aktif] || new Set()).add(s.metin);
   /* Karakter yanıt verirken öneriler beklemeye alınır; yanıt bitince güncel liste çizilir */
   $('#s-oneri').classList.add('bekle');
-  gonder(s.metin, s.ek, s.niyet);
+  gonder(s.metin, s.ek, s.niyet, true);
 });
 function vrYenile(metin) {
   if (!O.vrAktif() || !O.aktif) return;
@@ -854,7 +975,7 @@ function uygulayici() {
 O.bitir = () => {
   if (!O.motor) return;
   O.bitti = true;
-  clearInterval(saatId);
+  clearInterval(saatId); clearTimeout(bekleId);
   O.motor.olcekBitir();
   O.kapat();
   $('#sohbet').hidden = true;
@@ -862,7 +983,7 @@ O.bitir = () => {
   if (O.basladi) hedefGecmis(r.yaklasim);
   if (O.akis) O.akis.durdur();
   VS.st.sonRapor = {r, vaka: O.vaka, ogrenci: VS.st.ogrenciAdi, tarih: Date.now(), sure: O.basladi ? Date.now() - O.baslaZaman : 0,
-    akis: O.akis ? O.akis.ozet() : null, sonuc: O.sonuc || '', platform: O.platform || 'masaustu'};
+    akis: O.akis ? O.akis.ozet() : null, sonuc: O.sonuc || '', platform: O.platform || 'masaustu', oneri: oneriOzeti()};
   if ((VS.st.odev || VS.st.acikOlay || VS.st.paylasim) && VS.sunucu) VS.sunucu.sonucGonder(VS.st.sonRapor);
   if (VS.scorm && VS.scorm.etkin) VS.scorm.bitir(VS.st.sonRapor);
   VS.modSec('rapor');
