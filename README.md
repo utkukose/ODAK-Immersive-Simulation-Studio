@@ -98,6 +98,8 @@ In the example scenarios, the suggested statements are written separately for ea
 
 Students can also type their own sentences. In the example scenarios, a typed sentence is compared with the suggested statements through character trigram and word stem overlap. When the similarity is high enough, the sentence is handled with the intent of the matching statement: it reaches the same topic or hidden information, receives the same reply and is removed from the list of suggestions. A stricter threshold applies when the sentence touches information that has not yet been revealed and when the matching statement is a greeting, an assurance of confidentiality or a closing.
 
+Short acknowledgements such as "yes, maybe", "uh huh" or "I see" are recognised in all ten languages. In conversation such continuers pass the turn back to the speaker [50], so the character continues: it hints at a concern that has not yet been raised or goes on talking in line with its level of trust, and after the third acknowledgement in a row it hands the turn back to the student. A statement that matches no keyword is also met with a continuation rather than a request for clarification. The character says that it did not understand only when the input is not written in the script of the scenario's language or contains no meaningful words.
+
 ## Interaction flow
 
 The interaction flow connects objects, characters and time. Each interaction has a trigger, optional conditions and effects that are applied in order. There are 17 trigger types, among them examining, picking up or showing an object, approaching a place, starting a conversation, saying a keyword, showing a communication behaviour, a change in trust or tension, applying an action to a passive agent and requesting a hint. There are 11 condition types and 18 effect types, such as a character speaking, changes in trust and tension, lowering a revelation threshold, revealing information, a character entering, leaving or walking, showing or hiding an object, a sound, a notification, a variable, a critical step with a score, a wait and the end of the scenario. Variables act as counters and flags. A matrix view defines what happens when a given object is shown to a given character. Rule-based or language model suggestions and eight ready-made patterns help the instructor, and suggestions run in the student's session only after approval.
@@ -265,6 +267,7 @@ If you refer to the platform, please cite it as follows. A machine-readable cita
 47. Bordin, E. S. (1979). The generalizability of the psychoanalytic concept of the working alliance. *Psychotherapy: Theory, Research & Practice, 16*(3), 252–260.
 48. Steneck, N. H. (2006). Fostering integrity in research: Definitions, current knowledge, and future directions. *Science and Engineering Ethics, 12*(1), 53–74.
 49. Gillespie, L. D., Robertson, M. C., Gillespie, W. J., Sherrington, C., Gates, S., Clemson, L., & Lamb, S. E. (2012). Interventions for preventing falls in older people living in the community. *Cochrane Database of Systematic Reviews, 2012*(9), Article CD007146.
+50. Schegloff, E. A. (1982). Discourse as an interactional achievement: Some uses of 'uh huh' and other things that come between sentences. In D. Tannen (Ed.), *Analyzing discourse: Text and talk* (pp. 71–93). Georgetown University Press.
 
 ## Acknowledgments
 
@@ -317,6 +320,8 @@ Karakterler, çevrelerini algılayan ve kendi iç durumlarına göre tepki veren
 Örnek olaylarda öneri olarak sunulan cümleler her olay ve karakter için ayrı yazılmıştır. Her karakter selamlaşmaya, gizlilik güvencesine, empatiye, özetlemeye, onaylamaya, yargılayıcı ya da suçlayıcı ifadelere ve görüşmenin kapanışına kendi sözleriyle karşılık verir; seçilen bir plan ya da haber, o cümle için yazılmış bir yanıtla karşılanır. Seçilen öneri yalnızca hedeflediği konuyu ya da gizli bilgiyi ele alır; böylece öğrencinin henüz duymadığı bir bilgi açığa çıkmaz. Özet ve plan cümleleri dayandıkları bilgiler açıldıktan sonra önerilir. Güven oluşmadan sunulan plan yine erken tavsiye olarak karşılanır.
 
 Öğrenci kendi cümlelerini de yazabilir. Örnek olaylarda yazılan cümle, karakter üçlüleri ve sözcük kökleri üzerinden önerilen cümlelerle karşılaştırılmaktadır. Benzerlik yeterli düzeydeyse cümle, benzediği önerinin amacıyla işlenir: Aynı konuya ya da gizli bilgiye ulaşır, aynı yanıtı alır ve öneri listesinden çıkar. Cümle henüz açılmamış bir bilgiye değindiğinde ve benzeyen öneri bir karşılama, gizlilik güvencesi ya da kapanış cümlesi olduğunda daha yüksek bir eşik uygulanır.
+
+"Evet, olabilir", "Hı hı", "Anladım" gibi kısa onaylar on dilde tanınır. Konuşmada bu tür işaretler sözü yeniden konuşana bırakır [50]; bu nedenle karakter konuşmayı sürdürür: Henüz değinilmemiş bir kaygısını ima eder ya da güven düzeyine uygun biçimde anlatmaya devam eder, art arda üçüncü kısa onayda ise sözü öğrenciye bırakır. Hiçbir anahtar sözcükle eşleşmeyen bir bildirim cümlesi de açıklama isteğiyle değil, konuşmanın sürdürülmesiyle karşılanmaktadır. Karakter yalnızca olayın dilinin yazısıyla yazılmamış ya da anlamlı sözcük içermeyen ifadelerde anlamadığını söyler.
 
 ## Etkileşim akışı
 

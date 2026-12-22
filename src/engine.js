@@ -298,6 +298,57 @@ VS.ETKI = {
 VS.KOD_SIRA = ['selam', 'izin', 'gizlilik', 'acik_soru', 'kapali_soru', 'seri_kapali', 'suclayici_soru', 'coklu_soru', 'empati', 'onay', 'ozet',
   'yargi', 'erken_tavsiye', 'tavsiye', 'jargon', 'uzun', 'ipucu_atif', 'tekrar', 'kapanis'];
 
+/* Kısa onay ve dinleme işaretleri ("Evet, olabilir", "Hı hı", "Anladım", "I see"). Konuşma çözümlemesinde bu işaretler
+   sırayı konuşana bırakır ve anlatmayı sürdürmesini sağlar (Schegloff, 1982); karakter de böyle bir ifadeden sonra konuşmayı sürdürür.
+   c: dinleme işareti sayılan ifadeler; d: bunlara eşlik edebilen hitap ve dolgu sözcükleri. Boşluksuz yazılan dillerde ifadeler
+   metinden çıkarılır, geriye bir şey kalmamalıdır. */
+const DINLEME = {
+  tr: {c: 'evet|hı hı|hıhı|hı|hmm|hımm|hm|mhm|ıhı|aa|haa|he|hee|anladım|anlıyorum|tamam|tamamdır|peki|olabilir|olur|tabii|tabi|elbette|doğru|öyle mi|gerçekten mi|aynen|kesinlikle|belki|sanırım|galiba|herhalde|haklısınız|haklısın|dinliyorum|devam edin|devam ediniz|devam et|buyurun|anlaşıldı|katılıyorum|hayır|yok|sanmam|sanmıyorum|pek sayılmaz|iyi|güzel|vay|ilginç|teşekkürler|teşekkür ederim|sağ ol|sağ olun|eyvallah',
+    d: 'hocam|hocacığım|efendim|bey|hanım|abi|abla|kardeşim|yani|şey|ya|de|da|o|zaman|halde|öyle|çok|bence|ben|sizi|seni|işte|ki|mi|mı|mu|mü|ee|eee|şimdi|değil|gerçekten'},
+  en: {c: 'yes|yeah|yep|yup|ok|okay|alright|right|sure|i see|mm|mmm|mhm|hmm|uh huh|ah|oh|got it|understood|i understand|maybe|perhaps|possibly|could be|might be|true|really|indeed|exactly|absolutely|fine|good|great|go on|carry on|continue|please continue|i am listening|that makes sense|makes sense|fair enough|no|nope|not really|interesting|of course|i guess|i suppose|i think so|i know|thanks|thank you|cheers',
+    d: 'sir|madam|doctor|dr|mr|mrs|ms|miss|professor|prof|so|well|then|and|that|is|it|i|am|just|very|too|please|thanks|oh'},
+  es: {c: 'sí|vale|claro|ya|ajá|aja|mm|mmm|hmm|entiendo|entendido|comprendo|bien|bueno|de acuerdo|puede ser|quizá|quizás|tal vez|cierto|exacto|verdad|en serio|siga|sigue|continúe|continúa|adelante|le escucho|te escucho|no|ah|oh|ok|okey|ya veo|por supuesto|seguro|interesante|gracias',
+    d: 'doctor|doctora|señor|señora|profesor|profesora|don|doña|pues|entonces|y|eso|es|muy|que|yo|le|te|lo|a'},
+  fr: {c: 'oui|ouais|d’accord|je vois|ah|oh|bon|ok|entendu|compris|je comprends|peut-être|sans doute|bien|bien sûr|vraiment|exact|exactement|tout à fait|continuez|allez-y|je vous écoute|hum|mm|mmh|euh|non|pas vraiment|certes|effectivement|intéressant|en effet|évidemment|je pense|merci',
+    d: 'docteur|madame|monsieur|professeur|alors|et|donc|c’est|ça|je|vous|très|merci'},
+  de: {c: 'ja|jaa|okay|ok|gut|alles klar|klar|verstehe|ich verstehe|verstanden|aha|ah|mhm|hm|hmm|vielleicht|kann sein|genau|richtig|stimmt|sicher|natürlich|wirklich|echt|ach so|weiter|erzählen sie weiter|bitte|ich höre zu|nein|nicht wirklich|eher nicht|schon|interessant|in ordnung|na ja|danke',
+    d: 'herr|frau|doktor|dr|professor|professorin|also|dann|und|das|ist|es|sehr|so|sie|ich|danke|na|ach'},
+  it: {c: 'sì|certo|certamente|va bene|ok|capisco|capito|ho capito|ah|mm|mmh|hmm|forse|può essere|esatto|giusto|vero|davvero|sicuro|continui|continua|prego|la ascolto|ti ascolto|no|eh|beh|interessante|d’accordo|ovviamente|infatti|grazie',
+    d: 'dottore|dottoressa|signore|signora|professore|professoressa|allora|e|quindi|così|molto|io|lei|grazie'},
+  ru: {c: 'да|ага|угу|хорошо|ладно|понятно|понимаю|ясно|возможно|может быть|наверное|конечно|верно|точно|правда|действительно|продолжайте|я вас слушаю|слушаю|нет|вот как|ммм|хм|мм|интересно|согласен|согласна|разумеется|вполне|спасибо',
+    d: 'доктор|профессор|я|вас|вы|так|вот|ну|и|это|очень|же|спасибо|о'},
+  hi: {c: 'हाँ|जी हाँ|ठीक है|ठीक|अच्छा|समझ गया|समझ गई|समझा|समझी|शायद|हो सकता है|हो सकती है|बिल्कुल|सही|सच|सच में|अरे|हम्म|हूँ|नहीं|ना|आगे बताइए|बोलिए|बताइए|सुन रहा हूँ|सुन रही हूँ|ज़रूर|वाह|दिलचस्प|धन्यवाद|शुक्रिया',
+    d: 'सर|मैडम|डॉक्टर|साहब|जी|तो|और|यह|वह|है|हैं|मैं|आप|बहुत|धन्यवाद'},
+  zh: {c: '嗯嗯|嗯哼|嗯|是的|是啊|是吗|是|对的|对对|对|好的|好吧|好|行|明白了|我明白|明白|懂了|我懂|了解|知道了|可能吧|可能|也许|或许|有可能|原来如此|这样啊|真的吗|确实|没错|继续说|请继续|继续|我在听|哦|噢|啊|不是|不|没有|谢谢',
+    d: '医生|老师|先生|女士|您|那|呢|吧'},
+  ja: {c: 'はい|ええ|うん|そうですね|そうですか|そうなんですね|そうなんですか|そうか|なるほど|わかりました|分かりました|了解です|了解|かもしれません|かもしれない|かも|たぶん|多分|確かに|本当ですか|本当に|ほんとに|それで|続けてください|どうぞ|聞いています|うーん|ああ|へえ|へー|いいえ|いや|違います|ありがとうございます|ありがとう',
+    d: '先生|さん|様|ですね|ね|よ'}
+};
+const dinlemeKume = {};
+/* Olayın dilinin yazı sistemi: bu yazıyla yazılmamış ifadeyi karakter anlamaz */
+const YAZI = {latin: /[a-zà-öø-ÿğışœæß]/i, ru: /[а-яё]/i, hi: /[\u0900-\u097f]/, zh: /[\u4e00-\u9fff]/, ja: /[\u3040-\u30ff\u4e00-\u9fff]/};
+function dinlemeBul(dil, P, n, tk) {
+  const T = DINLEME[dil];
+  if (!T) return null;
+  let K = dinlemeKume[dil];
+  if (!K) {
+    const ayir = s => s.split('|').map(x => P.norm(x)).filter(Boolean);
+    const cek = ayir(T.c), dol = ayir(T.d);
+    K = dinlemeKume[dil] = {cek: new Set(cek), cekTok: new Set(cek.flatMap(x => x.split(' '))), tumTok: new Set(cek.concat(dol).flatMap(x => x.split(' '))),
+      tum: cek.concat(dol).map(x => x.replace(/\s/g, '')).sort((a, b) => b.length - a.length)};
+  }
+  if (P.bitisik) {
+    let r = n.replace(/[\s?]/g, '');
+    if (!r || r.length > 14) return null;
+    let ifade = null;
+    for (const p of K.tum) if (p && r.includes(p)) { if (!ifade && [...K.cek].some(x => x.replace(/\s/g, '') === p)) ifade = p; r = r.split(p).join(''); }
+    return ifade && r.length <= 4 ? {ifade, kalan: r ? [r] : [], bitisik: true} : null;
+  }
+  if (!tk.length || tk.length > 5) return null;
+  const ifade = tk.find(x => K.cekTok.has(x));
+  const kalan = tk.filter(x => !K.tumTok.has(x));
+  return ifade && kalan.length <= 2 ? {ifade, kalan} : null;
+}
 function kodla(metin, ctx) {
   const dil = (ctx && ctx.dil && PAKET[ctx.dil]) ? ctx.dil : 'tr', P = PAKET[dil], L = P.L, td = (x, p) => (VS.td ? VS.td(dil, x, p) : x);
   const n = P.norm(metin), tk = n.replace(/\?/g, ' ').split(' ').filter(Boolean);
@@ -349,7 +400,7 @@ function kodla(metin, ctx) {
   }
   const uzunluk = P.uzunluk ? P.uzunluk(n, tk) : tk.length;
   if (uzunluk > 45) ekle('uzun', td('{n} sözcük', {n: uzunluk}));
-  return {kod: [...kod], kanit, tk, n, soru};
+  return {kod: [...kod], kanit, tk, n, soru, dinleme: dinlemeBul(dil, P, n, tk)};
 }
 VS.kodla = kodla;
 
@@ -757,8 +808,16 @@ class Motor {
     /* Serbest yazılan cümle karakterin olaya özgü hazır cümlelerinden birine yeterince benziyorsa o cümlenin amacıyla işlenir.
        Anahtar sözcük henüz açılmamış bir bilgiyle ya da konuşulmamış bir konuyla eşleştiğinde bu eşleşmenin önüne yalnızca çok yakın
        bir benzerlik geçer; açılmış bir bilgiye ya da konuşulmuş bir konuya değinen cümle (özet, onay, plan) düşük eşikle eşleşir. */
+    /* Kısa onay ya da dinleme işareti: başka bir davranış kodu, konu, bilgi ya da ipucu atfı yoksa karakter konuşmayı sürdürür.
+       İşaretin yanında yalnızca karakterin adı ya da adının bir parçası kalabilir ("Evet Burak", "好的，王医生"). */
+    const dn = c.dinleme, PK = PAKET[this.dil] || PAKET.tr, adN = PK.norm(kar.ad || '');
+    const adUygun = dn && dn.kalan.every(x => (dn.bitisik ? adN.replace(/\s/g, '').includes(x) : adN.split(' ').includes(x)));
+    /* Yalnızca dinleme işaretlerinden oluşan ifadede anahtar sözcüklerin yazım toleransıyla bir konuya ya da bilgiye denk gelmesi
+       (ör. "verstehe" ile "versuch") yok sayılır */
+    const kisa = !!(dn && adUygun && !niyet && !atif.length && c.kod.every(k => k === 'kapali_soru') && (!dn.kalan.length || (!bilgi && !konu)));
+    if (kisa) { kod.delete('kapali_soru'); bilgi = null; konu = null; }
     let hazir = null;
-    if (!niyet) {
+    if (!niyet && !kisa) {
       const a = this.hazirBul(id, metin);
       const yeniHedef = (bilgi && !D.acilan[bilgi.id]) || (konu && !Object.keys(D.konuVer).some(k => k.startsWith(konu.id + ':')));
       /* Selamlaşma, gizlilik güvencesi ve kapanış genellikle kalıplarından tanınır; bunlara benzetme yalnızca çok yakın cümlede yapılır */
@@ -775,7 +834,7 @@ class Motor {
       if (hazir) { c.benzerlik = hazir.puan; hazir.kod.forEach(k => kod.add(k)); }
     }
     /* Anahtar sözcük tutmadığında, öğretim elemanının yazdığı örnek sorulara benzerlik denenir */
-    if (!niyet && !bilgi && !konu && VS.dil && c.soru !== false) {
+    if (!niyet && !kisa && !bilgi && !konu && VS.dil && c.soru !== false) {
       const vek = VS.dil.vektor(metin, this.dil);
       let eb = 0, ek = 0;
       for (const b of K.bilgi) { const x = b._o.length ? VS.dil.enBenzer(vek, b._o) : 0; if (x > eb) { eb = x; if (x >= 0.5) { bilgi = b; bp = 1; } } }
@@ -833,7 +892,19 @@ class Motor {
     const selamYaniti = yeniSelam && !kod.has('yargi');
     /* Hazır cümlenin olaya özgü yanıtı varsa (plan, açıklama, izleyen açık soru) karakter o yanıtı verir; olumsuz bir davranış kodu bu yanıtın önüne geçer */
     const hazirYanit = niyet && niyet.yanit && !['yargi', 'suclayici_soru', 'erken_tavsiye'].some(x => kod.has(x));
-    if (hazirYanit) { soz(this.sec(niyet.yanit, id + ':y:' + niyet.yanit.slice(0, 40))); eslesme = 'hazir'; }
+    /* Olayın dilinin yazısıyla yazılmamış ifadeyi (ör. Türkçe olayda Kiril yazısı) karakter anlamaz */
+    const yabanci = !(YAZI[this.dil] || YAZI.latin).test(ham) && !niyet && !bilgi && !konu;
+    /* Konuşmayı sürdürme: önce henüz değinilmemiş bir kaygıya ima, sonra güven düzeyine uygun bir sürdürme (iki kez), sonra söz
+       öğrenciye bırakılır; art arda üçüncü kısa onayda da söz öğrenciye bırakılır */
+    const surdur = ardisik => {
+      const ima = ardisik < 3 ? this.imaBul(id, atif) : null;
+      if (ima) { soz(this.sec(ima.ima, ima.id + ':ima')); D.ima[ima.id] = true; return 'ima'; }
+      D.surdur = (D.surdur || 0) + 1;
+      soz(this.banka(ardisik >= 3 || D.surdur > 2 ? 'devam' : 'acik_' + this.bant(id), id));
+      return 'devam';
+    };
+    if (yabanci) { soz(this.banka('anlamadim', id)); eslesme = 'eslesmedi'; }
+    else if (hazirYanit) { soz(this.sec(niyet.yanit, id + ':y:' + niyet.yanit.slice(0, 40))); eslesme = 'hazir'; }
     else if (kod.has('yargi')) { soz(this.banka('yargi', id)); eslesme = 'yargi'; }
     else if (kod.has('kapanis')) soz(this.banka('kapanis', id));
     else if (kod.has('suclayici_soru') && !bilgi) { soz(this.banka('suclayici', id)); eslesme = 'suclayici'; }
@@ -886,14 +957,24 @@ class Motor {
       if (ima) { soz(this.sec(ima.ima, ima.id + ':ima')); D.ima[ima.id] = true; eslesme = 'ima'; }
       else soz(this.banka('acik_' + this.bant(id), id));
     }
+    else if (kisa) { D.devamSeri = (D.devamSeri || 0) + 1; eslesme = surdur(D.devamSeri); }
     else if (kod.has('kapali_soru')) soz(this.banka('kapali', id));
-    else if (!yeniSelam) { soz(this.banka('anlamadim', id)); eslesme = 'eslesmedi'; }
+    else if (!yeniSelam) {
+      /* Eşleşmeyen bir bildirim cümlesinde ("Sonuçlar önceki dönemlerle tutmuyor.") karakter anlamadığını söylemez; kendi kaygısıyla
+         konuşmayı sürdürür. Olayın dilinde yazılmamış ya da anlamlı sözcük içermeyen ifadede anlamadığını belirtir. Eşleşme türü,
+         sınıf çözümlemesindeki anahtar sözcük önerileri için 'eslesmedi' olarak kalır. */
+      eslesme = 'eslesmedi';
+      const tekUzun = !PK.bitisik && c.tk.length === 1 && c.tk[0].length >= 14;
+      if (c.tk.some(x => x.length >= 2) && !tekUzun) surdur(0);
+      else soz(this.banka('anlamadim', id));
+    }
     /* Selamlaşmaya yalnızca aynı turda başka bir yanıt yoksa karşılık verilir; açılış cümlesinden sonra çift selam olmaz */
     if (selamYaniti && !sat.length) soz(this.banka(this.konuk ? 'selam_konuk' : 'selam', id));
     if (!sat.length) soz(this.banka('anlamadim', id));
 
     /* Güven yeterince yükselince bazı bilgiler kendiliğinden paylaşılır */
-    if (!acilan && !kod.has('yargi') && (kod.has('empati') || kod.has('acik_soru') || kod.has('onay'))) {
+    if (!kisa) D.devamSeri = 0;
+    if (!acilan && !kod.has('yargi') && (kod.has('empati') || kod.has('acik_soru') || kod.has('onay') || kisa)) {
       /* İlk iki karşılıklı konuşmada kendiliğinden açılma olmaz */
       const b = D.gecmis.length > 2 && K.bilgi.find(x => x.kendiliginden && !D.acilan[x.id] && D.guven >= this.esik(x, atif) + 8 && D.gerginlik < 50);
       if (b) { soz(this.sec(b.acilis, b.id + ':acilis')); D.acilan[b.id] = this.kayit.length + 1; acilan = b.id; }
