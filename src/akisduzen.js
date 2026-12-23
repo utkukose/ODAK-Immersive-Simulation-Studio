@@ -43,12 +43,21 @@ function gorunumSec(g, hareketli = true) {
   $('#akis-kap').hidden = g !== 'akis';
   $('#matris-kap').hidden = g !== 'matris';
   for (const b of document.querySelectorAll('#orta-gor button')) b.setAttribute('aria-selected', String(b.dataset.gor === g));
-  if (g === 'akis') ciz();
+  if (g === 'akis') { ciz(); ilkOneri(); }
   else if (g === 'matris') matrisCiz();
   else { D.secili = null; cekmeceCiz(); if (VS.planSigdir) requestAnimationFrame(() => VS.yenile('plan')); }
   if (VS.rehber) VS.rehber.kontrol();
 }
 D.gorunumSec = gorunumSec;
+/* Hazırla'da oluşturulan olay önce sahnesiyle açılır; etkileşim önerileri, öğretim elemanı sahneyi düzenleyip Akış sekmesini ilk kez açtığında
+   olayı hazırlayan kaynaktan istenir. Öneriler böylece sahnenin son hâline göre kurulur. */
+function ilkOneri() {
+  const V = v(), k = V && V.meta.akisKaynak;
+  if (!k || D.is || VS.kilit.is) return;
+  delete V.meta.akisKaynak;
+  VS.degisti(['ust'], false);
+  if (k === 'kural' || !(VS.hazirla.modelKaynak && VS.hazirla.modelKaynak())) kuralOner(); else yzOner({kaynak: k, yedek: true});
+}
 document.querySelector('#orta-gor').addEventListener('click', e => { const b = e.target.closest('button[data-gor]'); if (b) gorunumSec(b.dataset.gor); });
 
 /* ---------- Seçenek listeleri ---------- */

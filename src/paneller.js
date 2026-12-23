@@ -133,7 +133,7 @@ function sol() {
       const bas = y && y.tip === tip && !y.varlik;
       return `<button draggable="true" data-tip="${tip}" aria-pressed="${bas}" title="${esc(k.ad)}">${VS.ikonHtml(tip)}<span>${esc(k.ad)}</span></button>`;
     };
-    let h = `<p class="not">${esc(VS.t(matchMedia('(pointer: coarse)').matches ? 'Nesneyi plana sürükleyip bırakınız ya da önce nesneye, sonra plana dokununuz.' : 'Nesneyi plana sürükleyip bırakınız ya da önce nesneye, sonra plana tıklayınız.'))}</p>`;
+    let h = (VS.sahne ? VS.sahne.kutu() : '') + `<p class="not">${esc(VS.t(matchMedia('(pointer: coarse)').matches ? 'Nesneyi plana sürükleyip bırakınız ya da önce nesneye, sonra plana dokununuz.' : 'Nesneyi plana sürükleyip bırakınız ya da önce nesneye, sonra plana tıklayınız.'))}</p>`;
     h += `<div class="baslik">Kişiler</div><div class="palet"><button draggable="true" data-tip="karakter" aria-pressed="${!!(y && y.tip === 'karakter')}"><span class="ik kisi" style="width:52px;height:52px"><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><circle cx="12" cy="7" r="4" fill="currentColor"/><path d="M4 21c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5" fill="currentColor"/></svg></span><span>Karakter</span></button></div>`;
     for (const [kat, ad] of VS.KATEGORI) {
       const tipler = Object.keys(VS.KATALOG).filter(t => VS.KATALOG[t].kat === kat);
@@ -178,6 +178,7 @@ $('#sol').addEventListener('click', async e => {
   const b = e.target.closest('[data-islem]');
   if (!b) return;
   const i = b.dataset.islem, id = b.dataset.id;
+  if (/^so-/.test(i)) { VS.sahne.eylem(i.slice(3), id); return; }
   if (i === 'firca') { VS.st.kaplama = b.dataset.tur; sol(); VS.yenile('plan'); return; }
   if (i === 'arac-sec') { VS.aracSec('sec'); return; }
   if (i === 'kaplama-temizle') { if (Object.keys(v().oda.duvarKat || {}).length) { VS.kayitNoktasi(); v().oda.duvarKat = {}; VS.degisti('hepsi'); } return; }

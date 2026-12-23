@@ -224,6 +224,22 @@ function ciz() {
     const ustunde = V.karakterler.some(c => c.x >= r.x && c.x < r.x + r.w && c.y >= r.y && c.y < r.y + r.h);
     if (!ustunde && !kucukMu(n.tip) && !k.duvarda && n.tip !== 'hali' && r.w * s > 58 && r.h * s > 20) etiketler.push({x: r.x + r.w / 2, y: r.y + r.h / 2, t: n.ad || (VS.t ? VS.t(k.ad) : k.ad), renk: parlaklik(k.renk) > 0.55 ? '#111' : '#fff'});
   }
+  /* Onay bekleyen sahne önerileri: eşyanın yarı saydam plan görünüşü ve kesik çizgili çerçevesi */
+  const vurgulu = VS.sahne ? VS.sahne.vurgu() : '';
+  for (const on of V.sahneOneri || []) for (const y of on.yer) {
+    const n = {tip: on.tip, x: y[0], y: y[1], rot: y[2], genislik: y[3] || undefined}, k = VS.tur(n.tip), r = dikdortgen(n), sp = planSprite(n, k), secili = on.id === vurgulu;
+    ctx.save();
+    ctx.globalAlpha = secili ? 0.95 : 0.55;
+    if (sp) {
+      ctx.translate(r.x + r.w / 2, r.y + r.h / 2); ctx.rotate((n.rot || 0) * Math.PI / 2);
+      const dw = (n.rot % 2) ? r.h : r.w, dh = (n.rot % 2) ? r.w : r.h;
+      ctx.drawImage(sp.im, sp.x, sp.y, sp.w, sp.h, -dw / 2, -dh / 2, dw, dh);
+    } else { ctx.fillStyle = k.renk; ctx.fillRect(r.x + 0.08, r.y + 0.08, r.w - 0.16, r.h - 0.16); }
+    ctx.restore();
+    ctx.strokeStyle = '#ff4f00'; ctx.lineWidth = (secili ? 3 : 1.8) * px; ctx.setLineDash(secili ? [] : [4 * px, 3 * px]);
+    ctx.strokeRect(r.x + 0.03, r.y + 0.03, r.w - 0.06, r.h - 0.06); ctx.setLineDash([]);
+    if (secili) etiketler.push({x: r.x + r.w / 2, y: r.y + r.h + 0.1, t: VS.t(k.ad), hap: true});
+  }
   /* başlangıç noktası */
   const b = V.baslangic;
   ciz.ok(b.x + 0.5, b.y + 0.5, b.rot, '#ff4f00', 0.42);
@@ -548,6 +564,8 @@ cv.addEventListener('pointerdown', e => {
     if (VS.sagSekme && VS.st.sag !== 'secili' && h.tur !== 'b') VS.sagSekme('secili');
   } else {
     if (VS.st.sec) { VS.st.sec = null; VS.yenile(['plan', 'panel']); }
+    const oneri = VS.sahne ? VS.sahne.isabet(f.x, f.y) : '';
+    if (oneri) VS.sahne.sec(oneri);
     surukle = {tur: 'pan', px: k.px, py: k.py, ox: P.ox, oy: P.oy};
   }
 });
@@ -566,7 +584,7 @@ cv.addEventListener('pointermove', e => {
   }
   const f = ekrandan(k.px, k.py);
   fare = f;
-  if (!surukle) { if (yerles || VS.st.arac !== 'sec') ciz(); else cv.style.cursor = isabet(f.x, f.y) ? 'grab' : 'default'; return; }
+  if (!surukle) { if (yerles || VS.st.arac !== 'sec') ciz(); else cv.style.cursor = isabet(f.x, f.y) ? 'grab' : VS.sahne && VS.sahne.isabet(f.x, f.y) ? 'pointer' : 'default'; return; }
   if (surukle.tur === 'pan') { P.ox = surukle.ox + k.px - surukle.px; P.oy = surukle.oy + k.py - surukle.py; ciz(); return; }
   if (surukle.tur === 'duvar') { if (duvarBoya(f.x, f.y, surukle.deger)) ciz(); else ciz(); return; }
   if (surukle.tur === 'kaplama') { kaplamaBoya(f.x, f.y, surukle.deger, surukle); ciz(); return; }

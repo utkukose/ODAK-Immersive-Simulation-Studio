@@ -39,6 +39,9 @@ VS.modSec = (mod, hareketli = true) => {
   if (mod === 'panel' && !(SV && SV.ben)) mod = 'ana';
   if (SV && SV.ogrenciMi && SV.ogrenciMi() && !['panel', 'oyna', 'rapor'].includes(mod)) mod = 'panel';
   const onceki = VS.st.mod;
+  /* Tasarla her zaman sahneyle (Plan) açılır; Akış ve Matris sekmelerine kullanıcı kendisi geçer. Belirli bir etkileşime götüren düğmeler
+     görünümü bundan sonra kendileri seçer. */
+  if (hareketli && mod === 'tasarla' && onceki !== 'tasarla' && VS.akisDuzen && VS.st.orta && VS.st.orta !== 'plan') VS.akisDuzen.gorunumSec('plan', false);
   if (hareketli && onceki && onceki !== mod && !$('#v-' + onceki).hidden) {
     VS.gecis($('#ana'), 'ana', MODLAR.indexOf(mod) > MODLAR.indexOf(onceki) ? 'ileri' : 'geri', () => VS.modSec(mod, false));
     return;

@@ -371,6 +371,9 @@ VS.duzelt = v => {
   v.varliklar = Array.isArray(v.varliklar) ? v.varliklar : [];
   v.etkilesimler = Array.isArray(v.etkilesimler) ? v.etkilesimler.filter(k => k && k.id && k.tetik) : [];
   v.degiskenler = Array.isArray(v.degiskenler) ? v.degiskenler.filter(d => d && d.id) : [];
+  /* Tasarla'da onay bekleyen sahne önerileri (sahne.js); öneri yoksa alan tutulmaz */
+  const so = (Array.isArray(v.sahneOneri) ? v.sahneOneri : []).filter(o => o && o.id && Array.isArray(o.yer) && (VS.KATALOG[o.tip] || v.ozelNesneler.some(x => x.id === o.tip)));
+  if (so.length) v.sahneOneri = so; else delete v.sahneOneri;
   v.meta.platform = VS.platformDuzelt ? VS.platformDuzelt(v.meta.platform) : (v.meta.platform || null);
   VS.olayTuruDuzelt(v.meta);
   v.meta.agirlik.uygulama = Number(v.meta.agirlik.uygulama ?? 30);
@@ -393,6 +396,8 @@ VS.vakaKur = (v, ses = true) => {
   VS.st.yukleniyor = true;
   VS.degisti('hepsi');
   VS.st.yukleniyor = false;
+  /* Açılan olayın önce sahnesi görünür */
+  if (VS.akisDuzen && VS.st.orta && VS.st.orta !== 'plan') VS.akisDuzen.gorunumSec('plan', false);
   if (VS.planSigdir) VS.planSigdir();
   if (ses) VS.tost('"' + VS.st.vaka.meta.ad + '" açıldı.');
 };

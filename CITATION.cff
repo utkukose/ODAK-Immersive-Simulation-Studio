@@ -34,7 +34,7 @@ authors:
   - family-names: "Şenol"
     given-names: "Enes"
     affiliation: "Süleyman Demirel University, Isparta, Türkiye"
-version: "1.9"
+version: "1.9.1"
 date-released: "2026-12-23"
 license-url: "https://github.com/utkukose/ODAK-Immersive-Simulation-Studio/blob/main/LICENSE"
 url: "https://github.com/utkukose/ODAK-Immersive-Simulation-Studio"

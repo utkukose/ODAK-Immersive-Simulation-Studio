@@ -102,7 +102,7 @@ async function yerelYokla() {
     const m = j && Array.isArray(j.data) && j.data[0] ? j.data[0].id : j && Array.isArray(j.models) && j.models[0] ? (j.models[0].model || j.models[0].name) : '';
     yerel = {durum: 'hazir', model: String(m || '')};
   } catch (e) { yerel = {durum: 'yok', model: ''}; }
-  finally { clearTimeout(zaman); if (VS.st.mod === 'hazirla' && !calisma && !duzenlenen) ciz(); }
+  finally { clearTimeout(zaman); if (VS.st.mod === 'hazirla' && !calisma && !duzenlenen) ciz(); else if (VS.st.mod === 'tasarla') VS.yenile('palet'); }
 }
 /* Sunucu modülü yüklüyse yoklama, oturum durumu öğrenildikten sonra yapılır */
 const ilkYoklama = () => { if (!VS.sunucu) yerelYokla(); };
@@ -465,27 +465,10 @@ function tepkiAl(kid, j, istek = 'temel') {
 /* ---------- Sahne: odaya konacak eşyalar ---------- */
 /* Sahne duvar, kapı ve pencerelerle başlar; eşyalar öneri olarak gelir ve yalnızca onaylananlar plana yerleşir. Dil modeli seçiliyse model,
    ortam şablonundaki eşyalardan senaryoya uyanları seçer ve katalogdan eksikleri ekler; model kullanılmadığında şablonun eşyaları önerilir. */
-const SAHNE_BOLGE = [['duvar', 'Duvar önü'], ['kose', 'Köşe'], ['orta', 'Odanın ortası'], ['kapi', 'Kapının yakını'], ['pencere', 'Pencere kenarı']];
-/* Kart alt satırındaki yer adları (küçük harfle, ayrı çevrilir) */
-const SAHNE_YER = {duvar: 'duvar önü', kose: 'köşe', orta: 'odanın ortası', kapi: 'kapının yakını', pencere: 'pencere kenarı', sablon: 'şablondaki yeri'};
-const SAHNE_KAT = new Set(['mobilya', 'dekor', 'ekipman']);
-const sahneTurleri = () => Object.entries(VS.KATALOG).filter(([, x]) => SAHNE_KAT.has(x.kat)).map(([k, x]) => [k, x.ad]);
+const {BOLGE: SAHNE_BOLGE, YER: SAHNE_YER, turler: sahneTurleri, sablonEsyalari, yerlestir: sahneYerlestir} = VS.sahne;
 const sahneOrtam = () => { const o = H.t && H.t.meta.ortam; return o === 'foto' ? null : VS.SABLONLAR[o] ? o : 'bos'; };
-/* Ortam şablonundaki eşyalar türlerine göre gruplanır: [{tip, konum: [[x, y, yön, genişlik], ...]}] */
-function sablonEsyalari(ortam) {
-  const l = [];
-  for (const n of VS.SABLONLAR[ortam].kur().nesneler) {
-    if (VS.aciklikMi(n.tip) || !VS.KATALOG[n.tip]) continue;
-    let g = l.find(x => x.tip === n.tip);
-    if (!g) l.push(g = {tip: n.tip, konum: []});
-    g.konum.push([n.x, n.y, n.rot || 0, n.genislik || 0]);
-  }
-  return l;
-}
 function sahneKural(ortam) {
   if (!ortam) return null;
-  const ad = ORTAM_AD[ortam] || ORTAM_AD.bos;
-  void ad;
   return sablonEsyalari(ortam).map((g, i) => ({gid: 's' + (i + 1), durum: 'bekliyor', tip: g.tip, adet: g.konum.length, bolge: '', konum: g.konum, kaynak: 'sablon', ortam, gerekce: ''}));
 }
 function istemSahne() {
@@ -542,78 +525,6 @@ async function sahneOlustur(k, yeni) {
     if ((calisma && calisma.iptal && calisma.iptal.signal.aborted) || (e && e.name === 'AbortError')) throw e;
     t.sahne = sahneKural(ortam);
     t.sahneNot = 'Dil modelinden sahne önerisi alınamadı; ortam şablonunun eşyaları önerildi.';
-  }
-}
-/* Onaylanan eşyaların plana yerleştirilmesi. Şablondan gelenler şablondaki yerlerine, dil modelinin eklediği eşyalar istenen bölgede
-   boş bir yere konur; karakter yuvaları, öğrencinin başlangıç noktası ve kapıların önü boş bırakılır. */
-function sahneYerlestir(v, sahne, yuva) {
-  const W = v.oda.w, Y = v.oda.h, duvarMi = (x, y) => x < 0 || y < 0 || x >= W || y >= Y || (v.oda.duvar[y] || '')[x] === '1';
-  const dolu = new Set(), ayrik = new Set(), yuzeyDolu = new Set(), k = (x, y) => x + ',' + y;
-  const hucreler = n => { const [fw, fd] = VS.ayak(n), l = []; for (let i = 0; i < fw; i++) for (let j = 0; j < fd; j++) l.push([n.x + i, n.y + j]); return l; };
-  const isaretle = n => { const T = VS.tur(n.tip); if (n.tip === 'hali') return; for (const [x, y] of hucreler(n)) (T.kucuk ? yuzeyDolu : dolu).add(k(x, y)); };
-  for (const s of yuva) ayrik.add(k(s[0], s[1]));
-  const bs = v.baslangic || {x: 1, y: 1};
-  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) ayrik.add(k(bs.x + i, bs.y + j));
-  /* Kapı önü: kapının odaya bakan iki hücresi */
-  for (const n of v.nesneler.filter(x => VS.kapiMi(x.tip))) for (const [x, y] of hucreler(n)) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    if (!duvarMi(x + dx, y + dy)) { ayrik.add(k(x + dx, y + dy)); if (!duvarMi(x + 2 * dx, y + 2 * dy)) ayrik.add(k(x + 2 * dx, y + 2 * dy)); }
-  }
-  const yeni = (tip, x, y, rot, gen) => Object.assign({id: VS.yeniId('n'), tip, x, y, rot, olcek: 1}, gen ? {genislik: gen} : {});
-  const sigar = (n, gevsek) => hucreler(n).every(([x, y]) => !duvarMi(x, y) && !dolu.has(k(x, y)) && (gevsek || !ayrik.has(k(x, y))));
-  const komsuBos = n => hucreler(n).every(([x, y]) => [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dy]) => !dolu.has(k(x + dx, y + dy))));
-  /* Aday yerler: duvar önlerinde duvara sırtını veren yön (kuzey 2, güney 0, batı 1, doğu 3), ortada 0 */
-  const adaylar = (tip, bolge) => {
-    const l = [], T = VS.KATALOG[tip];
-    const dene = (x, y, rot, puan) => { const n = yeni(tip, x, y, rot); l.push({n, puan}); };
-    const aciklik = v.nesneler.filter(x => VS.aciklikMi(x.tip)), kapilar = aciklik.filter(x => VS.kapiMi(x.tip)), pencereler = aciklik.filter(x => x.tip === 'pencere');
-    const yakinlik = (x, y, liste) => liste.length ? Math.min(...liste.map(a => Math.hypot(a.x - x, a.y - y))) : 0;
-    const duvarBoyu = () => {
-      for (let x = 1; x < W - 1; x++) {
-        const n2 = yeni(tip, x, 1, 2), [, d2] = VS.ayak(n2); void d2; dene(x, 1, 2, 0);
-        const n0 = yeni(tip, x, 0, 0), [, d0] = VS.ayak(n0); dene(x, Y - 1 - d0, 0, 0);
-      }
-      for (let y = 1; y < Y - 1; y++) {
-        dene(1, y, 1, 0);
-        const n3 = yeni(tip, 0, y, 3), [w3] = VS.ayak(n3); dene(W - 1 - w3, y, 3, 0);
-      }
-    };
-    if (bolge === 'orta' && !T.duvarda) {
-      for (let y = 2; y < Y - 2; y++) for (let x = 2; x < W - 2; x++) dene(x, y, 0, Math.hypot(x - W / 2, y - Y / 2));
-    } else {
-      duvarBoyu();
-      for (const a of l) {
-        const {x, y} = a.n;
-        a.puan = bolge === 'kose' ? Math.min(Math.hypot(x - 1, y - 1), Math.hypot(x - (W - 2), y - 1), Math.hypot(x - 1, y - (Y - 2)), Math.hypot(x - (W - 2), y - (Y - 2)))
-          : bolge === 'kapi' ? yakinlik(x, y, kapilar) : bolge === 'pencere' ? yakinlik(x, y, pencereler) : Math.random() * 0.01 + Math.hypot(x - W / 2, y - Y / 2) * -0.01;
-      }
-    }
-    return l.sort((a, b) => a.puan - b.puan).map(a => a.n);
-  };
-  const yuzeyYeri = () => {
-    for (const n of v.nesneler) {
-      const T = VS.tur(n.tip);
-      if (!T.yuzey || T.oturak || T.kucuk) continue;
-      for (const [x, y] of hucreler(n)) if (!yuzeyDolu.has(k(x, y))) return [x, y];
-    }
-    return null;
-  };
-  /* 1. Şablondan gelen eşyalar şablondaki yerlerinde */
-  for (const s of sahne.filter(x => Array.isArray(x.konum) && x.konum.length)) {
-    for (const [x, y, rot, gen] of s.konum.slice(0, Math.max(1, Number(s.adet) || 1))) { const n = yeni(s.tip, x, y, rot, gen); v.nesneler.push(n); isaretle(n); }
-  }
-  /* 2. Bölgeyle önerilen eşyalar; önce büyükler, sonra masa üstüne konabilen küçükler */
-  const sirali = sahne.filter(x => !(Array.isArray(x.konum) && x.konum.length)).sort((a, b) => (VS.KATALOG[a.tip].kucuk ? 1 : 0) - (VS.KATALOG[b.tip].kucuk ? 1 : 0));
-  for (const s of sirali) {
-    const T = VS.KATALOG[s.tip];
-    for (let i = 0; i < Math.max(1, Number(s.adet) || 1); i++) {
-      if (T.kucuk) {
-        const y = yuzeyYeri();
-        if (y) { const n = yeni(s.tip, y[0], y[1], 0); v.nesneler.push(n); isaretle(n); continue; }
-      }
-      const l = adaylar(s.tip, s.bolge || 'duvar');
-      const n = l.find(c => sigar(c) && komsuBos(c)) || l.find(c => sigar(c)) || l.find(c => sigar(c, true));
-      if (n) { v.nesneler.push(n); isaretle(n); }
-    }
   }
 }
 /* Karakterler yerleştikten sonra: yatağı ya da oturağı olmayan yuvadaki karakter ayağa kalkar, bir eşyanın üstünde kalan ayaktaki karakter
@@ -1399,17 +1310,17 @@ async function calistir(baslik, alt, fn) {
 async function taslakOlustur(yeni) {
   const g = H.girdi;
   if (g.metin.trim().split(/\s+/).length < 8) { VS.tost('Senaryoyu biraz daha ayrıntılı anlatınız: ortam, kişiler ve karakterlerin söylemekten kaçındığı bilgiler.', 4500); const ta = $('#hz-metin'); if (ta) ta.focus(); return; }
-  if (H.t && !await VS.onay('Taslak yeniden oluşturulsun mu?', 'Mevcut taslak, diyaloglar ve onay kararlarınız silinecektir.', 'Yeniden oluştur', 'tehlike')) return;
+  if (H.t && !await VS.onay('Olay ve sahne taslağı yeniden oluşturulsun mu?', 'Mevcut taslak, diyaloglar ve onay kararlarınız silinecektir.', 'Yeniden oluştur', 'tehlike')) return;
   const k = kaynak();
   if (k === 'kural' && olayDili() !== 'tr') { VS.tost('Dil modeli olmadan yalnızca Türkçe olay hazırlanabilir. Diğer dillerdeki olaylar için yerel dil modelini ya da Claude\'u seçiniz.', 6500); return; }
-  const baslik = k === 'kural' ? 'Senaryo ayrıştırılmaktadır' : k === 'claude' ? 'Claude taslağı hazırlamaktadır' : 'Yerel dil modeli taslağı hazırlamaktadır';
+  const baslik = k === 'kural' ? 'Senaryo ayrıştırılmaktadır' : k === 'claude' ? 'Claude olay ve sahne taslağını hazırlamaktadır' : 'Yerel dil modeli olay ve sahne taslağını hazırlamaktadır';
   const ok = await calistir(baslik, k === 'yerel' ? 'İşlemcide çalışan modelde bu adım birkaç dakika sürebilir' : '', async () => {
     const t = k === 'kural' ? taslakKural() : taslakAl(await modelSor(istemTaslak(), {tier: 'default', yeni, enCok: 2300, sema: semaTaslak()}));
     Object.assign(H, {t, d: {}, deneme: null, kullanilan: [k], adim: 2, enIleri: 2});
     kaydet(); if (calisma) ciz();
     await sahneOlustur(k, yeni);
   });
-  if (ok) { kaydirici.scrollTop = 0; VS.tost('Taslak hazır. Öğeleri gözden geçirip onaylayınız.'); }
+  if (ok) { kaydirici.scrollTop = 0; VS.tost('Olay ve sahne taslağı hazır. Öğeleri gözden geçirip onaylayınız.'); }
 }
 async function diyalogOlustur(kidler, yeni) {
   const k = kaynak();
@@ -1479,22 +1390,19 @@ async function olustur() {
     VS.tost(VS.t('Onaylanan diyaloglar {ad} karakterine eklendi.', {ad}), 4000);
     return;
   }
-  if (!await VS.onay('Olay oluşturulsun mu?', 'Onaylanan öğelerden yeni bir olay oluşturulacak ve üzerinde çalıştığınız olayın yerine geçecektir. Önceki olayı korumak için önce Dosya menüsünden kaydediniz.', 'Olayı oluştur')) return;
-  /* Etkileşim akışı önerisi, taslağı hazırlayan kaynakla istenir (hazırlama durumu sıfırlanmadan önce okunur) */
+  if (!await VS.onay('Olay ve sahne oluşturulsun mu?', 'Onaylanan öğelerden yeni bir olay ve sahnesi oluşturulacak ve üzerinde çalıştığınız olayın yerine geçecektir. Önceki olayı korumak için önce Dosya menüsünden kaydediniz.', 'Olayı ve sahneyi oluştur')) return;
+  /* Etkileşim önerileri, taslağı hazırlayan kaynaktan Akış sekmesi ilk açıldığında istenir (hazırlama durumu sıfırlanmadan önce okunur) */
   const akis = H.akisOner !== false && !!VS.akisDuzen, akisKaynak = kaynak();
   const v = vakaYap();
   /* Seçilen pedagojik yaklaşım, olay kurulmadan önce uygulanır; etkileşim önerileri yaklaşımı da göz önüne alır */
   const yk = H.girdi.yaklasim && VS.pedagoji && VS.pedagoji.uygun(v) ? H.girdi.yaklasim : '';
   if (yk) VS.pedagoji.uygula(v, yk, {gosterge: false});
+  if (akis) v.meta.akisKaynak = akisKaynak;
   sifirla();
   VS.vakaKur(v, false);
-  VS.st.sec = v.karakterler[0] ? {tur: 'k', id: v.karakterler[0].id} : null;
-  VS.st.sag = 'secili';
+  VS.st.sec = null; VS.st.sag = 'secili'; VS.st.sol = 'nesne';
   VS.modSec('tasarla');
-  if (!akis) { VS.tost(VS.t('"{ad}" oluşturuldu.', {ad: v.meta.ad}) + (yk ? ' ' + VS.t('{y} yaklaşımı uygulandı.', {y: VS.t(v.meta.yaklasim.ad)}) : '') + ' ' + VS.t('Ortamı planda düzenleyebilir, karakterleri sağ panelden inceleyebilirsiniz.'), 5000); return; }
-  VS.akisDuzen.gorunumSec('akis', false);
-  if (akisKaynak === 'kural') { if (!VS.akisDuzen.kuralOner()) VS.tost(VS.t('"{ad}" oluşturuldu.', {ad: v.meta.ad}), 4000); }
-  else { VS.tost('"' + v.meta.ad + '" oluşturuldu. Etkileşim akışı için öneriler hazırlanmaktadır.', 4000); VS.akisDuzen.yzOner({kaynak: akisKaynak, yedek: true}); }
+  VS.tost(VS.t('"{ad}" ve sahnesi oluşturuldu.', {ad: v.meta.ad}) + (yk ? ' ' + VS.t('{y} yaklaşımı uygulandı.', {y: VS.t(v.meta.yaklasim.ad)}) : '') + ' ' + VS.t(akis ? 'Önce sahneyi planda düzenleyebilirsiniz; etkileşim önerileri Akış sekmesini ilk açtığınızda hazırlanır.' : 'Ortamı planda düzenleyebilir, karakterleri sağ panelden inceleyebilirsiniz.'), 6500);
 }
 VS.hazirla = {
   ciz: () => ciz(),
@@ -1721,7 +1629,7 @@ function ust() {
   const hedefK = H.hedef && H.t ? H.t.karakterler.find(k => k.gid === H.hedef.kid) : null;
   const baslik = hedefK ? 'Diyalogları zenginleştir: ' + hedefK.ad : 'Senaryodan olay hazırla';
   const p = hedefK ? 'Dil modeli bu karakter için yeni konular ve söyleyiş seçenekleri önerir. Onayladığınız öğeler karaktere eklenir; onaylamadıklarınız olaya girmez.'
-    : 'Dil modeli senaryodan ortamı, karakterleri, karakterler arası etkileşimleri ve diyalogları içeren bir taslak çıkarır. Her öğe sizin onayınızdan ya da düzeltmenizden sonra olaya girer. Öğrencinin görüşmesinde karakterin sözlerini dil modeli üretmez; karakterler onaylanan metinlerle ve durum motoruyla yanıt verir.';
+    : 'Dil modeli senaryodan ortamı ve sahneyi, karakterleri, karakterler arası etkileşimleri ve diyalogları içeren bir taslak çıkarır. Her öğe sizin onayınızdan ya da düzeltmenizden sonra olaya girer. Öğrencinin görüşmesinde karakterin sözlerini dil modeli üretmez; karakterler onaylanan metinlerle ve durum motoruyla yanıt verir.';
   const bas = H.t || H.hedef ? `<button type="button" class="d" data-hz="sifirla">${H.hedef ? 'Vazgeç' : 'Baştan başla'}</button>` : '';
   const adimlar = H.hedef ? [[3, 'Diyaloglar'], [4, 'Deneme ve uygulama']] : [[1, 'Senaryo'], [2, 'Taslak onayı'], [3, 'Diyaloglar'], [4, 'Deneme ve oluşturma']];
   const nav = `<nav class="adimlar" aria-label="Hazırlama adımları">${adimlar.map(([n, ad], i) => `<button type="button" data-hz="adim" data-n="${n}"${n === H.adim ? ' aria-current="step"' : ''}${n > H.enIleri || calisma ? ' disabled' : ''} class="${n < H.adim ? 'tamam' : ''}"><i>${i + 1}</i><span>${ad}</span></button>`).join('')}</nav>`;
@@ -1736,7 +1644,7 @@ function cikarimKutusu() {
     ['Ortam ve sahne', 'Senaryodaki mekâna en yakın oda seçilir. Sahneye konacak eşyalar senaryoya göre önerilir ve onayınıza gelir; ipucu nesneleri karakterlerin yakınına yerleştirilir.'],
     ['Karakterler ve gizli bilgiler', 'Her kişinin rolü, yaşı, kişiliği ve etmen türü belirlenir; söylemekten kaçındığı bilgiler açılma eşikleriyle çıkarılır.'],
     ['Diyaloglar ve araya girmeler', 'Açılış cümlesi, konular, gizli bilgilere giden söyleyişler ve örnek öğrenci soruları yazılır. Karakterlerin birbirinin sözüne girmesi ve tanığın kimden etkilendiği de bu adımda gelir.'],
-    ['Etkileşim akışı', 'Olay oluşturulduktan sonra "bu olduğunda şunu yap" biçiminde kurallar önerilir: bir nesnenin bir karaktere gösterilmesi, zaman baskısı ya da bir karakterin söze girmesi gibi.']
+    ['Etkileşim akışı', 'Olay ve sahne oluşturulduktan sonra Akış sekmesi ilk açıldığında "bu olduğunda şunu yap" biçiminde kurallar önerilir: bir nesnenin bir karaktere gösterilmesi, zaman baskısı ya da bir karakterin söze girmesi gibi.']
   ];
   return `<section class="hz-kutu"><h3>Dil modelinin çıkardıkları</h3><ol class="hz-cikarim">${l.map(([b, a]) => `<li><b>${b}</b><span>${a}</span></li>`).join('')}</ol>
     <p class="not" style="margin-bottom:0">Her öğe onayınıza gelir; onaylayabilir, düzenleyebilir ya da çıkarabilirsiniz. Öğrencinin görüşmesinde karakterin sözlerini dil modeli üretmez.</p></section>`;
@@ -1799,7 +1707,7 @@ function adim1() {
     <div class="alan"><span>Kullanım biçimi</span><div class="hz-cihaz" role="group" aria-label="Kullanım biçimi">${CIHAZ.map(([k, ad, ic]) => `<button type="button" class="hz-cihaz-d" data-hz="cihaz" data-p="${k}" aria-pressed="${cihazlar().includes(k)}">${ic}<span>${ad}</span></button>`).join('')}</div></div>
     <p class="not" style="margin-top:-4px">${cihazlar().includes('vr') ? 'Sanal gerçeklikte öğrenci yazı yazmadan, karşısına gelen cümlelerden seçerek konuşur; dil modeli bu nedenle her konu için daha çok örnek cümle yazar.' : 'Masaüstü ve mobil cihazlarda öğrenci yazarak ya da hazır cümleleri seçerek konuşabilir.'}</p>
   </section></div><aside class="hz-yan">${kaynakKutusu()}${cikarimKutusu()}</aside></div>
-  <div class="hz-alt"><p class="not">Zorluk, karakterlerin başlangıç güvenini ve gizli bilgilerin açılma eşiğini belirler.</p><button type="button" class="d ana" data-hz="taslak">${IK_YZ}${H.t ? 'Taslağı yeniden oluştur' : 'Taslak oluştur'}</button></div>`;
+  <div class="hz-alt"><p class="not">Zorluk, karakterlerin başlangıç güvenini ve gizli bilgilerin açılma eşiğini belirler.</p><button type="button" class="d ana" data-hz="taslak">${IK_YZ}${H.t ? 'Olay ve sahne taslağını yeniden oluştur' : 'Olay ve sahne taslağı oluştur'}</button></div>`;
 }
 /* Taslak onayındaki sahne bölümü: ortam fotoğraftan hazırlandıysa eşyalar fotoğraftan gelir */
 function sahneBolumu() {
@@ -1808,7 +1716,7 @@ function sahneBolumu() {
   if (t.meta.ortam === 'foto') return `<section class="hz-bolum hz-sahne-bolum"><header><h2>Sahne</h2></header><div class="kart"><p class="not" style="margin:0">Ortam fotoğraftan hazırlandığı için eşyalar fotoğraftan çıkarılan yerleriyle gelir.</p></div></section>`;
   const l = t.sahne || [], model = kaynak() !== 'kural', b = say(l).bekliyor;
   return `<section class="hz-bolum hz-sahne-bolum"><header><h2>Sahne</h2><span class="hz-baslik-dugme">${b ? `<button type="button" class="d kucuk" data-hz="tumu" data-grup="sahne">Tümünü onayla</button>` : ''}${model ? `<button type="button" class="d kucuk" data-hz="sahne-yeni">${IK_YZ}Sahneyi yeniden öner</button>` : ''}</span></header>
-    <p class="not">Sahne duvar, kapı ve pencerelerle başlar. Yalnızca onayladığınız eşyalar plana yerleşir; yerlerini ve sayılarını Tasarla görünümünde değiştirebilirsiniz.</p>${t.sahneNot ? `<p class="uyari">${esc(t.sahneNot)}</p>` : ''}
+    <p class="not">Sahne duvar, kapı ve pencerelerle başlar. Yalnızca onayladığınız eşyalar plana yerleşir. Olayı ve sahneyi oluşturduktan sonra yerlerini Tasarla görünümünde değiştirebilir, Sahne öner düğmesiyle yeni eşya önerileri alabilirsiniz.</p>${t.sahneNot ? `<p class="uyari">${esc(t.sahneNot)}</p>` : ''}
     ${l.length ? l.map(x => kart(x.gid)).join('') : '<div class="kart"><p class="not" style="margin:0">Sahne için eşya önerilmedi. Olayı oluşturduktan sonra eşyaları Tasarla görünümünde ekleyebilirsiniz.</p></div>'}</section>`;
 }
 function adim2() {
@@ -1893,15 +1801,15 @@ function adim4() {
   return `<div class="hz-izgara"><div><section class="hz-bolum"><header><h2>Deneme görüşmesi</h2><button type="button" class="d kucuk${H.deneme ? '' : ' koyu'}" data-hz="deneme">${H.deneme ? 'Yeniden dene' : 'Deneme görüşmesini başlat'}</button></header>
     <p class="not">${kaynak() === 'kural' ? 'Hazır bir öğrenci senaryosu, öğrencinin görüşmesinde kullanılacak durum motorundan geçirilir. Karakter yanıtları, davranış kodları ve açılan bilgiler aşağıda görünür. Deneme, öğrencinin ortamdaki ipuçlarını incelediğini varsayar.' : 'Dil modelinin yazdığı öğrenci cümleleri, öğrencinin görüşmesinde kullanılacak durum motorundan geçirilir. Karakter yanıtları, davranış kodları ve açılan bilgiler aşağıda görünür. Deneme, öğrencinin ortamdaki ipuçlarını incelediğini varsayar.'}</p>
     ${denemeHtml()}</section></div>
-  <aside class="hz-yan"><section class="hz-kutu"><h3>${H.hedef ? 'Karaktere eklenecekler' : 'Oluşturulacak olay'}</h3>
+  <aside class="hz-yan"><section class="hz-kutu"><h3>${H.hedef ? 'Karaktere eklenecekler' : 'Oluşturulacak olay ve sahne'}</h3>
     ${H.hedef ? '' : `<p style="margin:0 0 8px;font-weight:600">${esc(v.meta.ad)}</p>`}
     ${sayacHtmlOz(v.karakterler.length, bilgi, konu)}
     <p class="not">${esc(VS.t('{s} söyleyiş seçeneği. Onaylanan öğe: {o}, düzenlenen: {d}, çıkarılan: {r}. Bu kayıt olay bilgilerinde ve öğrencinin brifinginde görünür.', {s: soyleyis, o: kayit.sayac.onay, d: kayit.sayac.duzen, r: kayit.sayac.red}))}</p>
     ${H.hedef ? '' : `<p class="not">${esc(VS.t('Ortam: {o}. Sahnede {n} eşya bulunur. Karakterler ve ipucu nesneleri uygun yerlere yerleştirilir; tasarım görünümünde taşıyabilirsiniz.', {o: ORTAM_AD[v.meta.ortam] || ORTAM_AD.bos, n: v.nesneler.filter(n => !VS.aciklikMi(n.tip) && !n.ipucu).length}))}</p>`}
   </section>${H.hedef ? '' : `<section class="hz-kutu"><h3>Etkileşim akışı</h3>
-    <label class="secim" style="align-items:flex-start"><input type="checkbox" id="hz-akis"${H.akisOner !== false ? ' checked' : ''}><span>Olay oluşturulunca etkileşim akışı için öneri alınsın</span></label>
+    <label class="secim" style="align-items:flex-start"><input type="checkbox" id="hz-akis"${H.akisOner !== false ? ' checked' : ''}><span>Akış sekmesi ilk açıldığında etkileşim önerileri hazırlansın</span></label>
     <p class="not" style="margin-bottom:0">${kaynak() === 'kural' ? 'Kural tabanlı öneriler gelir: ipucu nesnesinin bilgiyi saklayan karaktere gösterilmesi, ortama uygun bir zaman baskısı ve kritik adımlar.' : esc(kaynakYaz(kaynak())).replace(/^./, c => c.toLocaleUpperCase('tr-TR')) + ', karakterler, nesneler ve gizli bilgilerden "bu olduğunda şunu yap" biçiminde kurallar önerir.'} Öneriler Tasarla görünümündeki Akış sekmesinde onayınıza gelir; onaylanmayan öneriler öğrencinin oturumunda çalışmaz.</p></section>`}</aside></div>
-  <div class="hz-alt"><button type="button" class="d" data-hz="adim" data-n="3">Diyaloglara dön</button><button type="button" class="d ana" data-hz="olustur">${H.hedef ? 'Karaktere uygula' : 'Olayı oluştur'}</button></div>`;
+  <div class="hz-alt"><button type="button" class="d" data-hz="adim" data-n="3">Diyaloglara dön</button><button type="button" class="d ana" data-hz="olustur">${H.hedef ? 'Karaktere uygula' : 'Olayı ve sahneyi oluştur'}</button></div>`;
 }
 function calismaHtml() {
   return `<div class="calisiyor" role="status"><span class="halka" aria-hidden="true"></span><div style="flex:1"><b>${esc(calisma.baslik)}</b><p class="not" id="hz-ilerleme" style="margin:2px 0 0">${esc(ilerlemeMetni())}</p></div>${calisma.iptal || kaynak() !== 'kural' ? '<button type="button" class="d" data-hz="durdur">Durdur</button>' : ''}</div>`;
