@@ -11,11 +11,11 @@ const Y = VS.yorum = {};
 const EYLEM = [
   ['question', 'asks a question or invites the person to talk', ''],
   ['clarify', 'asks what the person meant or asks them to say more about what they just said', ''],
-  ['feelings', 'asks how the person feels', ''],
-  ['opinion', 'asks for the person\'s opinion or ideas about what to do', 'isbirligi'],
+  ['feelings', 'asks a question about how the person feels', ''],
+  ['opinion', 'asks a question about the person\'s opinion or ideas on what to do', 'isbirligi'],
   ['support', 'offers help, support or a referral to someone who can help', 'destek'],
   ['agree', 'agrees, reassures or tells the person to go ahead and say it', ''],
-  ['empathy', 'names or reflects the person\'s feelings', 'empati'],
+  ['empathy', 'a statement showing understanding of how hard, tiring, painful or worrying it is for the person, or naming a feeling (such as "That must be exhausting.")', 'empati'],
   ['summary', 'sums up or paraphrases what the person said', 'ozet'],
   ['affirm', 'thanks, praises or encourages the person', 'onay'],
   ['greeting', 'greets the person or introduces themselves', 'selam'],
@@ -24,7 +24,7 @@ const EYLEM = [
   ['advice', 'tells the person what to do or proposes a plan', 'tavsiye'],
   ['inform', 'gives information or explains something', ''],
   ['closing', 'ends the conversation or says goodbye', 'kapanis'],
-  ['judging', 'criticises, blames, lectures or labels the person', 'yargi'],
+  ['judging', 'a statement that criticises, blames, lectures or labels the person (such as "You should have come earlier.")', 'yargi'],
   ['blaming', 'asks an accusing "why did you (not) ..." question', 'suclayici_soru'],
   ['other', 'none of these', '']
 ];
@@ -143,8 +143,11 @@ Y.isit = (O, id) => {
 };
 
 /* Modelin seçimini motorun anlayacağı biçime çevirir. Dönen: {niyet, yorum} */
-function cevir(O, id, tn, j, h, sure, kaynak) {
-  const t = h.hedefler.includes(j.t) ? j.t : 'none', a = Y.EYLEMLER.includes(j.a) ? j.a : 'other', D = O.motor.d[id] || {acilan: {}};
+function cevir(O, id, tn, j, h, sure, kaynak, metin) {
+  const t = h.hedefler.includes(j.t) ? j.t : 'none', D = O.motor.d[id] || {acilan: {}};
+  /* Soru olmayan bir cümlede "duygu sorma" seçimi, kişinin duygusunun yansıtılmasıdır */
+  const duz = metin !== undefined && !/[?？]/.test(metin) && !SORU.some(k => (tn.kod || []).includes(k));
+  const a = !Y.EYLEMLER.includes(j.a) ? 'other' : j.a === 'feelings' && duz ? 'empathy' : j.a;
   const ey = EYLEM.find(e => e[0] === a), motor = new Set(tn.kod || []), ek = [];
   let sec = h.l.find(x => x.kod === t);
   /* Öneri bildiren cümle bir gizli bilgiyle eşleştiyse ve o bilgiye bağlı plan cümlesinin dayandığı bilgiler açılmışsa plan seçilir.
@@ -188,7 +191,7 @@ Y.iste = async (O, id, metin, tn, gecmis) => {
   }
   seriHata = 0;
   oz.yanit++; oz.toplamSure += sure;
-  const y = cevir(O, id, tn, j, h, sure, kaynak);
+  const y = cevir(O, id, tn, j, h, sure, kaynak, metin);
   if (y.niyet || y.yorum.kod.length) oz.uygulanan++;
   return y;
 };

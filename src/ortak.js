@@ -364,6 +364,7 @@ VS.duzelt = v => {
     s.etkilenme = s.etkilenme.filter(e => e && e.kaynak).map(e => Object.assign({oran: 50, yon: 'ayni'}, e));
     s.rehber = Object.assign({yonerge: '', ipuclari: [], ceza: 0}, s.rehber || {});
     s.rehber.ipuclari = Array.isArray(s.rehber.ipuclari) ? s.rehber.ipuclari.filter(Boolean) : [];
+    s.gostergeler = VS.gostergeDuzelt(s.gostergeler);
     return s;
   });
   v.baslangic = Object.assign({x: 1, y: 1, rot: 1}, v.baslangic || {});
@@ -373,6 +374,8 @@ VS.duzelt = v => {
   v.meta.platform = VS.platformDuzelt ? VS.platformDuzelt(v.meta.platform) : (v.meta.platform || null);
   VS.olayTuruDuzelt(v.meta);
   v.meta.agirlik.uygulama = Number(v.meta.agirlik.uygulama ?? 30);
+  v.meta.agirlik.gosterge = Number(v.meta.agirlik.gosterge ?? 20);
+  v.meta.olcutler = (Array.isArray(v.meta.olcutler) ? v.meta.olcutler : []).filter(x => VS.OLCUT[x]);
   const kimler = new Set(v.karakterler.map(k => k.id));
   v.karakterler.forEach(k => { k.etkilenme = k.etkilenme.filter(e => kimler.has(e.kaynak) && e.kaynak !== k.id); });
   v.kimlik = v.kimlik || VS.yeniId('vaka');
@@ -385,6 +388,7 @@ VS.vakaKur = (v, ses = true) => {
   VS.st.sonRapor = null;
   /* Değiştirilmeden açılan örnek olay çalışma sayılmaz; dosyadan ya da sunucudan açılan olay sayılır */
   VS.st.calisma = !VS.st.vaka.meta.ornek;
+  VS.st.acildi = true;
   if (!(VS.misafir && VS.misafir())) VS.depo.yaz('vs-calisma', VS.st.calisma ? '1' : '');
   VS.st.yukleniyor = true;
   VS.degisti('hepsi');

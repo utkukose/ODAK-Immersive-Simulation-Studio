@@ -558,11 +558,15 @@ function plan(v, id, o = {}) {
     const anahtar = x.anahtar ? lx(x.anahtar, dil) : [].concat(ka || []).map(sid => adimAnahtar(Y_, sid, dil)).filter(Boolean).join(', ');
     return hedefId && anahtar ? {kid: hedefId, kad: hedefId === GECICI ? adSec(v, eklenecek, dil) : (v.karakterler.find(c => c.id === hedefId) || {}).ad, ad: lx(x.ad, dil), anahtar, metin: lx(x.metin, dil), tekrarli: !!x.tekrarli} : null;
   }).filter(Boolean);
+  /* Yaklaşımın izlediği durumlar: görüşülen karakterlerde bulunmayan ve yaklaşıma uygun göstergeler (karakter başına en çok iki, karakterden karaktere farklı) */
+  const gidecek = eklenenGosterge(v), gostergeler = [], kullanilan = new Set((v.karakterler || []).flatMap(c => (c.gostergeler || []).filter(g => !gidecek.has(c.id + ':' + g.id)).map(g => g.tur)));
+  const gosSecenek = muh.map(c => ({kid: c.id, ad: c.ad, turler: VS.gostergeListe({yaklasim: id}).filter(k => !(c.gostergeler || []).some(g => g.tur === k && !gidecek.has(c.id + ':' + g.id)))}));
+  for (const c of gosSecenek.slice(0, 3)) for (const k of c.turler.filter(x => !kullanilan.has(x)).slice(0, 2)) { kullanilan.add(k); gostergeler.push({kid: c.kid, kad: c.ad, tur: k}); }
   const p = {muhatap: ana, eklenen: kid ? {id: kid} : null, sureDk: Number(m.sureDk) || 15, anahtar: sid => adimAnahtar(Y_, sid, dil)};
   const akis = (Y_.akis ? Y_.akis(p, dil, {hedef}) : []).map(r => Object.assign({}, r, {ad: lx(r.ad, dil)}));
   let brifing = lx(Y_.brifing, dil);
   if (hedef) brifing = brifing.replace('{hedef}', lx(Y_.hedefler[hedef.olcut].ad, dil).replace('{e}', hedef.esik).toLocaleLowerCase((VS.DILLER[dil] || VS.DILLER.tr).yerel));
-  return {id, Y: Y_, dil, adimlar, brifing, sorular: (Y_.sorular || []).map(s => lx(s, dil)), akis, konular, eklenecek, mevcut, kid, nesne: Y_.nesne || null, hedef, uyari, muhatap: ana};
+  return {id, Y: Y_, dil, adimlar, brifing, sorular: (Y_.sorular || []).map(s => lx(s, dil)), akis, konular, gostergeler, gosSecenek, eklenecek, mevcut, kid, nesne: Y_.nesne || null, hedef, uyari, muhatap: ana};
 }
 
 /* ---------- Uygulama ---------- */
@@ -584,19 +588,28 @@ function nesneEkle(v, n, dil, yakin) {
   v.nesneler.push(o);
   return o;
 }
+/* Uygulanmış yaklaşımın eklediği, sonradan değiştirilmemiş ve onaylanmış bir etkileşimde kullanılmayan göstergeler; yaklaşımla birlikte kaldırılır */
+function eklenenGosterge(v) {
+  const l = (v.meta && v.meta.yaklasim && v.meta.yaklasim.eklenen && v.meta.yaklasim.eklenen.gostergeler) || [];
+  const kural = l.length ? JSON.stringify((v.etkilesimler || []).filter(r => r.durum !== 'oneri')) : '';
+  return new Set(l.filter(([kid, gid, bas, hedef]) => {
+    const g = ((v.karakterler.find(c => c.id === kid) || {}).gostergeler || []).find(x => x.id === gid);
+    return g && g.bas === bas && g.hedef === hedef && !kural.includes(`"${kid}:${gid}"`);
+  }).map(([kid, gid]) => kid + ':' + gid));
+}
 /* secim: plan öğelerinden hangilerinin uygulanacağı (varsayılan: hepsi) */
 function uygula(v, id, secim = {}) {
-  const s = Object.assign({adimlar: true, brifing: true, akis: true, karakter: true, nesne: true, sorular: true, konular: true}, secim);
+  const s = Object.assign({adimlar: true, brifing: true, akis: true, karakter: true, nesne: true, sorular: true, konular: true, gosterge: true}, secim);
   const P = plan(v, id, {hedef: s.hedef});
   if (!P) return null;
   if (v.meta.yaklasim) kaldir(v);
-  const dil = P.dil, sonuc = {karakter: null, nesne: null, akis: 0, konu: 0};
+  const dil = P.dil, sonuc = {karakter: null, nesne: null, akis: 0, konu: 0, gosterge: 0};
   let kid = P.mevcut ? P.mevcut.id : null;
   if (P.eklenecek && s.karakter) { const c = karakterEkle(v, P.eklenecek, dil, P.muhatap); kid = c.id; sonuc.karakter = c; }
   const yerles = x => JSON.parse(JSON.stringify(x).split('"' + GECICI + '"').join(JSON.stringify(kid || '')));
   /* Kişi bulunamayan adımlar herhangi bir kişiye bağlanır; rehberi olmayan yardım adımı çıkarılır */
   const adimlar = yerles(P.adimlar).map(a => { if (a.kosul.karakter === '') delete a.kosul.karakter; return a; }).filter(a => !(a.kosul.tur === 'yardim' && !a.kosul.ref));
-  const eklenen = {karakter: sonuc.karakter ? sonuc.karakter.id : null, nesne: null, konular: []};
+  const eklenen = {karakter: sonuc.karakter ? sonuc.karakter.id : null, nesne: null, konular: [], gostergeler: []};
   if (s.konular) for (const k of yerles(P.konular)) {
     const c = v.karakterler.find(x => x.id === k.kid);
     if (!c) continue;
@@ -606,6 +619,16 @@ function uygula(v, id, secim = {}) {
     c.konular.push(kn);
     eklenen.konular.push([c.id, kn.id]);
     sonuc.konu++;
+  }
+  /* Gösterge seçimi: true (önerilenler) ya da [[karakter, gösterge türü], …] */
+  if (s.gosterge) for (const g of Array.isArray(s.gosterge) ? s.gosterge.map(([k, t]) => ({kid: k, tur: t})) : P.gostergeler) {
+    const c = v.karakterler.find(x => x.id === g.kid);
+    if (!c || !VS.GOSTERGE[g.tur] || (c.gostergeler || []).some(x => x.tur === g.tur)) continue;
+    const bas = VS.gostergeBas(g.tur, c), G = VS.GOSTERGE[g.tur];
+    const y = VS.gostergeKur(g.tur, dil, {bas, hedef: G.iyi === 'dusuk' ? Math.min(G.hedef, bas - 10) : Math.max(G.hedef, bas + 10)});
+    c.gostergeler = (c.gostergeler || []).concat([y]);
+    eklenen.gostergeler.push([c.id, y.id, y.bas, y.hedef]);
+    sonuc.gosterge++;
   }
   if (s.nesne && P.nesne) { sonuc.nesne = nesneEkle(v, P.nesne, dil, (kid && v.karakterler.find(c => c.id === kid)) || P.muhatap); eklenen.nesne = sonuc.nesne && sonuc.nesne.id; }
   if (s.akis && P.akis.length && VS.akis) {
@@ -624,10 +647,12 @@ function uygula(v, id, secim = {}) {
     sorular: s.sorular ? P.sorular : [], solma: !!P.Y.solma, hedef: P.hedef, brifingEki, eklenen, tarih: Date.now()};
   return sonuc;
 }
-/* Yaklaşım kaldırılınca adımlar, brifing eki ve onaylanmamış öneriler silinir; eklenen karakter, nesne ve konuşma konuları olayda kalır */
+/* Yaklaşım kaldırılınca adımlar, brifing eki, onaylanmamış öneriler ve değiştirilmemiş göstergeler silinir; eklenen karakter, nesne ve konuşma konuları olayda kalır */
 function kaldir(v) {
   const y = v.meta && v.meta.yaklasim;
   if (!y) return;
+  const gidecek = eklenenGosterge(v);
+  if (gidecek.size) for (const c of v.karakterler) if (c.gostergeler) c.gostergeler = c.gostergeler.filter(g => !gidecek.has(c.id + ':' + g.id));
   v.etkilesimler = (v.etkilesimler || []).filter(k => !(k.kaynak === 'yaklasim' && k.durum === 'oneri'));
   if (y.brifingEki && String(v.meta.brifing || '').includes(y.brifingEki)) v.meta.brifing = v.meta.brifing.replace(y.brifingEki, '').replace(/\n{3,}/g, '\n\n').trim();
   delete v.meta.yaklasim;
@@ -657,10 +682,18 @@ function onizleme(v, id, hedef) {
     ${satir('brifing', VS.t('<b>Brifinge ek:</b> {b}', {b: esc(P.brifing)}))}
     ${P.eklenecek ? satir('karakter', VS.t('<b>Karakter:</b> {ad}, {rol}. Ortamda boş bir yere yerleştirilir; yeri, görünümü ve konuşmaları sonradan düzenlenebilir.', {ad: esc(adSec(v, P.eklenecek, P.dil)), rol: esc(lx(P.eklenecek.rol, P.dil))})) : ''}
     ${konuYaz ? satir('konular', VS.t('<b>{n} konuşma konusu:</b> {l}.', {n: P.konular.length, l: esc(konuYaz)})) : ''}
+    ${gosSecenekHtml(P)}
     ${P.nesne ? satir('nesne', VS.t('<b>Nesne:</b> {ad}. Bir masa ya da raf yüzeyine yerleştirilir; öğrenci inceleyebilir.', {ad: esc(lx(P.nesne.baslik, P.dil))})) : ''}
     ${P.akis.length ? satir('akis', VS.t('<b>{n} etkileşim önerisi:</b> {l}. Öneriler siz onaylayana kadar öğrencinin oturumunda çalışmaz.', {n: P.akis.length, l: esc(P.akis.map(r => r.ad).join('; '))})) : ''}
     ${P.sorular.length ? satir('sorular', VS.t('<b>{n} çözümleme sorusu</b> rapordaki PEARLS çözümleme bölümüne eklenir.', {n: P.sorular.length})) : ''}
     <p class="not">${esc(VS.t('Öğrenciye görünen metinler olayın dilinde ({dil}) eklenir.', {dil: VS.dilAdi ? VS.dilAdi(P.dil) : P.dil}))}</p></div>`;
+}
+/* Yaklaşımın izlediği göstergeler karakter karakter seçilir; önerilenler işaretli gelir */
+function gosSecenekHtml(P) {
+  const l = P.gosSecenek.filter(c => c.turler.length);
+  if (!l.length) return '';
+  return `<div class="yk-gos"><b>Karakter göstergeleri</b><p class="not">${esc(VS.t('Bu yaklaşımın geliştirmek istediği durumlardır. Her karakter için eklenecek göstergeleri seçiniz; başlangıç değerleri ve hedefleri karakterin özelliklerinden değiştirilebilir.'))}</p>
+    ${l.map(c => `<div class="yk-gos-k"><span id="yk-g-${esc(c.kid)}">${esc(c.ad)}</span><div class="hz-cihaz" role="group" aria-labelledby="yk-g-${esc(c.kid)}">${c.turler.map(k => `<button type="button" class="hz-cihaz-d" data-yk="gos" data-k="${esc(c.kid)}" data-t="${k}" aria-pressed="${P.gostergeler.some(g => g.kid === c.kid && g.tur === k)}" title="${esc(VS.t(VS.GOSTERGE[k].aciklama))}">${esc(VS.t(VS.GOSTERGE[k].ad))}</button>`).join('')}</div></div>`).join('')}</div>`;
 }
 async function sihirbaz() {
   const v = VS.st.vaka;
@@ -672,13 +705,14 @@ async function sihirbaz() {
   el.className = 'yk-sihirbaz';
   const ciz = () => {
     const l = SIRA.filter(x => DURUM.alan === 'hepsi' || Y[x].alan === DURUM.alan);
-    el.innerHTML = `<p class="not" style="margin-top:0">Kaynaklarla desteklenen bir öğretim yaklaşımı seçiniz. Sihirbaz yaklaşımın adımlarını, brifing ekini, konuşma konularını, etkileşim önerilerini ve gerekiyorsa karakter ve nesneleri olaya ekler; hepsini sonradan düzenleyebilirsiniz.</p>
+    el.innerHTML = `<p class="not" style="margin-top:0">Kaynaklarla desteklenen bir öğretim yaklaşımı seçiniz. Sihirbaz yaklaşımın adımlarını, brifing ekini, konuşma konularını, karakter göstergelerini, etkileşim önerilerini ve gerektiğinde karakter ve nesneleri olaya ekler; hepsini sonradan düzenleyebilirsiniz.</p>
       <div class="pn-filtre yk-filtre" role="group" aria-label="Alan">${[['hepsi', 'Tümü']].concat(ALAN).map(([k, a]) => `<button type="button" data-yk="alan" data-k="${k}" aria-pressed="${DURUM.alan === k}">${a}</button>`).join('')}</div>
       <div class="yk-duzen"><div class="yk-liste">${l.map(kartHtml).join('')}</div><div class="yk-sag">${DURUM.secili ? onizleme(v, DURUM.secili, hedef) : '<p class="not yk-bos">Ayrıntıları görmek için bir yaklaşım seçiniz.</p>'}</div></div>`;
   };
   el.addEventListener('click', e => {
     const b = e.target.closest('[data-yk]');
     if (!b) return;
+    if (b.dataset.yk === 'gos') { b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); return; }
     if (b.dataset.yk === 'alan') DURUM.alan = b.dataset.k;
     else if (b.dataset.yk === 'sec') { DURUM.secili = b.dataset.id; hedef = null; }
     ciz();
@@ -701,12 +735,13 @@ async function sihirbaz() {
     if (!DURUM.secili) { VS.tost('Bir yaklaşım seçiniz.'); return false; }
     secim = {hedef};
     el.querySelectorAll('[data-yk-oge]').forEach(x => { secim[x.dataset.ykOge] = x.checked; });
+    secim.gosterge = [...el.querySelectorAll('[data-yk=gos][aria-pressed=true]')].map(x => [x.dataset.k, x.dataset.t]);
   }}]});
   if (i !== 1 || !secim) return;
   VS.kayitNoktasi();
   const r = uygula(v, DURUM.secili, secim);
   VS.degisti('hepsi');
-  const parca = [r.karakter ? VS.t('bir karakter') : '', r.nesne ? VS.t('bir nesne') : '', r.konu ? VS.t('{n} konuşma konusu', {n: r.konu}) : '', r.akis ? VS.t('{n} etkileşim önerisi', {n: r.akis}) : ''].filter(Boolean);
+  const parca = [r.karakter ? VS.t('bir karakter') : '', r.nesne ? VS.t('bir nesne') : '', r.konu ? VS.t('{n} konuşma konusu', {n: r.konu}) : '', r.gosterge ? VS.t('{n} karakter göstergesi', {n: r.gosterge}) : '', r.akis ? VS.t('{n} etkileşim önerisi', {n: r.akis}) : ''].filter(Boolean);
   const liste = parca.length > 1 ? VS.t('{a} ve {b}', {a: parca.slice(0, -1).join(', '), b: parca[parca.length - 1]}) : parca[0];
   const yAd = Y[DURUM.secili] ? VS.t(Y[DURUM.secili].ad.tr) : v.meta.yaklasim.ad;
   VS.tost([VS.t('Uygulanan yaklaşım: {ad}.', {ad: yAd}), liste ? VS.t('Olaya {l} eklendi.', {l: liste}) : '', r.akis ? VS.t('Önerileri Akış görünümünde onaylayınız.') : ''].filter(Boolean).join(' '), 6500);

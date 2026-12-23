@@ -20,11 +20,12 @@ const sigma = x => 1 / (1 + Math.exp(-x));
 /* ---------- Resimli kısa tur ---------- */
 const TUR = [
   ['ana', T('Başlangıç ekranı'), T('Başlangıç ekranında ODAK kısaca tanıtılır. Oturum açmadan örnek olayların temel tanımlarına bakabilir ve onları oynayabilirsiniz. Olay hazırlama ve tasarım araçları oturum açıldıktan sonra kullanılır.')],
-  ['hazirla', T('Senaryodan olay'), T('Hazırla görünümünde olayı birkaç cümleyle anlatırsınız. Dil modeli ortamı, karakterleri, gizli bilgileri ve diyalogları içeren bir taslak çıkarır; olaya yalnızca onayladığınız öğeler girer.')],
+  ['hazirla', T('Senaryodan olay'), T('Hazırla görünümünde olayı birkaç cümleyle anlatırsınız. Dil modeli ortamı, karakterleri, karakter göstergelerini, gizli bilgileri ve diyalogları içeren bir taslak çıkarır; olaya yalnızca onayladığınız öğeler girer.')],
+  ['acik', T('Açık olayın ayrıntıları'), T('Bir olay açıkken Hazırla görünümü, örnek olaylar dâhil, olaya tanımlanmış bütün ayrıntıları gösterir. Diyaloglar, göstergeler, gizli bilgiler ve etkileşimler bölüm bölüm yerinde düzenlenir.')],
   ['tasarla', T('Ortamın tasarlanması'), T('Tasarla görünümünde nesneleri katalogdan plana sürükler, karakterleri yerleştirir ve sağdaki panelden ayarlarını düzenlersiniz.')],
-  ['akis', T('Etkileşim akışı'), T('Akış görünümünde bir olay gerçekleştiğinde neler olacağı kurallarla tanımlanır: Bir karakterin söze girmesi, bir bildirimin çıkması ya da sürenin daralması gibi.')],
-  ['oyna', T('Görüşme'), T('Oyna görünümünde ortamda dolaşır, ipuçlarını inceler ve karakterlerle görüşürsünüz. Güven ve gerginlik göstergeleri karakterin size ne ölçüde açıldığını gösterir.')],
-  ['rapor', T('Rapor'), T('Görüşmenin sonunda rapor açılır. Raporda puan, açığa çıkan bilgiler, iletişim davranışları, güven ve gerginlik grafiği ve çözümleme soruları yer alır.')],
+  ['akis', T('Etkileşim akışı'), T('Akış görünümünde bir olay gerçekleştiğinde neler olacağı kurallarla tanımlanır: Bir karakterin söze girmesi, öğrencinin incelediği nesneye tepki vermesi, bir bildirimin çıkması ya da sürenin daralması gibi.')],
+  ['oyna', T('Görüşme'), T('Oyna görünümünde ortamda dolaşır, ipuçlarını inceler ve karakterlerle görüşürsünüz. Güven, gerginlik ve karaktere özgü göstergeler, tutumunuzun karakteri nasıl etkilediğini gösterir.')],
+  ['rapor', T('Rapor'), T('Görüşmenin sonunda rapor açılır. Raporda puan, değerlendirme ölçütlerinin sonuçları, açığa çıkan bilgiler, iletişim davranışları, güven ve gerginlik grafiği, karakter göstergelerinin seyri ve çözümleme soruları yer alır.')],
   ['panel', T('Dersler ve ödevler'), T('Panelde dersler oluşturulur, olaylar ödev olarak verilir ve öğrencilerin sonuçları çözümlenir. Yönetici aynı panelden başvuruları, kullanıcıları ve ayarları yönetir.')],
   ['disa', T('Dışa aktarma ve paylaşım'), T('Olayı tek dosyalık öğrenci sürümü, SCORM paketi ya da web paketi olarak dışa aktarabilir, ODAK sunucusunda bağlantıyla paylaşabilirsiniz.')]
 ];
@@ -407,6 +408,36 @@ function akis(dil) {
   </svg><figcaption>${esc(td(dil, 'Dil modeli olay hazırlanırken öneri getirir. Öğrencinin görüşmesinde karakterin yanıtlarını onaylanmış metinler ve durum motoru belirler; öğretim elemanı izin verirse dil modeli yalnızca motorun tanıyamadığı cümleleri yorumlar.'))}</figcaption></figure>`;
 }
 
+/* ---------- Karakter göstergeleri ve kılavuzun 1.9 bölümleri ----------
+   Bu metinler sözlük yoluyla her dile çevrilir. [@anahtar] biçimindeki atıflar kaynakçadaki numaraya dönüşür. */
+const GOSTERGE_METIN = [T('Güven ve gerginlik her karakterde bulunur. Olayın amacına göre karaktere kaygı, ağrı, utanç, umut, öz yeterlik, sorumluluk alma ya da risk farkındalığı gibi göstergeler eklenir. Her gösterge alanyazında tanımlanmış bir yapıyı 0 ile 100 arasında bir değerle temsil eder: Örneğin kaygı hastane anksiyete ve depresyon ölçeğinin [@zigmond1983], ağrı sayısal derecelendirme ölçeğinin [@hjermstad2011], öz yeterlik ise öz yeterlik kuramının [@bandura1977] tanımladığı yapıya karşılık gelir. Kaynaklar yapının tanımı içindir; ODAK bu ölçekleri uygulamaz ve göstergeler klinik ya da psikolojik ölçüm yerine geçmez.'),
+  T('Göstergenin değeri öğrencinin iletişim davranışlarından, açılan bilgilerden, konuşulan konulardan, incelenen nesnelerden, geçen süreden ve etkileşim akışından etkilenir. İyi yöndeki aynı davranış yinelendikçe etkisi azalır. Etkilerin büyüklükleri tasarım değerleridir ve olay içinde değiştirilebilir. Göstergesi başlangıcına göre iyileşen karakterin gizli bilgilerinin açılma eşiği en çok 8 puan düşer; böylece karakterin durumuna gösterilen özen görüşmenin gidişine yansır.'),
+  T('Göstergeler öğretim yaklaşımına ve değerlendirme ölçütüne göre seçilir. Hedef konan göstergelerde hedefe ulaşma oranı puana katılır. Raporda her ölçütün sonucu, ölçüte bağlı göstergelerin hedefe ulaşma oranı ile ilgili puan bileşenlerinin ortalamasıdır ve dayandığı değerlerle birlikte verilir. Kitaplıktaki göstergeler aşağıda listelenmiştir.')];
+const KILAVUZ = [
+  [T('Sahne ve açık olay'), [
+    T('Hazırla görünümünde sahne duvar, kapı ve pencerelerle başlar. Dil modeli seçiliyse model, ortam şablonundaki eşyalardan senaryoya uyanları seçer ve katalogdaki eksik eşyaları gerekçeleriyle önerir; model kullanılmadığında şablonun eşyaları önerilir. Öneriler Taslak onayı adımının Sahne bölümünde onayınıza gelir ve yalnızca onayladığınız eşyalar plana yerleşir. Etkileşim önerileri olay oluşturulduktan sonra onaylanmış sahne üzerinden hazırlanır.'),
+    T('Bir olay açıkken Hazırla görünümüne geçildiğinde Açık olay görünümü gelir. Örnek olaylar dâhil, açılan her olayın bütün ayrıntıları burada gösterilir: Olay bilgileri ve çözüm odakları, karakterlerin kişiliği, göstergeleri, konuları, gizli bilgileri, araya girmeleri, karaktere özgü tepkileri ve hazır cümleleri, sahnedeki nesneler ve etkileşimler. Her bölüm yanındaki Düzenle düğmesiyle yerinde değiştirilir; Geri al düğmesi son değişikliği geri alır. Burada yapılan değişiklikler Tasarla ve Oyna görünümlerinde de geçerlidir. Senaryodan yeni olay hazırlamaya üstteki Yeni olay hazırla seçeneğiyle geçilir.'),
+    T('Dil modeli taslak, sahne, diyalog ya da etkileşim önerisi hazırlarken olayı değiştirebilecek bütün araçlar ve klavye kısayolları kapanır. İşlemin adını ve geçen süreyi gösteren kartta yalnızca Durdur düğmesi çalışır. Başka bir bölüme geçmek istendiğinde işlemin durdurulup durdurulmayacağı sorulur. Onay bekleyen etkileşim önerileri varken oynatmaya geçildiğinde, onaylanmayan önerilerin oynatmada çalışmayacağı hatırlatılır.')]],
+  [T('Karakter göstergeleri ve değerlendirme ölçütleri'), [
+    T('Güven ve gerginlik her karakterde bulunur. Bunların yanına karakterin olaydaki durumuna göre kaygı, ağrı, utanç, umut, öz yeterlik, iş birliği isteği, sorumluluk alma ya da risk farkındalığı gibi göstergeler eklenebilir. Karakter ayarlarındaki Karakter göstergeleri bölümünde Kitaplıktan seç düğmesi yirmi beş hazır göstergeyi açar. Göstergeler öğretim yaklaşımına ve değerlendirme ölçütüne göre süzülür; her göstergenin açıklaması ve kaynakları kartında yer alır. Kitaplıkta bulunmayan bir durum için Yeni gösterge tanımla düğmesi kullanılır.'),
+    T('Her göstergenin başlangıç değeri, hedefi, öğrenciye gösterilip gösterilmeyeceği ve hangi davranışlardan, bilgilerden, konulardan, nesnelerden ya da eylemlerden ne kadar etkileneceği belirlenir. Göstergeler karakterden karaktere farklı seçildiğinde aynı ortamdaki kişiler öğrenciye farklı tepkiler verir. Göstergesi iyileşen karakterin gizli bilgilerini açması kolaylaşır; göstergenin düzeyi karakterin beden diline ve durum etiketine yansır.'),
+    T('Olay sekmesinde olayın değerlendirme ölçütleri işaretlenir. Hedef konan göstergeler puanın Gösterge hedefleri bileşenini oluşturur; bu bileşenin ağırlığı Olay sekmesinden ayarlanır. Raporda her göstergenin seyri, hedefe ulaşıp ulaşmadığı, değeri en çok etkileyen davranışlar ve her ölçütün sonucu gösterilir. Öğretim yaklaşımı seçildiğinde sihirbaz yaklaşıma uygun göstergeleri karakter karakter önerir; Hazırla görünümünde dil modeli de her karakter için gösterge önerir ve nedenini yazar.')]],
+  [T('Etkileşimler ve nesnelere verilen tepkiler'), [
+    T('Etkileşimi bulunmayan bir olay Akış görünümünde açıldığında kural tabanlı öneriler kendiliğinden gelir ve onayınızı bekler. Dil modeliyle öner düğmesi karakterlerin nesnelere, beklenmedik gelişmelere ve kendi göstergelerindeki değişime vereceği sözleri olaya özgü biçimde yazar; aynı tetiği kullanan kural tabanlı önerilerin yerini bu öneriler alır. Akış listesinin altında karakterlerin tanımından gelen davranışlar da görülür: Araya girmeler, gizli bilgi eşikleri ve göstergelerin etkileri gibi.'),
+    T('Öğrenci bir nesneyi incelediğinde, aldığında ya da bir karaktere gösterdiğinde karakterler tepki verebilir. Seçili nesnenin ayarlarındaki Karakter tepkisi bölümünde kimin ne söyleyeceği ve hangi göstergesinin değişeceği tek adımda tanımlanır. Tepki tanımlanmamış olsa da gizli bilgisi o nesneyle ilgili olan ya da nesnenin sahibi seçilen karakter, yakındaysa ya da görüşme devam etmekteyse nesneyle ilgilenildiğini fark eder. Bu davranış Olay sekmesinden kapatılabilir.')]]
+];
+const KILAVUZ_OGRENCI = T('Görüşme panelinde güven ve gerginliğin yanında karaktere özgü göstergeler de bulunabilir: Kaygı, ağrı, umut ya da risk farkındalığı gibi. Bunların değişimi söylediklerinizin karakteri nasıl etkilediğini gösterir. Karakterler ortamda neyle ilgilendiğinizi de fark eder; bir nesneyi incelediğinizde söze girebilir ya da davranışlarını değiştirebilirler.');
+/* Göstergelerin listesi: açıklama, beklenen yön, ölçütler, yaklaşımlar ve kaynak numaraları */
+function gostergeBolumu(dil, no, atif, yaklasimAd) {
+  if (!VS.GOSTERGE) return '';
+  const n = k => VS.KAYNAKLAR[k] ? no(VS.KAYNAKLAR[k]) : 0, m = s => atif(td(dil, s).replace(/\[@(\w+)\]/g, (x, k) => '[' + n(k) + ']'));
+  return `<section class="bl-bolum"><h3>${esc(td(dil, 'Karakter göstergeleri ve değerlendirme ölçütleri'))}</h3>${GOSTERGE_METIN.map(p => `<p>${m(p)}</p>`).join('')}
+    <ul class="bl-yk">${VS.GOSTERGE_SIRA.map(k => { const G = VS.GOSTERGE[k], nl = G.kaynak.map(n).filter(Boolean); return `<li><b>${esc(td(dil, G.ad))}</b> <span>${esc(td(dil, G.iyi === 'dusuk' ? 'Azalması beklenir' : 'Artması beklenir'))}</span><br>${atif(td(dil, G.aciklama) + (nl.length ? ' [' + nl.join(', ') + ']' : ''))}
+      <small>${esc(td(dil, 'Ölçütler: {l}', {l: G.olcut.map(x => td(dil, VS.OLCUT[x])).join(', ')}))}${G.yaklasim.length ? '. ' + esc(td(dil, 'Yaklaşımlar: {l}', {l: G.yaklasim.map(yaklasimAd).filter(Boolean).join(', ')})) : ''}</small></li>`; }).join('')}</ul></section>`;
+}
+/* Gösterge kaynakları kaynakçaya yaklaşım kaynaklarından sonra eklenir */
+const gostergeKaynaklari = no => { for (const p of GOSTERGE_METIN) for (const [, k] of p.matchAll(/\[@(\w+)\]/g)) if (VS.KAYNAKLAR[k]) no(VS.KAYNAKLAR[k]); for (const k of VS.GOSTERGE_SIRA || []) for (const x of VS.GOSTERGE[k].kaynak) if (VS.KAYNAKLAR[x]) no(VS.KAYNAKLAR[x]); };
+
 /* ---------- Bölümlere eklenenler ---------- */
 /* Bilimsel temeller bölümlerinin sırası: 0 deneyimsel öğrenme, 1 etmenler, 2 iletişim, 3 bulunuşluk, 4 ölçme, 5 sentetik öğrenciler, 6 dil modeli */
 const EK = {0: dongu, 1: d => etmen(d) + etmenFormul(d), 2: d => iletisim(d) + iletisimFormul(d), 3: ipucu, 4: d => madde(d) + sira(d) + olcmeFormul(d), 5: d => sentetik(d) + sentetikFormul(d), 6: akis};
@@ -422,6 +453,10 @@ VS.bilim = {
       if (g.complete && !g.naturalWidth && g.getAttribute('src')) yok(); else g.addEventListener('error', yok, {once: true});
     }
   },
-  turListesi: () => TUR.map(x => x[0])
+  turListesi: () => TUR.map(x => x[0]),
+  gostergeBolumu, gostergeKaynaklari,
+  /* Kılavuzun sözlükten çevrilen bölümleri: [başlık, [paragraflar]] */
+  kilavuz: dil => KILAVUZ.map(([b, p]) => [td(dil, b), p.map(x => td(dil, x))]),
+  kilavuzOgrenci: dil => td(dil, KILAVUZ_OGRENCI)
 };
 }

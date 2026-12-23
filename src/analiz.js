@@ -214,6 +214,8 @@ VS.raporNesnesi = R => {
     cozum: r.cozum ? {ozet: r.cozum.ozet, odaklar: r.cozum.odaklar.map(o => ({ad: o.ad, ulasildi: o.tamam}))} : null,
     oneriDestegi: R.oneri || null,
     yorumDestegi: R.yorum || null,
+    olcutler: (r.olcutler || []).map(o => ({olcut: o.id, ad: o.ad, oran: Math.round(o.oran * 100)})),
+    gostergeler: (r.gostergeler || []).map(g => ({karakter: g.karAd, ad: g.ad, tur: g.gtur, baslangic: g.bas, son: g.son, iyiYon: g.iyi, hedef: g.hedef, hedefeUlasti: g.oran === null ? null : g.oran === 1})),
     olcekler: (r.olcekler || []).map(o => ({ad: o.ad, cerceve: o.cerceve, baslangic: o.bas, son: o.son, enDusuk: o.enAz, enYuksek: o.enCok, dilim: o.dilim ? o.dilim.ad : '',
       etkiler: o.katki.map(k => ({etiket: k.etiket, deger: k.deger})), seyir: o.gecmis.map(g => ({saniye: Math.round(g.zaman / 1000), tur: g.tur, deger: g.deger}))})),
     gecmis: Object.fromEntries(Object.entries(r.gecmis).map(([id, g]) => [g.ad, g.veri])),

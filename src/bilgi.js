@@ -86,10 +86,6 @@ const M = {
       ['Konuşmanın akışı', [
         'Karakterler tek tek cümlelerin yanında konuşmanın akışına da yanıt verir. Öğrenci karakterin az önce değindiği bir konuyu "Neden?", "Nasıl yani?" ya da "Peki sonra?" gibi kısa bir soruyla sürdürdüğünde karakter aynı konuda kalır. Henüz anlatmadığı bir bilgiye değinmişse güveni yeterliyse anlatır, değilse çekincesini söyler; anlattığı bir bilgiye yeni bir ayrıntı ekler, anlatacakları tükenince bunu belirtir. Karakter anlatmak istediği bir şey olduğunu sezdirdiğinde öğrencinin kısa onayı ya da güvencesi bilginin anlatılmasını sağlar; öğrenci karşılık vermezse karakter bir kez daha sorar.',
         'Görüş, duygu ve destek soruları ("Sizce ne yapmalıyız?", "Şu an nasıl hissediyorsunuz?", "Size bu konuda yardımcı olabilirim") güvene göre ayrı yanıtlar almaktadır; soru biçimindeki öneriler iş birliği arama olarak kodlanır. Karakter aynı cümleyi kısa aralıkla yinelemez. Bütün bilgilerini anlatan karakter, açık sorulara ve "Başka eklemek istediğiniz bir şey var mı?" davetine bundan sonra ne yapılacağını sorarak yanıt verir. Bu yanıtlar karaktere özgü olarak yazılabilir: Diyaloglar adımında dil modeli "Konuşmanın akışına tepkiler" grubunu karakterin ağzından yazar. Tasarla görünümündeki Test sekmesinin Konuşma akışı bölümü her karakterle bu türden bir görüşme oynar; kısa aralıkla yinelenen yanıtları, anlaşılmayan ifadeleri ve eksik tepkileri gösterir.']],
-      ['Sahne ve açık olay', [
-        'Hazırla görünümünde sahne duvar, kapı ve pencerelerle başlar. Dil modeli seçiliyse model, ortam şablonundaki eşyalardan senaryoya uyanları seçer ve katalogdaki eksik eşyaları gerekçeleriyle önerir; model kullanılmadığında şablonun eşyaları önerilir. Öneriler Taslak onayı adımının Sahne bölümünde onayınıza gelir ve yalnızca onayladığınız eşyalar plana yerleşir. Etkileşim önerileri olay oluşturulduktan sonra onaylanmış sahne üzerinden hazırlanır.',
-        'Bir olay açıkken Tasarla, Oyna ya da Rapor görünümünden Hazırla görünümüne geçildiğinde Açık olay görünümü gelir. Bu görünümde her karakterin açılış cümleleri, konuları, gizli bilgilere ait söyleyişleri, araya girmeleri ve karaktere özgü tepkileri gruplar hâlinde okunur. Karakterin yanındaki düğmelerle söyleyişler Tasarla görünümünde düzenlenebilir ya da dil modeliyle zenginleştirilebilir. Üstteki seçenekten senaryodan yeni olay hazırlamaya geçilebilir.',
-        'Dil modeli taslak, sahne, diyalog ya da etkileşim önerisi hazırlarken başka bir bölüme geçmek istendiğinde işlemin durdurulup durdurulmayacağı sorulur. Etkileşim önerileri hazırlanırken yeni etkileşim, hazır kalıp ve öneri ekleme kapalıdır. Onay bekleyen etkileşim önerileri varken oynatmaya geçildiğinde, onaylanmayan önerilerin oynatmada çalışmayacağı hatırlatılır.']],
       ['Dışa aktarma ve yayımlama', [
         'Dosya menüsündeki "Dışa aktar ve yayımla" penceresi beş seçenek sunar. Öğrenci dosyası tek bir HTML dosyasıdır; grafik motoru, modeller ve yazı tipleri dosyanın içindedir ve dosya internet bağlantısı olmadan da açılır. SCORM 1.2 paketi Moodle, Canvas ve Blackboard gibi öğrenme yönetim sistemlerine yüklenir; sisteme yalnızca tamamlanma durumu, süre ve puan iletilir. Web paketi bir sunucuya ya da GitHub Pages gibi bir hizmete yüklenmek üzere hazırlanır. Tasarım dosyası olayı başka bir öğretim elemanıyla düzenlemek, JSON dosyası ise yedeklemek içindir. Pencerede her seçenek için adım adım bir yayımlama rehberi bulunmaktadır.']],
       ['Bağlantıyla paylaşım', [
@@ -172,10 +168,6 @@ const M = {
       ['Conversation flow', [
         'Characters respond to the flow of the conversation as well as to single sentences. When a student follows up on something the character has just mentioned with a short question such as "Why?", "What do you mean?" or "And then?", the character stays on the same subject. If it touched on information not yet told, the character tells it when trust is sufficient and otherwise voices its reluctance; for information already told, it adds a new detail and says so when it has nothing more to tell. When the character hints that there is something it wants to tell, a short agreement or reassurance from the student lets it tell; if the student does not respond, the character asks once more.',
         'Questions about opinions, feelings and support ("What do you think we should do?", "How are you feeling right now?", "I can help you with that") get different replies depending on trust; proposals phrased as questions are coded as seeking collaboration. A character does not repeat the same sentence within a short interval. Once a character has told all its information, it answers open questions and the invitation "Is there anything else you would like to add?" by asking what happens next. These replies can be written for each character: in the Dialogues step the language model writes the "Reactions to the flow of the conversation" group in the character\'s voice. The Conversation flow section of the Test tab in the Design view plays such a conversation with every character and shows replies repeated at short intervals, statements that were not understood and missing reactions.']],
-      ['Scene and open scenario', [
-        'In the Prepare view the scene starts with walls, doors and windows. If a language model is selected, it chooses the furniture from the room template that fits the scenario and suggests missing items from the catalogue with reasons; without a model, the template\'s furniture is suggested. The suggestions come for your approval in the Scene section of the Draft approval step, and only the items you approve are placed on the plan. Interaction suggestions are prepared after the scenario is created, based on the approved scene.',
-        'When a scenario is open and you switch to the Prepare view from Design, Play or Report, the Open scenario view appears. It shows, grouped by character, the opening lines, topics, phrasings for hidden information, interjections and character-specific reactions. The buttons next to each character let you edit the phrasings in the Design view or enrich them with a language model. The option at the top switches to preparing a new scenario from a script.',
-        'If you try to switch to another section while the language model is preparing a draft, a scene, dialogues or interaction suggestions, you are asked whether to stop the process. While interaction suggestions are being prepared, adding new interactions, ready-made patterns and suggestions is turned off. When interaction suggestions are still awaiting approval and you switch to play, you are reminded that unapproved suggestions do not run during play.']],
       ['Exporting and publishing', [
         'The "Export and publish" window in the File menu offers five options. The student file is a single HTML file that contains the graphics engine, models and fonts, and it opens without an internet connection. The SCORM 1.2 package uploads to learning management systems such as Moodle, Canvas and Blackboard, and only completion status, time and score are sent to the system. The web package is prepared for a web server or a service such as GitHub Pages. The design file is for editing the scenario with another instructor, and the JSON file is for backups. The window includes a step-by-step publishing guide for each option.']],
       ['Sharing by link', [
@@ -229,6 +221,10 @@ Object.assign(M, VS.KILAVUZ_EK || {});
 /* Pedagojik yaklaşımlar kitaplığı: kaynakları kaynakçaya eklenir (aynı kaynak aynı numarayı alır) */
 const kaynakNo = k => { let i = KAYNAK.indexOf(k); if (i < 0) { KAYNAK.push(k); i = KAYNAK.length - 1; } return i + 1; };
 const YK = VS.pedagoji ? VS.pedagoji.rehberListe(kaynakNo) : [];
+if (VS.bilim && VS.bilim.gostergeKaynaklari) VS.bilim.gostergeKaynaklari(kaynakNo);
+/* Öğretim elemanı kılavuzunda "Konuşmanın akışı" bölümünden sonra, öğrenci kılavuzunda "Görüşme" bölümünün sonunda yer alan, sözlükten çevrilen bölümler */
+const ogretimBolumleri = T => { const l = T.kilavuzOgretim.slice(); if (VS.bilim && VS.bilim.kilavuz) l.splice(10, 0, ...VS.bilim.kilavuz(dil)); return l; };
+const ogrenciBolumleri = T => T.kilavuzOgrenci.map(([b, p], i) => [b, i === 1 && VS.bilim && VS.bilim.kilavuzOgrenci ? p.concat([VS.bilim.kilavuzOgrenci(dil)]) : p]);
 const yaklasimBolum = T => YK.length ? `<section class="bl-bolum"><h3>${esc(T.ykBaslik)}</h3>${T.ykGiris.map(x => `<p>${atif(x)}</p>`).join('')}
   <ul class="bl-yk">${YK.map(y => `<li><b>${esc(yx(y.ad))}</b> <span>${esc(yx(y.alan))}</span><br>${atif(yx(y.kisa) + ' [' + y.kaynak.join(', ') + ']')}</li>`).join('')}</ul></section>` : '';
 /* Yaklaşım adları ve kısa açıklamaları: o dilde yazılmışsa o, değilse çeviri sözlüğü, o da yoksa İngilizcesi */
@@ -249,7 +245,7 @@ function govde() {
   const T = M[dil], ogr = !!(VS.st && VS.st.ogrenci);
   if (sekme === 'kurumlar') return `<h2 id="bl-kurum-baslik">${esc(T.kurumBaslik)}</h2><div id="bl-kurumlar" aria-busy="true"><p class="not">${esc(T.kurumYukleniyor)}</p></div>`;
   if (sekme === 'temel') {
-    return `<h2>${esc(T.sekme.temel)}</h2>${temelBolum(T.temel)}${yaklasimBolum(T)}
+    return `<h2>${esc(T.sekme.temel)}</h2>${temelBolum(T.temel)}${VS.bilim && VS.bilim.gostergeBolumu ? VS.bilim.gostergeBolumu(dil, kaynakNo, atif, k => (VS.pedagoji.Y[k] ? yx(VS.pedagoji.Y[k].ad) : '')) : ''}${yaklasimBolum(T)}
       <section class="bl-kaynak"><h3>${esc(T.kaynakca)}</h3><ol>${KAYNAK.map((k, i) => `<li id="bk-${i + 1}">${esc(k)}</li>`).join('')}</ol></section>`;
   }
   if (sekme === 'ekip') {
@@ -261,8 +257,8 @@ function govde() {
   }
   return `<h2>${esc(T.sekme.kilavuz)}</h2><p class="bl-giris">${esc(T.giris)}</p>
     ${ogr || !VS.bilim ? '' : VS.bilim.kisaTur(dil)}
-    ${ogr ? '' : `<h2 class="bl-ara">${esc(T.ogretim)}</h2>${acilir(T.kilavuzOgretim)}`}
-    <h2 class="bl-ara">${esc(T.ogrenci)}</h2>${ogr ? bolum(T.kilavuzOgrenci) : acilir(T.kilavuzOgrenci)}`;
+    ${ogr ? '' : `<h2 class="bl-ara">${esc(T.ogretim)}</h2>${acilir(ogretimBolumleri(T))}`}
+    <h2 class="bl-ara">${esc(T.ogrenci)}</h2>${ogr ? bolum(ogrenciBolumleri(T)) : acilir(ogrenciBolumleri(T))}`;
 }
 function ciz() {
   const T = M[dil], k = $('#bilgi');

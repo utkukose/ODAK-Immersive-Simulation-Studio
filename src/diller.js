@@ -67,6 +67,12 @@ const L_FR = {
   destek: ['je peux vous aider', 'je peux t’aider', 'je veux vous aider', 'je veux t’aider', 'je vais vous aider', 'je vais t’aider', 'nous pouvons vous aider', 'on peut vous aider',
     'je peux vous soutenir', 'je peux te soutenir', 'je suis là pour vous', 'je suis là pour toi', 'vous n’êtes pas seul', 'vous n’êtes pas seule', 'tu n’es pas seul', 'tu n’es pas seule',
     'on va trouver une solution', 'trouver une solution ensemble', 'quelqu’un qui peut vous aider', 'vous orienter vers', 't’orienter vers', 'je ferai de mon mieux'],
+  gelisSor: ['qu’est-ce qui vous amène', 'qu’est-ce qui t’amène', 'ce qui vous amène', 'qu’est-ce qui vous a amené', 'pourquoi êtes-vous venu', 'pourquoi venez-vous', 'pourquoi es-tu venu', 'motif de votre visite', 'motif de votre consultation',
+    'motif de la consultation', 'quel est le problème', 'quel est votre problème', 'qu’est-ce qui ne va pas', 'qu’est-ce qui vous arrive', 'qu’est-ce qui t’arrive', 'que vous arrive-t-il', 'de quoi souhaitez-vous parler', 'de quoi voulez-vous parler',
+    'de quoi aimeriez-vous parler', 'de quoi aimerais-tu parler'],
+  gelisAc: ['comment puis-je vous aider', 'comment puis-je t’aider', 'comment je peux vous aider', 'en quoi puis-je vous aider', 'en quoi puis-je t’aider', 'que puis-je faire pour vous', 'que puis-je faire pour toi', 'je vous écoute', 'je t’écoute', 'qu’est-ce qui s’est passé', 'que s’est-il passé', 'qu’est-ce qui se passe', 'que se passe-t-il'],
+  kaygiSor: ['qui vous inquiète', 'qui t’inquiète', 'qui vous préoccupe', 'qui te préoccupe', 'qui vous fait peur', 'qui te fait peur', 'qui vous angoisse', 'qui t’angoisse', 'de quoi avez-vous peur', 'de quoi as-tu peur',
+    'que craignez-vous', 'votre plus grande crainte', 'votre plus grande inquiétude', 'votre principale inquiétude'],
   duyguSor: ['comment vous sentez-vous', 'comment te sens-tu', 'comment tu te sens', 'que ressentez-vous', 'que ressens-tu', 'comment le vivez-vous', 'comment tu le vis', 'comment ça vous affecte',
     'comment allez-vous', 'comment vas-tu', 'vous allez bien', 'tu vas bien'],
   oneri: ['et si on', 'et si nous', 'voulez-vous que', 'veux-tu que', 'vous voulez que', 'tu veux que', 'pourrions-nous', 'on pourrait', 'ça vous dirait', 'ça te dirait', 'que diriez-vous',
@@ -113,6 +119,11 @@ PAKET.fr = {
       || n.match(/\b(vous devez|tu dois)(?! (etre|avoir)\b) \S+/);
     return m ? m[0] : '';
   },
+  /* "Ces douleurs ont dû vous épuiser.", "Cela vous pèse beaucoup." yansıtma; "Vous auriez dû venir plus tôt." sitemdir */
+  empati: (tk, n, soru) => { const m = n.match(/\b(?:a|ont|avez|as) du (?:vous |te |t )?(?:etre (?:tres |si |vraiment )?(?:dur|difficile|eprouvant|penible|fatigant|stressant|angoissant|douloureux|long|lourd|epuis|fatigue|inquiet|inquiete)\w*|faire (?:tres |si |vraiment )?(?:peur|mal)|avoir (?:tres |si |vraiment )?(?:peur|mal)|souffrir|\w*(?:epuis|fatigu|inquiet|angoiss|effray|boulevers|touch|bless|pes|stress|choqu|affect|eprouv|decourag|secou)\w*)/)
+    || n.match(/\bdoi(?:t|vent) (?:beaucoup |vraiment )?(?:vous |te |t )(?:peser|inquieter|angoisser|fatiguer|epuiser|stresser|toucher|user|faire peur|faire mal)\b/) || n.match(/\bpas etonnant que (?:vous|tu)\b/)
+    || (!soru && n.match(/\b(?:vous|te|t) (?:pese|inquiete|angoisse|fatigue|epuise|tracasse|bouleverse|stresse|fait peur|fait mal)(?:nt)?\b/)); return m ? m[0] : ''; },
+  sitem: (tk, n) => { const m = n.match(/\b(?:vous auriez|tu aurais) (?:vraiment )?du (?!etre)\w+/) || n.match(/\bil (?:aurait fallu|fallait) (?:que vous|que tu|me|nous|venir|le|la)\b/); return m ? m[0] : ''; },
   kendini: (tk, n) => /\b(je suis|je m appelle|mon nom)\b/.test(n),
   olumsuz: (nn, i) => onceki(nn, i, 3).some(w => ['ne', 'n', 'pas', 'jamais', 'non', 'aucun', 'aucune'].includes(w))
 };
@@ -168,6 +179,12 @@ const L_DE = {
   destek: ['ihnen dabei helfen', 'dir dabei helfen', 'ihnen damit helfen', 'dir damit helfen', 'ich kann ihnen helfen', 'ich kann dir helfen', 'ich möchte ihnen helfen', 'ich möchte dir helfen', 'ich helfe ihnen', 'ich helfe dir', 'wir können ihnen helfen', 'wir können dir helfen',
     'ich kann sie unterstützen', 'ich kann dich unterstützen', 'ich bin für sie da', 'ich bin für dich da', 'sie sind nicht allein', 'du bist nicht allein', 'wir finden eine lösung',
     'gemeinsam eine lösung', 'jemand, der ihnen helfen kann', 'an jemanden verweisen', 'ich tue mein bestes'],
+  gelisSor: ['was führt sie', 'was führt dich', 'was hat sie hergeführt', 'was hat sie zu uns geführt', 'was bringt sie', 'was bringt dich', 'warum sind sie hier', 'warum sind sie gekommen', 'warum bist du hier', 'weshalb sind sie hier',
+    'grund ihres besuchs', 'grund für ihren besuch', 'was ist das problem', 'was ist ihr problem', 'was für beschwerden haben sie', 'welche beschwerden haben sie', 'was fehlt ihnen', 'was fehlt dir', 'was ist los', 'worüber möchten sie sprechen',
+    'worüber möchtest du sprechen'],
+  gelisAc: ['wie kann ich ihnen helfen', 'wie kann ich dir helfen', 'womit kann ich ihnen helfen', 'was kann ich für sie tun', 'was kann ich für dich tun', 'ich höre ihnen zu', 'ich höre dir zu', 'ich höre zu', 'was ist passiert', 'was ist geschehen', 'was ist denn passiert'],
+  kaygiSor: ['was beunruhigt sie', 'was beunruhigt dich', 'was macht ihnen sorgen', 'was macht dir sorgen', 'was macht ihnen am meisten sorgen', 'was macht dir am meisten sorgen', 'was macht ihnen die größten sorgen',
+    'was macht ihnen angst', 'was macht dir angst', 'was macht ihnen am meisten angst', 'was bereitet ihnen', 'was besorgt sie', 'wovor haben sie', 'wovor hast du', 'ihre größte sorge', 'deine größte sorge', 'ihre größte angst'],
   duyguSor: ['wie fühlen sie sich', 'wie fühlst du dich', 'was fühlen sie', 'was fühlst du', 'wie geht es ihnen', 'wie geht es dir', 'wie gehen sie damit um', 'wie gehst du damit um',
     'was macht das mit ihnen', 'was macht das mit dir', 'geht es ihnen gut', 'geht es dir gut'],
   oneri: ['sollen wir', 'wollen wir', 'wie wäre es', 'was halten sie davon', 'was hältst du davon', 'möchten sie, dass', 'soll ich', 'könnten wir', 'wäre es eine idee'],
@@ -212,6 +229,12 @@ PAKET.de = {
     if (k && !/\bsein\b/.test(n.slice(k.index))) return k[0];
     return '';
   },
+  /* "Diese Schmerzen müssen Sie sehr erschöpft haben.", "Das belastet Sie sehr." yansıtma; "Sie hätten früher kommen sollen." sitemdir */
+  empati: (tk, n, soru) => { const m = n.match(/\bmuss(?:en|t)?\b.*\b(?:erschopft|mitgenommen|belastet|verletzt|verunsichert|getroffen|gequalt|geschockt|erschreckt|uberfordert|zermurbt|ermudet|gekrankt|frustriert|zugesetzt|wehgetan|zu schaffen gemacht|zehren|zehrt)\b/)
+    || n.match(/\b(?:nimmt|nahm) (?:sie|dich) (?:\w+ )?mit\b/) || n.match(/\bsetzt (?:ihnen|dir) (?:\w+ )?zu\b/) || n.match(/\bkein wunder dass (?:sie|du)\b/)
+    || (!soru && (n.match(/\b(?:belastet|beunruhigt|bedruckt|beschaftigt|angstigt|erschopft|qualt|zermurbt|krankt|verunsichert) (?:sie|dich)\b/) || n.match(/\b(?:sie|dich) (?:\w+ ){0,2}(?:belastet|beunruhigt|bedruckt|erschopft|mitgenommen|verunsichert)\b/)
+      || n.match(/\bmacht (?:ihnen|dir) (?:\w+ )?(?:zu schaffen|angst|sorgen|kummer)\b/))); return m ? m[0] : ''; },
+  sitem: (tk, n) => { const m = n.match(/\b(?:hatten sie|hattest du|sie hatten|du hattest)\b.*\b(?:mussen|sollen|durfen)\b/); return m ? m[0] : ''; },
   kendini: (tk, n) => /\b(ich bin|ich heisse|mein name)\b/.test(n),
   olumsuz: (nn, i, p) => onceki(nn, i, 3).some(w => ['nicht', 'kein', 'keine', 'nie', 'niemals'].includes(w)) || sonraki(nn, i, p, 3).includes('nicht')
 };
@@ -264,6 +287,11 @@ const L_IT = {
   destek: ['posso aiutarla', 'posso aiutarti', 'voglio aiutarla', 'voglio aiutarti', 'la aiuto', 'ti aiuto', 'possiamo aiutarla', 'possiamo aiutarti', 'posso sostenerla', 'posso sostenerti',
     'sono qui per lei', 'sono qui per te', 'non è solo', 'non è sola', 'non sei solo', 'non sei sola', 'troviamo una soluzione', 'troveremo una soluzione', 'qualcuno che possa aiutarla',
     'indirizzarla', 'indirizzarti', 'farò del mio meglio'],
+  gelisSor: ['cosa la porta', 'cosa ti porta', 'cosa l’ha portata', 'cosa l’ha portato', 'come mai è qui', 'come mai è venuta', 'come mai è venuto', 'perché è venuta', 'perché è venuto', 'motivo della visita', 'motivo della sua visita',
+    'qual è il problema', 'qual è il suo problema', 'qual è il tuo problema', 'che disturbi ha', 'quali disturbi ha', 'di cosa vuole parlare', 'di cosa vorrebbe parlare', 'di che cosa vorrebbe parlare', 'di cosa vuoi parlare', 'di cosa vorresti parlare'],
+  gelisAc: ['come posso aiutar', 'in che modo posso aiutar', 'cosa posso fare per lei', 'cosa posso fare per te', 'la ascolto', 'ti ascolto', 'cosa è successo', 'che cosa è successo', 'cosa succede', 'cosa sta succedendo'],
+  kaygiSor: ['cosa la preoccupa', 'cosa ti preoccupa', 'cosa la spaventa', 'cosa ti spaventa', 'cosa le fa paura', 'cosa ti fa paura', 'cosa la angoscia', 'cosa ti angoscia', 'di cosa ha paura', 'di che cosa ha paura',
+    'di cosa hai paura', 'la sua più grande preoccupazione', 'la sua preoccupazione maggiore', 'la tua più grande preoccupazione'],
   duyguSor: ['come si sente', 'come ti senti', 'cosa prova', 'cosa provi', 'come sta', 'come stai', 'come la sta vivendo', 'come lo stai vivendo', 'come la fa sentire', 'come ti fa sentire',
     'sta bene', 'stai bene'],
   oneri: ['e se', 'vuole che', 'vuoi che', 'potremmo', 'che ne dice di', 'che ne dici di', 'dovremmo', 'proviamo a', 'le va di', 'ti va di'],
@@ -302,11 +330,17 @@ PAKET.it = {
     let m;
     while ((m = re.exec(n))) {
       const dopo = n.slice(m.index + m[0].length).trim().split(' ')[0] || '', prima = n.slice(0, m.index).trim().split(' ').slice(-1)[0];
-      if (['essere', 'esser', 'esserci', 'stato', 'stata'].includes(dopo) || prima === 'non') continue;
+      if (['essere', 'esser', 'esserci', 'essersi', 'stato', 'stata', 'aver', 'averla', 'averle', 'averti', 'averlo', 'averli', 'avervi'].includes(dopo) || prima === 'non') continue;
       return m[0];
     }
     return '';
   },
+  /* "Questi dolori devono averla sfinita.", "Questo le pesa molto." yansıtma; "Avrebbe dovuto venire prima." sitemdir */
+  empati: (tk, n, soru) => { const m = n.match(/\bdev(?:e|ono) (?:aver(?:la|le|ti|lo|li|vi|e)?|esser(?:e|si)?(?: stat\w)?) (?:\w+ )?(?:sfinit|stancat|spaventat|preoccupat|ferit|scoss|stressat|logorat|angosciat|provat|colpit|addolorat|turbat|fatto (?:tanto |molto )?(?:male|paura)|avuto (?:tanta |molta )?paura|dur|difficil|faticos|pesant|doloros|terribil|spaventos|frustrant)\w*/)
+    || n.match(/\bsar(?:a|anno) stat\w (?:molto |davvero |cosi )?(?:dur|difficil|faticos|pesant|doloros|stressant|angosciant|terribil|spaventos|frustrant)\w*/)
+    || n.match(/\b(?:ha|hai) passate (?:tante|parecchie|di tutti)\b/) || n.match(/\b(?:ha|hai) passato (?:tanto|molto|momenti)\b/)
+    || (!soru && n.match(/\b(?:la|ti|le) (?:pesa|preoccupa|angoscia|stanca|spaventa|logora|ferisce|turba)(?:no)?\b/)); return m ? m[0] : ''; },
+  sitem: (tk, n) => { const m = n.match(/\b(?:avrebbe|avresti|avreste) (?:proprio )?dovut\w (?!essere stat)\w+/) || n.match(/\b(?:doveva|dovevi) (?:dir|venir|avvis|avvert|chiam|controll|aspett)\w+/); return m ? m[0] : ''; },
   kendini: (tk, n) => /\b(sono|mi chiamo|il mio nome)\b/.test(n),
   olumsuz: (nn, i) => onceki(nn, i, 2).some(w => ['non', 'mai', 'nessun', 'nessuna', 'ne'].includes(w))
 };
@@ -357,11 +391,17 @@ const L_RU = {
   destek: ['могу вам с этим помочь', 'могу тебе с этим помочь', 'помочь вам с этим', 'помочь тебе с этим', 'я могу вам помочь', 'я могу тебе помочь', 'я хочу вам помочь', 'я хочу тебе помочь', 'я помогу вам', 'я помогу тебе', 'мы можем вам помочь', 'мы поможем вам',
     'я могу вас поддержать', 'я могу тебя поддержать', 'я рядом', 'вы не одни', 'вы не один', 'вы не одна', 'ты не один', 'ты не одна', 'мы найдем решение', 'найдем выход',
     'кто-то, кто может вам помочь', 'направить вас', 'сделаю все возможное'],
+  gelisSor: ['что вас привело', 'что тебя привело', 'что привело вас', 'с чем вы пришли', 'с чем вы обратились', 'на что жалуетесь', 'на что вы жалуетесь', 'какие жалобы', 'какие у вас жалобы', 'в чём проблема', 'в чём ваша проблема',
+    'в чём твоя проблема', 'почему вы пришли', 'почему вы обратились', 'что вас беспокоит', 'что тебя беспокоит', 'о чём вы хотели поговорить', 'о чём вы хотите поговорить', 'о чём ты хочешь поговорить'],
+  gelisAc: ['чем могу помочь', 'чем я могу помочь', 'чем могу вам помочь', 'чем я могу вам помочь', 'как я могу вам помочь', 'чем я могу тебе помочь', 'слушаю вас', 'я вас слушаю', 'я тебя слушаю', 'что случилось', 'что у вас случилось', 'что произошло', 'что происходит'],
+  kaygiSor: ['что вас больше всего беспокоит', 'что тебя больше всего беспокоит', 'что вас больше всего тревожит', 'что вас больше всего пугает', 'что вас тревожит', 'что тебя тревожит', 'что вас пугает', 'что тебя пугает',
+    'чего вы боитесь', 'чего ты боишься', 'чего вы больше всего боитесь', 'чего ты больше всего боишься', 'за что вы переживаете', 'о чём вы переживаете', 'ваши опасения', 'ваше главное опасение'],
   duyguSor: ['как вы себя чувствуете', 'как ты себя чувствуешь', 'что вы чувствуете', 'что ты чувствуешь', 'как вы справляетесь', 'как ты справляешься', 'как это на вас влияет',
     'с вами все в порядке', 'ты в порядке', 'как вы', 'как ты'],
   oneri: ['может быть нам', 'может нам', 'а что если', 'хотите я', 'хотите, я', 'хочешь я', 'может, мы', 'не попробовать ли', 'стоит ли нам', 'давайте'],
   genelAd: ['вещь', 'вещи', 'что-то', 'это', 'ситуация', 'дело', 'вы', 'ты', 'мне', 'я', 'и', 'а', 'ну', 'так', 'вот']
 };
+const RU_DUYGU = '(?:измота|измучи|устал|утом|тяжел|трудн|страшн|напуга|испуга|тревож|пережива|расстро|больно|одинок|нелегк|непрост|обидн|стресс|беспоко|волну|мучи|страда)';
 PAKET.ru = {
   L: L_RU,
   norm: t => String(t || '').toLocaleLowerCase('ru-RU').replace(/ё/g, 'е').replace(/[^\p{L}\p{N}?\s]/gu, ' ').replace(/\?/g, ' ? ').replace(/\s+/g, ' ').trim(),
@@ -397,6 +437,11 @@ PAKET.ru = {
     const once = n.slice(0, m.index).trim().split(' ').slice(-1)[0];
     return ['что', 'чем', 'как', 'если', 'чего', 'не'].includes(once) ? '' : m[2];
   },
+  /* "Эти боли, должно быть, вас измотали.", "Вы многое пережили." yansıtma; "Вам следовало прийти раньше." sitemdir */
+  empati: (tk, n, soru) => { const m = n.match(new RegExp('(?:^| )(?:должно быть|наверное|наверно|видимо|вероятно|представляю|могу представить)(?: [^ ?]+){0,5} ' + RU_DUYGU + '[^ ?]*'))
+    || n.match(new RegExp('(?:^| )' + RU_DUYGU + '[^ ?]*(?: [^ ?]+){0,3} (?:должно быть|наверное|наверно)(?= |$)')) || n.match(/(?:^| )(?:вы|ты) (?:уже )?(?:многое|столько|так много|немало) (?:пережил|вынес|перенес)[^ ?]*/)
+    || (!soru && n.match(/(?:^| )(?:вас|тебя)(?: [^ ?]+){0,3} (?:беспокоит|тревожит|пугает|мучает|изматывает|расстраивает|утомляет|выматывает|волнует)(?= |$)/)); return m ? m[0].trim() : ''; },
+  sitem: (tk, n) => { const m = n.match(/(?:^| )(?:вам|тебе) (?:следовало|надо было|нужно было|стоило)(?= |$)/) || n.match(/(?:^| )(?:вы должны были|ты должен был|ты должна была)(?= |$)/); return m ? m[0].trim() : ''; },
   kendini: (tk, n) => /(^| )(я|меня зовут|мое имя)( |$)/.test(n),
   olumsuz: (nn, i) => onceki(nn, i, 2).some(w => ['не', 'нет', 'ни', 'никогда'].includes(w))
 };
@@ -436,6 +481,10 @@ const L_ZH = {
     '你会怎么做', '您会怎么做', '一起想办法', '一起商量'],
   destek: ['我可以帮你', '我可以帮您', '我想帮你', '我想帮您', '我来帮你', '我来帮您', '我们可以帮你', '我们可以帮您', '我会帮你', '我会帮您', '我会支持你', '我会支持您', '我会陪着你',
     '我会陪着您', '你不是一个人', '您不是一个人', '我们一起解决', '一起解决', '找人帮你', '找人帮您', '转介', '我会尽力'],
+  gelisSor: ['您今天来是', '你今天来是', '今天来有什么事', '来看什么', '哪里不舒服', '有什么不舒服', '怎么不舒服', '有什么问题', '遇到了什么问题', '想聊什么', '想谈什么', '想聊些什么', '想谈些什么', '您为什么来', '你为什么来', '是什么让您来', '是什么让你来',
+    '是什么原因让您来', '来这里的原因'],
+  gelisAc: ['有什么可以帮', '有什么我可以帮', '我能帮您什么', '我能帮你什么', '我可以怎么帮', '我怎么帮您', '我怎么帮你', '您请说', '您说吧', '你说吧', '发生了什么', '出了什么事', '怎么了', '怎么回事'],
+  kaygiSor: ['担心什么', '最担心的', '担心的是什么', '害怕什么', '最害怕的', '怕什么', '有什么顾虑', '有哪些顾虑', '有什么担心', '有哪些担心'],
   duyguSor: ['你感觉怎么样', '您感觉怎么样', '你现在感觉', '您现在感觉', '你心里', '您心里', '你还好吗', '您还好吗', '对你有什么影响', '对您有什么影响', '你是什么感受', '您是什么感受'],
   oneri: ['要不要', '我们要不要', '要不我们', '不如我们', '您看要不要', '你看要不要', '是否可以', '我们是不是应该'],
   genelAd: ['事情', '东西', '这个', '那个', '情况']
@@ -469,6 +518,10 @@ PAKET.zh = {
     if (/^(应该|应当)$/.test(m[2] || '') && /[很挺是]/.test(sonra)) return '';
     return m[0];
   },
+  /* "您一定累坏了。" yansıtma; "您应该早点来。" sitemdir */
+  empati: (tk, n) => { const m = n.match(/(?:一定|肯定|想必)(?![^\s?]{0,6}(?:不要|别|不用|不必|要))[^\s?]{0,12}(?:累|辛苦|难受|害怕|吓|担心|不容易|疼|痛苦|难过|焦虑|煎熬|不好受|很难|压力|委屈|着急|难熬|疲惫)/)
+    || n.match(/(?:累坏|吓坏|急坏|愁坏|受苦了|熬过来|撑过来|不好受|难为(?:你|您)|(?:让|令)(?:你|您)(?:很|非常|特别|十分)?(?:疲惫|担心|害怕|难过|焦虑|痛苦))/); return m ? m[0] : ''; },
+  sitem: (tk, n) => { const m = n.match(/(?:你|您)(?:早|本来|当初|当时)?(?:就)?(?:该|应该)早/) || n.match(/(?:你|您)[^\s?]{0,4}(?:早就|当初|本来|当时)(?:就)?(?:该|应该|不该|不应该)/); return m ? m[0] : ''; },
   kendini: (tk, n) => /(我是|我叫|我的名字)/.test(n),
   olumsuz: (nn, i) => /[不没别非无]/.test(nn.slice(Math.max(0, i - 3), i)),
   uzunluk: n => Math.round(n.replace(/\s/g, '').length / 2)
@@ -510,6 +563,10 @@ const L_JA = {
     '一緒に考え'],
   destek: ['お手伝いします', '手伝います', 'お手伝いできます', '力になります', '力になりたい', '支えます', 'サポートします', 'そばにいます', '一人じゃない', 'ひとりじゃない', '一緒に解決',
     '相談できる人', '紹介します', 'できる限りのこと'],
+  gelisSor: ['今日はどうされました', '本日はどうされました', 'どうされましたか', 'どうなさいましたか', '今日はどうしました', 'どのようなご用件', 'どんなご相談', 'どのようなご相談', '来られた理由', 'いらした理由', 'いらっしゃった理由', '何についてお話',
+    'どんな症状', 'どのような症状', 'どこが悪い'],
+  gelisAc: ['何かお手伝い', 'お手伝いできること', 'どのようにお手伝い', '何かお困り', 'お話を伺います', 'お話を聞かせてください', '何がありました', '何があったのですか', '何があったんですか', 'どうしたのですか', 'どうしたんですか'],
+  kaygiSor: ['一番心配', 'いちばん心配', '何が心配', '心配なことは', '一番不安', 'いちばん不安', '何が不安', '不安なことは', '何が怖い', '一番怖い', '気がかりなことは'],
   duyguSor: ['どんな気持ち', '気持ちはどう', 'どう感じ', '大丈夫ですか', 'お元気ですか', '調子はどう', 'どんな気分', 'つらくないですか', 'しんどくないですか'],
   oneri: ['しましょうか', 'ませんか', 'どうでしょう', 'みませんか', 'いかがですか', 'しようか', '相談してみ'],
   genelAd: ['こと', 'もの', 'それ', 'これ', 'あれ', '状況']
@@ -554,6 +611,11 @@ PAKET.ja = {
     const m = n.match(JA_TAV);
     return m ? m[0] : '';
   },
+  /* "とても大変だったでしょうね。", "ずっと我慢されてきたのですね。" yansıtma; "もっと早く来るべきでした。" sitemdir */
+  empati: (tk, n) => { const m = n.match(/(?:大変だった|大変でした|つらかった|辛かった|怖かった|苦しかった|痛かった|しんどかった|心細かった|疲れた|お疲れ|心配だった|心配でした|不安だった|不安でした|ご心配|悔しかった|寂しかった)[^?]{0,6}(?:でしょう(?!か)|ですね|と思います|だろう(?!か)|よね|んですね)/)
+    || n.match(/(?:我慢|耐え|頑張って|がんばって|抱え|悩ん|苦しん)[^?]{0,12}(?:のですね|んですね|でしょう(?!か)|ましたね)/) || n.match(/さぞ[^?]{1,16}でしょう(?!か)/)
+    || n.match(/(?:疲れ|つらい|辛い|怖い|心配|不安|大変)[^?]{0,6}(?:ますよね|ですよね|でしょう(?!か))/); return m ? m[0] : ''; },
+  sitem: (tk, n) => { const m = n.match(/べき(?:だった|でした)(?!か)/); return m ? m[0] : ''; },
   kendini: (tk, n) => JA_KEND.test(n),
   olumsuz: (nn, i, p) => JA_OLUMSUZ.test(nn.slice(i + p.length, i + p.length + 10)) || JA_ONEK.test(nn.slice(Math.max(0, i - 1), i)),
   uzunluk: n => Math.round(n.replace(/\s/g, '').length / 2.5)
@@ -602,6 +664,10 @@ const L_HI = {
     'आप क्या करते', 'आप इसे कैसे देखते', 'मिलकर तय'],
   destek: ['आपकी मदद कर सकता', 'आपकी मदद कर सकती', 'तुम्हारी मदद कर सकता', 'तुम्हारी मदद कर सकती', 'मैं आपकी मदद कर', 'मैं तुम्हारी मदद कर', 'हम आपकी मदद कर', 'हम तुम्हारी मदद कर', 'मैं आपका साथ', 'मैं आपके साथ हूँ', 'मैं तुम्हारे साथ हूँ', 'आप अकेले नहीं', 'आप अकेली नहीं',
     'तुम अकेले नहीं', 'तुम अकेली नहीं', 'मिलकर हल', 'हल निकालेंगे', 'किसी से मिलवा', 'मैं पूरी कोशिश करूँगा', 'मैं पूरी कोशिश करूँगी'],
+  gelisSor: ['यहां क्यों आए', 'यहां क्यों आई', 'किस वजह से आए', 'किस वजह से आई', 'किस कारण से आए', 'क्या तकलीफ़ है', 'क्या परेशानी है', 'क्या समस्या है', 'क्या दिक्कत है', 'आने का कारण', 'आने की वजह', 'किस बारे में बात करना',
+    'कैसे आना हुआ', 'क्या बात आपको यहां लाई'],
+  gelisAc: ['कैसे मदद कर सक', 'क्या मदद कर सक', 'कैसे सहायता कर सक', 'क्या सहायता कर सक', 'मैं सुन रहा हूं', 'मैं सुन रही हूं', 'क्या हुआ', 'क्या हो रहा है'],
+  kaygiSor: ['किस बात की चिंता', 'किस चीज़ की चिंता', 'क्या चिंता', 'किस बात से डर', 'किस बात का डर', 'किस चीज़ से डर', 'क्या डर', 'सबसे ज़्यादा चिंता', 'सबसे बड़ी चिंता', 'सबसे बड़ा डर'],
   duyguSor: ['कैसा महसूस कर रहे', 'कैसा महसूस कर रही', 'कैसा महसूस हो रहा', 'कैसा लग रहा', 'आप कैसा महसूस कर रहे', 'आप कैसा महसूस कर रही', 'तुम कैसा महसूस', 'आपको कैसा लग रहा', 'तुम्हें कैसा लग रहा', 'आप कैसे हैं', 'तुम कैसे हो', 'तुम कैसी हो', 'आप ठीक हैं',
     'तुम ठीक हो', 'आप पर क्या असर'],
   oneri: ['क्या हम', 'चलिए', 'क्यों न हम', 'क्या मैं'],
@@ -641,6 +707,10 @@ PAKET.hi = {
     const m = n.match(/\S+(ना|नी|ने) चाहिए/) || n.match(/(आपको|तुम्हें|तुमको) (\S+ ){0,3}(करना|लेना|जाना) (होगा|होगी|पडेगा|पडेगी)/) || n.match(/क्यों नहीं (\S+ )?(कोशिश|प्रयास)/);
     return m ? m[0] : '';
   },
+  /* "इस दर्द ने आपको बहुत थका दिया होगा।", "आपने बहुत कुछ सहा है।" yansıtma; "आपको पहले आना चाहिए था।" sitemdir */
+  empati: (tk, n, soru) => { const m = n.match(/(?:^| )(?:थक|थका|डर|परेशान|परेशानी|दुख|तकलीफ|चिंता|चिंतित|मुश्किल|कठिन|घबरा|घबराहट|तनाव|भारी|अकेला|अकेली|अकेलापन)(?:[^ ?]*)(?: [^ ?]+){0,4} (?:होगा|होगी|होंगे|होंगी)(?= |$)/)
+    || n.match(/(?:बहुत कुछ|इतना कुछ|बहुत) (?:सहा|झेला)/) || (!soru && n.match(/(?:आपको|तुम्हें)(?: [^ ?]+){0,3} (?:सता|परेशान कर|थका|डरा) (?:रहा|रही|रहे)/)); return m ? m[0].trim() : ''; },
+  sitem: (tk, n) => { const m = n.match(/(?:आपको|तुम्हें|तुमको)(?: [^ ?]+){1,8} चाहिए था(?= |$)/); return m ? m[0].trim() : ''; },
   kendini: (tk, n) => /(^| )(मैं|मेरा नाम)( |$)/.test(n),
   olumsuz: (nn, i, p) => onceki(nn, i, 2).some(w => ['न', 'नहीं', 'मत'].includes(w)) || nn.slice(i + 1 + p.length).trim().split(/\s+/).slice(0, 2).includes('नहीं')
 };
@@ -852,7 +922,8 @@ B.fr = {
   ozet: {yetiskin: ['Oui, vous avez bien compris.', 'Oui, c’est à peu près ça.'], genc: ['Ouais, c’est ça.', 'Mm-hm.']},
   onay: {yetiskin: ['Merci, ça me fait du bien d’entendre ça.', 'Merci beaucoup.'], genc: ['Merci...', '(Sourit légèrement.)']},
   beden_yukari: ['(Ses épaules se détendent un peu.)', '(Commence à vous regarder dans les yeux.)', '(S’adosse, sa voix s’adoucit.)'],
-  beden_asagi: ['(Croise les bras.)', '(Détourne le regard.)', '(Sa voix se durcit, ses réponses raccourcissent.)']
+  beden_asagi: ['(Croise les bras.)', '(Détourne le regard.)', '(Sa voix se durcit, ses réponses raccourcissent.)'],
+  fark: ['(Remarque l’intérêt porté à « {n} ».)', '(Jette un regard vers « {n} ».)']
 };
 B.de = {
   selam: {yetiskin: ['Guten Tag, willkommen.', 'Hallo. Kommen Sie herein.'], genc: ['Hallo.', 'Hi...']},
@@ -880,7 +951,8 @@ B.de = {
   ozet: {yetiskin: ['Ja, Sie haben das richtig verstanden.', 'Ja, ungefähr so.'], genc: ['Ja, genau.', 'Mhm.']},
   onay: {yetiskin: ['Danke, das tut gut zu hören.', 'Vielen Dank.'], genc: ['Danke...', '(Lächelt leicht.)']},
   beden_yukari: ['(Die Schultern entspannen sich etwas.)', '(Beginnt, Blickkontakt aufzunehmen.)', '(Lehnt sich zurück, die Stimme wird weicher.)'],
-  beden_asagi: ['(Verschränkt die Arme.)', '(Weicht dem Blick aus.)', '(Die Stimme wird härter, die Antworten kürzer.)']
+  beden_asagi: ['(Verschränkt die Arme.)', '(Weicht dem Blick aus.)', '(Die Stimme wird härter, die Antworten kürzer.)'],
+  fark: ['(Bemerkt das Interesse an „{n}“.)', '(Blickt zu „{n}“ hinüber.)']
 };
 B.it = {
   selam: {yetiskin: ['Buongiorno, prego.', 'Salve. Si accomodi, prego.'], genc: ['Ciao.', 'Ciao...']},
@@ -908,7 +980,8 @@ B.it = {
   ozet: {yetiskin: ['Sì, ha capito bene.', 'Sì, più o meno così.'], genc: ['Sì, è così.', 'Mh-mh.']},
   onay: {yetiskin: ['Grazie, mi fa bene sentirlo.', 'Grazie mille.'], genc: ['Grazie...', '(Sorride appena.)']},
   beden_yukari: ['(Le spalle si rilassano un po’.)', '(Comincia a guardarla negli occhi.)', '(Si appoggia allo schienale, la voce si addolcisce.)'],
-  beden_asagi: ['(Incrocia le braccia.)', '(Distoglie lo sguardo.)', '(La voce si indurisce, le risposte si accorciano.)']
+  beden_asagi: ['(Incrocia le braccia.)', '(Distoglie lo sguardo.)', '(La voce si indurisce, le risposte si accorciano.)'],
+  fark: ['(Nota l’interesse per «{n}».)', '(Getta uno sguardo a «{n}».)']
 };
 B.ru = {
   selam: {yetiskin: ['Здравствуйте, проходите.', 'Добрый день. Присаживайтесь, пожалуйста.'], genc: ['Привет.', 'Здрасте...']},
@@ -936,7 +1009,8 @@ B.ru = {
   ozet: {yetiskin: ['Да, вы правильно поняли.', 'Да, примерно так.'], genc: ['Да, так и есть.', 'Угу.']},
   onay: {yetiskin: ['Спасибо, мне приятно это слышать.', 'Большое спасибо.'], genc: ['Спасибо...', '(Слегка улыбается.)']},
   beden_yukari: ['(Плечи немного расслабляются.)', '(Начинает смотреть вам в глаза.)', '(Откидывается назад, голос становится мягче.)'],
-  beden_asagi: ['(Скрещивает руки на груди.)', '(Отводит взгляд.)', '(Голос становится жёстче, а ответы короче.)']
+  beden_asagi: ['(Скрещивает руки на груди.)', '(Отводит взгляд.)', '(Голос становится жёстче, а ответы короче.)'],
+  fark: ['(Замечает интерес к предмету «{n}».)', '(Бросает взгляд на предмет «{n}».)']
 };
 B.zh = {
   selam: {yetiskin: ['您好，欢迎。', '您好，请进。'], genc: ['你好。', '嗨……']},
@@ -964,7 +1038,8 @@ B.zh = {
   ozet: {yetiskin: ['对，您理解得没错。', '是的，大致如此。'], genc: ['对，就是这样。', '嗯嗯。']},
   onay: {yetiskin: ['谢谢，听您这么说我心里好受多了。', '非常感谢。'], genc: ['谢谢……', '（微微一笑。）']},
   beden_yukari: ['（肩膀稍稍放松下来。）', '（开始和您有眼神交流。）', '（向后靠了靠，声音柔和下来。）'],
-  beden_asagi: ['（双臂交叉抱在胸前。）', '（避开了视线。）', '（语气变得生硬，回答越来越短。）']
+  beden_asagi: ['（双臂交叉抱在胸前。）', '（避开了视线。）', '（语气变得生硬，回答越来越短。）'],
+  fark: ['（注意到“{n}”引起了关注。）', '（目光落到“{n}”上。）']
 };
 B.ja = {
   selam: {yetiskin: ['こんにちは。どうぞお入りください。', 'こんにちは、ようこそ。'], genc: ['こんにちは。', 'あ、どうも……']},
@@ -992,7 +1067,8 @@ B.ja = {
   ozet: {yetiskin: ['はい、おっしゃるとおりです。', 'ええ、だいたいそういうことです。'], genc: ['うん、そういうこと。', 'うんうん。']},
   onay: {yetiskin: ['ありがとうございます。そう言っていただけると救われます。', '本当にありがとうございます。'], genc: ['ありがと……', '（少しほほえむ）']},
   beden_yukari: ['（肩の力が少し抜ける）', '（目を合わせるようになる）', '（背もたれに寄りかかり、声が和らぐ）'],
-  beden_asagi: ['（腕を組む）', '（視線をそらす）', '（口調が硬くなり、返事が短くなる）']
+  beden_asagi: ['（腕を組む）', '（視線をそらす）', '（口調が硬くなり、返事が短くなる）'],
+  fark: ['（「{n}」に目が向けられたことに気づく）', '（「{n}」のほうに視線を向ける）']
 };
 B.hi = {
   selam: {yetiskin: ['नमस्ते, आइए।', 'नमस्ते। आइए, बैठिए।'], genc: ['हाय।', 'नमस्ते...']},
@@ -1020,7 +1096,8 @@ B.hi = {
   ozet: {yetiskin: ['हाँ, आपने सही समझा।', 'हाँ, मोटे तौर पर ऐसा ही है।'], genc: ['हाँ, यही बात है।', 'हम्म।']},
   onay: {yetiskin: ['धन्यवाद, यह सुनकर अच्छा लगा।', 'बहुत-बहुत शुक्रिया।'], genc: ['थैंक्स...', '(हल्का-सा मुस्कुराते हैं।)']},
   beden_yukari: ['(कंधे थोड़े ढीले पड़ते हैं।)', '(आँख मिलाकर बात करने लगते हैं।)', '(पीछे टिककर बैठते हैं, आवाज़ नरम हो जाती है।)'],
-  beden_asagi: ['(हाथ बाँध लेते हैं।)', '(नज़रें चुराते हैं।)', '(आवाज़ सख़्त हो जाती है, जवाब छोटे होते जाते हैं।)']
+  beden_asagi: ['(हाथ बाँध लेते हैं।)', '(नज़रें चुराते हैं।)', '(आवाज़ सख़्त हो जाती है, जवाब छोटे होते जाते हैं।)'],
+  fark: ['(“{n}” में दिखाई गई रुचि पर ध्यान देते हैं।)', '(नज़र “{n}” की ओर जाती है।)']
 };
 /* Konuşma durumu tepkileri (1.8): görüş, destek ve duygu sorularına güvene göre yanıtlar, çekince, ısrar, tükenen konu, anlatmadan önce yeniden
    sorma, ikinci güvence, bütün bilgiler anlatıldıktan sonraki yanıtlar, güven düşükken gelen öneri ve temkinli kapalı soru yanıtları */
@@ -1043,7 +1120,8 @@ Object.assign(B.fr, {
   empati_son: {yetiskin: ['Merci. Le raconter m’a fait du bien.', 'Oui... Au moins, maintenant, quelqu’un sait.'], genc: ['Merci. Le dire m’a fait du bien.', 'Ouais... Au moins quelqu’un sait.']},
   acik_son: {yetiskin: ['Je crois que je vous ai tout dit. Qu’est-ce qu’on peut faire maintenant ?', 'Voilà, je vous ai tout raconté. Et maintenant ?'], genc: ['Je crois que c’est tout. On fait quoi maintenant ?', 'J’ai tout dit, je crois. Et après ?']},
   oneri_0: {yetiskin: ['Je ne sais pas... Il faut d’abord que j’y réfléchisse.', 'Peut-être, mais je ne m’en sens pas capable pour l’instant.'], genc: ['Je sais pas... Faut que je réfléchisse.', 'Pas maintenant, peut-être.']},
-  kapali: {yetiskin: ['Oui, je crois.', 'Pas vraiment, non.', 'Je ne sais pas trop.', 'Peut-être, je ne saurais pas vous dire.'], genc: ['Ouais... je crois.', 'Pas vraiment.', 'Je sais pas trop.', 'Peut-être.']}
+  kapali: {yetiskin: ['Oui, je crois.', 'Pas vraiment, non.', 'Je ne sais pas trop.', 'Peut-être, je ne saurais pas vous dire.'], genc: ['Ouais... je crois.', 'Pas vraiment.', 'Je sais pas trop.', 'Peut-être.']},
+  kapali_ne: {yetiskin: ['Je ne m’en souviens pas exactement, il faudrait que j’y réfléchisse.', 'Je ne pourrais pas vous le dire avec certitude.', 'Là, tout de suite, ça ne me revient pas.'], genc: ['Je m’en souviens pas bien.', 'Je peux pas dire exactement.', 'Là, ça me revient pas.']}
 });
 Object.assign(B.de, {
   gorus_0: {yetiskin: ['Ich weiß nicht. Das entscheiden wohl Sie.', 'Was ich denke, spielt hier keine große Rolle.'], genc: ['Keine Ahnung. Wie Sie meinen.', 'Mich fragt doch sowieso keiner.']},
@@ -1064,7 +1142,8 @@ Object.assign(B.de, {
   empati_son: {yetiskin: ['Danke. Es hat gutgetan, es zu erzählen.', 'Ja... Wenigstens weiß es jetzt jemand.'], genc: ['Danke. Es hat gutgetan, das zu sagen.', 'Ja... Wenigstens weiß es jetzt einer.']},
   acik_son: {yetiskin: ['Ich glaube, das war alles. Was können wir jetzt tun?', 'Jetzt habe ich Ihnen alles erzählt, glaube ich. Wie geht es weiter?'], genc: ['Das war alles, glaub ich. Was machen wir jetzt?', 'Ich hab alles gesagt, glaub ich. Und jetzt?']},
   oneri_0: {yetiskin: ['Ich weiß nicht... Darüber muss ich erst nachdenken.', 'Vielleicht, aber dafür bin ich gerade noch nicht bereit.'], genc: ['Weiß nicht... Muss ich drüber nachdenken.', 'Jetzt nicht, vielleicht.']},
-  kapali: {yetiskin: ['Ja, ich glaube schon.', 'Eigentlich nicht.', 'Da bin ich mir nicht sicher.', 'Vielleicht, das kann ich nicht sagen.'], genc: ['Ja... schon.', 'Nicht wirklich.', 'Weiß nicht genau.', 'Vielleicht.']}
+  kapali: {yetiskin: ['Ja, ich glaube schon.', 'Eigentlich nicht.', 'Da bin ich mir nicht sicher.', 'Vielleicht, das kann ich nicht sagen.'], genc: ['Ja... schon.', 'Nicht wirklich.', 'Weiß nicht genau.', 'Vielleicht.']},
+  kapali_ne: {yetiskin: ['Genau weiß ich das nicht mehr, da müsste ich überlegen.', 'Das kann ich Ihnen nicht sicher sagen.', 'Das fällt mir gerade nicht ein.'], genc: ['Weiß ich nicht mehr genau.', 'Kann ich nicht sicher sagen.', 'Fällt mir gerade nicht ein.']}
 });
 Object.assign(B.it, {
   gorus_0: {yetiskin: ['Non lo so. Immagino che sia lei a decidere.', 'Quello che penso io conta poco.'], genc: ['Boh. Come dice lei.', 'Tanto nessuno chiede cosa penso io.']},
@@ -1085,7 +1164,8 @@ Object.assign(B.it, {
   empati_son: {yetiskin: ['Grazie. Raccontarlo mi ha fatto bene.', 'Sì... Almeno adesso qualcuno lo sa.'], genc: ['Grazie. Dirlo mi ha fatto bene.', 'Sì... Almeno qualcuno lo sa.']},
   acik_son: {yetiskin: ['Credo di averle detto tutto. Cosa possiamo fare adesso?', 'Ecco, le ho raccontato tutto. E adesso?'], genc: ['Credo che sia tutto. Adesso che facciamo?', 'Ho detto tutto, credo. E poi?']},
   oneri_0: {yetiskin: ['Non so... Prima devo pensarci.', 'Forse, ma adesso non me la sento.'], genc: ['Boh... Devo pensarci.', 'Adesso no, forse.']},
-  kapali: {yetiskin: ['Sì, credo di sì.', 'Non proprio, no.', 'Non saprei con certezza.', 'Forse, non saprei dirle.'], genc: ['Sì... credo.', 'Non proprio.', 'Boh, non so.', 'Forse.']}
+  kapali: {yetiskin: ['Sì, credo di sì.', 'Non proprio, no.', 'Non saprei con certezza.', 'Forse, non saprei dirle.'], genc: ['Sì... credo.', 'Non proprio.', 'Boh, non so.', 'Forse.']},
+  kapali_ne: {yetiskin: ['Non lo ricordo con precisione, dovrei pensarci.', 'Non saprei dirglielo con certezza.', 'Adesso non mi viene in mente.'], genc: ['Non me lo ricordo bene.', 'Non saprei dirlo di preciso.', 'Adesso non mi viene in mente.']}
 });
 Object.assign(B.ru, {
   gorus_0: {yetiskin: ['Не знаю. Наверное, это решать вам.', 'Моё мнение здесь мало что значит.'], genc: ['Не знаю. Как скажете.', 'Меня всё равно никто не спрашивает.']},
@@ -1106,7 +1186,8 @@ Object.assign(B.ru, {
   empati_son: {yetiskin: ['Спасибо. Рассказать было облегчением.', 'Да... По крайней мере, теперь кто-то знает.'], genc: ['Спасибо. Сказать это было легче, чем думалось.', 'Да... Хотя бы кто-то знает.']},
   acik_son: {yetiskin: ['Кажется, это всё. Что можно сделать дальше?', 'Вот, теперь вы знаете всё. Что теперь?'], genc: ['Кажется, это всё. Что теперь делать?', 'Всё рассказано, кажется. А дальше что?']},
   oneri_0: {yetiskin: ['Не знаю... Сначала нужно подумать.', 'Может быть, но сейчас мне это трудно.'], genc: ['Не знаю... Надо подумать.', 'Не сейчас, наверное.']},
-  kapali: {yetiskin: ['Да, думаю, да.', 'Не совсем.', 'Трудно сказать наверняка.', 'Может быть, не могу сказать.'], genc: ['Да... наверное.', 'Не очень.', 'Не знаю точно.', 'Может быть.']}
+  kapali: {yetiskin: ['Да, думаю, да.', 'Не совсем.', 'Трудно сказать наверняка.', 'Может быть, не могу сказать.'], genc: ['Да... наверное.', 'Не очень.', 'Не знаю точно.', 'Может быть.']},
+  kapali_ne: {yetiskin: ['Точно не помню, надо подумать.', 'Не могу сказать наверняка.', 'Сейчас не приходит в голову.'], genc: ['Точно не помню.', 'Не могу сказать наверняка.', 'Сейчас не вспомню.']}
 });
 Object.assign(B.zh, {
   gorus_0: {yetiskin: ['我不知道。这事应该由您来决定吧。', '我怎么想并不重要。'], genc: ['不知道。您说了算。', '反正也没人问我怎么想。']},
@@ -1126,7 +1207,8 @@ Object.assign(B.zh, {
   empati_son: {yetiskin: ['谢谢。说出来以后心里轻松了一些。', '是啊……至少现在有人知道了。'], genc: ['谢谢。说出来好受多了。', '嗯……至少有人知道了。']},
   acik_son: {yetiskin: ['我想该说的都说了。接下来我们能做什么？', '我都告诉您了。现在怎么办？'], genc: ['我想就这些了。现在怎么办？', '我都说了。接下来呢？']},
   oneri_0: {yetiskin: ['我不知道……我得先想一想。', '也许吧，但我现在还没准备好。'], genc: ['不知道……我得想想。', '现在不行吧。']},
-  kapali: {yetiskin: ['是的，我想是吧。', '其实不太是。', '这个我不太确定。', '也许吧，说不好。'], genc: ['嗯……应该是吧。', '不太是。', '不知道，说不准。', '可能吧。']}
+  kapali: {yetiskin: ['是的，我想是吧。', '其实不太是。', '这个我不太确定。', '也许吧，说不好。'], genc: ['嗯……应该是吧。', '不太是。', '不知道，说不准。', '可能吧。']},
+  kapali_ne: {yetiskin: ['具体我记不清了，得想一想。', '这个我说不准。', '一时想不起来。'], genc: ['记不太清了。', '说不准。', '一下子想不起来。']}
 });
 Object.assign(B.ja, {
   gorus_0: {yetiskin: ['わかりません。それはそちらが決めることだと思います。', '私がどう思うかは、あまり関係ないでしょう。'], genc: ['わかんない。そっちが決めて。', 'どうせ誰も私の考えなんて聞かないし。']},
@@ -1146,7 +1228,8 @@ Object.assign(B.ja, {
   empati_son: {yetiskin: ['ありがとうございます。話したら少し気持ちが軽くなりました。', 'ええ……少なくとも、今は誰かが知っていてくれます。'], genc: ['ありがとう。話したら楽になった。', 'うん……少なくとも誰かが知ってる。']},
   acik_son: {yetiskin: ['話せることは全部お話ししたと思います。これからどうすればいいでしょう？', 'これで全部です。この先どうなるんでしょうか？'], genc: ['これで全部だと思う。これからどうする？', '全部話したよ。次はどうなるの？']},
   oneri_0: {yetiskin: ['どうでしょう……まず考えさせてください。', 'そうかもしれませんが、今はまだその気になれません。'], genc: ['わかんない……考えさせて。', '今はちょっと無理かも。']},
-  kapali: {yetiskin: ['はい、そうだと思います。', 'あまりそうではありません。', 'それははっきりわかりません。', 'かもしれません。何とも言えません。'], genc: ['うん……たぶん。', 'そうでもない。', 'わかんない、はっきりしない。', 'かもね。']}
+  kapali: {yetiskin: ['はい、そうだと思います。', 'あまりそうではありません。', 'それははっきりわかりません。', 'かもしれません。何とも言えません。'], genc: ['うん……たぶん。', 'そうでもない。', 'わかんない、はっきりしない。', 'かもね。']},
+  kapali_ne: {yetiskin: ['はっきりとは覚えていません。少し考えないと。', '確かなことは言えません。', '今はちょっと思い出せません。'], genc: ['はっきり覚えてない。', '確かなことは言えない。', '今はちょっと思い出せない。']}
 });
 Object.assign(B.hi, {
   gorus_0: {yetiskin: ['पता नहीं। शायद यह फ़ैसला आपको करना है।', 'मेरी राय से यहाँ ज़्यादा फ़र्क़ नहीं पड़ता।'], genc: ['पता नहीं। जैसा आप कहें।', 'वैसे भी मेरी राय कोई नहीं पूछता।']},
@@ -1167,7 +1250,8 @@ Object.assign(B.hi, {
   empati_son: {yetiskin: ['धन्यवाद। बताने के बाद मन थोड़ा हल्का हुआ।', 'हाँ... कम से कम अब कोई तो जानता है।'], genc: ['धन्यवाद। कहकर अच्छा लगा।', 'हाँ... कम से कम किसी को पता है।']},
   acik_son: {yetiskin: ['लगता है जो कहना था, सब कह दिया। अब आगे क्या कर सकते हैं?', 'बस, यही सब था। अब क्या होगा?'], genc: ['लगता है बस इतना ही था। अब क्या करें?', 'सब बता दिया शायद। आगे क्या होगा?']},
   oneri_0: {yetiskin: ['पता नहीं... पहले सोचना पड़ेगा।', 'शायद, पर अभी इसके लिए मन तैयार नहीं है।'], genc: ['पता नहीं... सोचना पड़ेगा।', 'अभी नहीं, शायद।']},
-  kapali: {yetiskin: ['हाँ, ऐसा ही लगता है।', 'ऐसा तो नहीं है।', 'इस बारे में पक्का कहना मुश्किल है।', 'शायद, कहना मुश्किल है।'], genc: ['हाँ... शायद।', 'ऐसा नहीं।', 'पता नहीं, पक्का नहीं।', 'हो सकता है।']}
+  kapali: {yetiskin: ['हाँ, ऐसा ही लगता है।', 'ऐसा तो नहीं है।', 'इस बारे में पक्का कहना मुश्किल है।', 'शायद, कहना मुश्किल है।'], genc: ['हाँ... शायद।', 'ऐसा नहीं।', 'पता नहीं, पक्का नहीं।', 'हो सकता है।']},
+  kapali_ne: {yetiskin: ['ठीक से याद नहीं है, सोचना पड़ेगा।', 'यह पक्के तौर पर कहना मुश्किल है।', 'अभी याद नहीं आ रहा।'], genc: ['ठीक से याद नहीं।', 'पक्का नहीं पता।', 'अभी याद नहीं आ रहा।']}
 });
 
 /* ---------------- Kriz ifadeleri: öğrenci kendisi olarak konuşurken destek penceresini açar ----------------

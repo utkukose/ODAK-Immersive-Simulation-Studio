@@ -291,7 +291,8 @@ const tikla = async e => {
   const b = e.target.closest('[data-ana]');
   if (!b) return;
   const i = b.dataset.ana;
-  if (i === 'tasarla' || i === 'oyna' || i === 'hazirla') VS.modSec(i);
+  if (i === 'hazirla') VS.hazirla.yeniAc();
+  else if (i === 'tasarla' || i === 'oyna') VS.modSec(i);
   else if (i === 'giris') { const S = VS.sunucu; if (S && S.ac) S.ac(S.var ? 'giris' : 'tanitim'); }
   else if (i === 'ornekler') { const b = $('#ana-ornek-bolum'); if (b) b.scrollIntoView({behavior: VS.hareketAzalt() ? 'auto' : 'smooth', block: 'start'}); }
   else if (i === 'ayrinti') ornekAyrinti(b.dataset.ad);

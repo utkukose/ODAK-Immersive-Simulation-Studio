@@ -2197,17 +2197,33 @@ function vrCiz() {
   /* Strateji ipucu karakterin sözünün altında, turuncu tonla ve en çok iki satır olarak gösterilir; seçenekler panele sığsın diye
      karakterin sözü kalan yükseklik kadar satıra kısaltılır */
   x.font = '400 29px ' + VS.TUVAL_YAZI;
-  const is = vr.ipucu ? sarmala(x, vr.ipucu, w - 120).slice(0, 2) : [];
+  const is = vr.ipucu ? sarmala(x, vr.ipucu, w - 120).slice(0, vr.notSoz ? 3 : 2) : [];
   const ipH = is.length ? is.length * 38 + 18 : 0;
+  /* Karakterin durumu: başlığın altında ad ve değer, altında tonuyla dolan çubuk */
+  const gl = vr.gosterge || [], gH = gl.length ? 58 : 0;
+  if (gl.length) {
+    const en = (w - 80 + 16) / gl.length;
+    gl.forEach((g, i) => {
+      const gx = 40 + i * en, gen = en - 16;
+      x.font = '400 ' + (gl.length > 4 ? 20 : 23) + 'px ' + VS.TUVAL_YAZI; x.fillStyle = '#b5bac2';
+      const deg = String(g.deger), dg = x.measureText(deg).width + 8;
+      let ad = g.ad; while (ad.length > 2 && x.measureText(ad).width > gen - dg) ad = ad.slice(0, -1);
+      x.fillText(ad.length < g.ad.length ? ad.slice(0, -1) + '…' : ad, gx, 108);
+      x.fillStyle = '#f2f2f3'; x.fillText(deg, gx + gen - dg + 8, 108);
+      x.fillStyle = 'rgba(255,255,255,.16)'; x.fillRect(gx, 118, gen, 7);
+      x.fillStyle = {iyi: '#6fd6a0', orta: '#ffb38f', kotu: '#ff8a80'}[g.ton] || (i === 1 ? '#ffb38f' : '#7fb4ff'); x.fillRect(gx, 118, gen * Math.max(0, Math.min(100, g.deger)) / 100, 7);
+    });
+  }
   x.font = '400 34px ' + VS.TUVAL_YAZI; x.fillStyle = '#d8dadf';
-  const enCok = Math.max(1, Math.min(5, Math.floor((h - 148 - ipH - vr.satir.length * 74) / 44)));
+  const enCok = Math.max(1, Math.min(5, Math.floor((h - 148 - gH - ipH - vr.satir.length * 74) / 44)));
   const ss0 = sarmala(x, vr.metin, w - 80), ss = ss0.slice(0, enCok);
   if (ss0.length > ss.length && ss.length) ss[ss.length - 1] += ' …';
-  ss.forEach((s, i) => x.fillText(s, 40, 128 + i * 44));
-  let bas = 128 + Math.max(1, ss.length) * 44 + 20;
+  x.font = '400 34px ' + VS.TUVAL_YAZI; x.fillStyle = '#d8dadf';
+  ss.forEach((s, i) => x.fillText(s, 40, 128 + gH + i * 44));
+  let bas = 128 + gH + Math.max(1, ss.length) * 44 + 20;
   if (is.length) {
-    x.fillStyle = '#ffb36b';
-    x.beginPath(); x.arc(52, bas + 2, 9, 0, Math.PI * 2); x.fill();
+    x.fillStyle = vr.notSoz ? '#f2f2f3' : '#ffb36b';
+    if (vr.notSoz) x.fillRect(46, bas - 14, 5, is.length * 38 - 4); else { x.beginPath(); x.arc(52, bas + 2, 9, 0, Math.PI * 2); x.fill(); }
     x.font = '400 29px ' + VS.TUVAL_YAZI;
     is.forEach((s, i) => x.fillText(s, 76, bas + 12 + i * 38));
     bas += ipH;
@@ -2224,9 +2240,9 @@ function vrCiz() {
   });
   vr.doku.needsUpdate = true;
 }
-W.vrGoster = ({baslik, metin, ipucu, secenekler}) => {
+W.vrGoster = ({baslik, metin, ipucu, gostergeler, secenekler}) => {
   if (!renderer || !renderer.xr.isPresenting) return;
-  vr.baslik = baslik || ''; vr.metin = metin || ''; vr.ipucu = ipucu || ''; vr.satir = (secenekler || []).slice(0, 7); vr.ust = -1;
+  vr.baslik = baslik || ''; vr.metin = metin || ''; vr.ipucu = ipucu || ''; vr.gosterge = (gostergeler || []).slice(0, 6); vr.satir = (secenekler || []).slice(0, 7); vr.ust = -1; vr.notSoz = false; vr.yalnizSoz = false;
   vrCiz();
   if (!vr.panel.visible) {
     const kp = new T.Vector3(), yon = new T.Vector3();
@@ -2238,6 +2254,13 @@ W.vrGoster = ({baslik, metin, ipucu, secenekler}) => {
   vr.panel.visible = true;
 };
 W.vrGizle = () => { if (vr.panel) vr.panel.visible = false; };
+/* Görüşme dışında söylenen söz (nesneye ya da olaya verilen tepki): açık panel varsa altına yazılır, yoksa kısa süreli ayrı bir panelde gösterilir */
+W.vrSoz = (kim, metin, sure) => {
+  if (!renderer || !renderer.xr.isPresenting || !vr.panel) return;
+  if (vr.panel.visible && !vr.yalnizSoz) { vr.ipucu = kim + ': ' + metin; vr.notSoz = true; vrCiz(); return; }
+  W.vrGoster({baslik: kim, metin, secenekler: []}); vr.yalnizSoz = true;
+  clearTimeout(vr.sozSaat); vr.sozSaat = setTimeout(() => { if (vr.yalnizSoz) W.vrGizle(); }, sure);
+};
 W.vrAcik = () => !!(renderer && renderer.xr.isPresenting);
 function kontrolIsini(c) {
   gecici.m.identity().extractRotation(c.matrixWorld);

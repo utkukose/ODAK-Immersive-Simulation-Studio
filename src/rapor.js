@@ -47,6 +47,13 @@ function olcekGrafik(o, renk) {
   s += `<circle cx="${X(son)}" cy="${Y(son.deger)}" r="4.5" fill="${renk.s1}" stroke="${renk.zemin}" stroke-width="2"/></svg>`;
   return s;
 }
+/* Karakter göstergesinin küçük seyri: tur ekseni, hedef kesikli çizgi */
+function gostergeSeyri(g, renk) {
+  const w = 168, h = 46, p = 5, xm = Math.max(1, ...g.gecmis.map(x => x.tur)), X = x => p + x / xm * (w - 2 * p), Y = v => p + (1 - v / 100) * (h - 2 * p), son = g.gecmis[g.gecmis.length - 1];
+  return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(VS.t('{ad} göstergesinin seyri: {a} değerinden {b} değerine', {ad: g.ad, a: g.bas, b: g.son}))}"><rect x=".5" y=".5" width="${w - 1}" height="${h - 1}" rx="6" fill="none" stroke="${renk.cizgi}"/>`
+    + (g.hedef !== null && g.hedef !== undefined ? `<line x1="${p}" x2="${w - p}" y1="${Y(g.hedef)}" y2="${Y(g.hedef)}" stroke="${renk.yazi2}" stroke-width="1" stroke-dasharray="3 4"/>` : '')
+    + `<path d="${g.gecmis.map((x, i) => (i ? 'L' : 'M') + X(x.tur).toFixed(1) + ' ' + Y(x.deger).toFixed(1)).join(' ')}" fill="none" stroke="${renk.s1}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${X(son.tur)}" cy="${Y(son.deger)}" r="3.5" fill="${renk.s1}" stroke="${renk.zemin}" stroke-width="1.5"/></svg>`;
+}
 function renkler() {
   const T = VS.tema;
   return {s1: T.s1, s2: T.s2, yazi: T.ink, yazi2: T.soft, cizgi: T.line, zemin: T.pn};
@@ -97,6 +104,26 @@ function icerik(R, canli) {
       ${katki ? `<h3 style="font-size:15px;font-weight:600;margin:12px 0 4px">${esc(t('Değeri en çok etkileyenler'))}</h3>${katki}` : ''}
       ${kaynak.length ? `<p class="not" style="margin:10px 0 0">${esc(t(kaynak.length > 1 ? 'Kaynaklar' : 'Kaynak'))}: ${kaynak.map(esc).join(' ')}</p>` : ''}</section>`;
   }).join('');
+  /* Karakter göstergeleri: her karakterin kendi durumunun seyri, hedefe ulaşma ve değeri en çok etkileyenler */
+  const GL = r.gostergeler || [];
+  const gostergeKart = GL.length ? (() => {
+    const kisiler = [...new Set(GL.map(g => g.kar))];
+    const satir = g => {
+      const f = g.son - g.bas, iyi = (f > 0) === (g.iyi === 'yuksek'), ulasti = g.oran === 1;
+      const et = (g.katki || []).slice(0, 3).map(k => esc(k.etiket) + ' (' + (k.deger > 0 ? '+' : '−') + Math.abs(Math.round(k.deger)) + ')').join(', ');
+      return `<div class="gs-satir"><div class="gs-ad"><b>${esc(g.ad)}</b>${g.aciklama ? `<small>${esc(g.aciklama)}</small>` : ''}${et ? `<small>${esc(t('En çok etkileyenler'))}: ${et}</small>` : ''}</div>
+        <div class="gs-seyir">${gostergeSeyri(g, canli ? renkler() : RENK_ACIK)}</div>
+        <div class="gs-deger"><span>${g.bas} → <b>${g.son}</b> <small class="${f ? (iyi ? 'iyi' : 'kotu') : ''}">${f > 0 ? '+' : f < 0 ? '−' : ''}${Math.abs(f)}</small></span>${g.oran === null || g.oran === undefined ? `<span class="rozet">${esc(g.duzey)}</span>` : `<span class="rozet ${ulasti ? 'iyi' : 'kotu'}">${esc(t(ulasti ? 'Hedefe ulaşıldı ({h})' : 'Hedefe ulaşılmadı ({h})', {h: (g.iyi === 'dusuk' ? '≤ ' : '≥ ') + g.hedef}))}</span>`}</div></div>`;
+    };
+    const kay = [...new Set(GL.flatMap(g => g.kaynak || []))].map(k => (VS.KAYNAKLAR || {})[k]).filter(Boolean);
+    return `<section class="r-kart r-gosterge" style="margin-bottom:12px"><h2>${esc(t('Karakter göstergeleri'))}</h2><p class="not" style="margin-top:-6px">${esc(t('Göstergeler, karakterin görüşme boyunca değişen durumlarını 0-100 arasında gösterir. Kesikli çizgi hedefi belirtir.'))}</p>
+      ${kisiler.map(k => { const l = GL.filter(g => g.kar === k); return `<h3>${esc(l[0].karAd)}</h3>${l.map(satir).join('')}`; }).join('')}
+      ${!kay.length ? '' : canli ? `<details style="margin-top:10px"><summary style="cursor:pointer;color:var(--soft);font-size:13px">${esc(t('Göstergelerin dayandığı kaynaklar'))}</summary><p class="not" style="margin:8px 0 0">${kay.map(esc).join('<br>')}</p></details>` : `<p class="not" style="margin:12px 0 0">${esc(t('Göstergelerin dayandığı kaynaklar'))}:<br>${kay.map(esc).join('<br>')}</p>`}</section>`;
+  })() : '';
+  /* Değerlendirme ölçütleri: göstergeler ve puan bileşenleriyle hesaplanan ölçüt sonuçları */
+  const OC = mod === 'yansitma' ? [] : r.olcutler || [];
+  const olcutKart = OC.length ? `<section class="r-kart r-olcut" style="margin-bottom:12px"><h2>${esc(t('Değerlendirme ölçütleri'))}</h2>${OC.map(o => `<div class="olc-satir"><div><b>${esc(o.ad)}</b><small>${o.kanit.map(k => esc(k.ad) + ' ' + VS.yuzde(Math.round(k.oran * 100))).join(', ')}</small></div><div class="cubuk"><i style="width:${Math.round(o.oran * 100)}%"></i></div><span>${VS.yuzde(Math.round(o.oran * 100))}</span></div>`).join('')}
+    <p class="not" style="margin:10px 0 0">${esc(t('Ölçüt sonucu, ölçüte bağlı göstergelerin hedefe ulaşma oranı ile ilgili puan bileşenlerinin ortalamasıdır.'))}</p></section>` : '';
   const sonucKart = R.sonuc ? `<section class="r-kart" style="margin-bottom:12px"><h2>${esc(t('Olayın sonucu'))}</h2><p>${esc(R.sonuc)}</p></section>` : '';
   const tile = (ad, d, alt, ana) => `<div class="puan${ana ? ' ana' : ''}"><span>${esc(ad)}</span><b>${d}</b>${alt}</div>`;
   const cub = x => `<div class="cubuk"><i style="width:${x}%"></i></div>`;
@@ -153,8 +180,9 @@ function icerik(R, canli) {
     : tile(t('Toplam puan'), P.toplam, `<div class="cubuk" style="background:rgba(127,127,127,.35)"><i style="width:${P.toplam}%;background:var(--acc)"></i></div>`, true);
   const tiles = ustTile + (r.bilgiler.length ? tile(t(uzman ? 'Açığa çıkan bilgi' : 'Öğrenilen bilgi'), VS.yuzde(P.bilgi), cub(P.bilgi)) : '') + (r.ipuc.length ? tile(t('Bulunan ipucu'), VS.yuzde(P.ipucu), cub(P.ipucu)) : '')
     + (P.iletisimVar !== false && muhatapVar && uzman ? tile(t('İletişim'), P.iletisim + '<small style="font-size:18px;color:var(--soft)"> / 100</small>', cub(P.iletisim)) : '')
-    + (P.uygulama !== null && P.uygulama !== undefined ? tile(t('Uygulama'), P.uygulama + '<small style="font-size:18px;color:var(--soft)"> / 100</small>', cub(P.uygulama)) : '');
-  const agirlik = [r.bilgiler.length && t('bilgi {n}', {n: m.agirlik.bilgi}), r.ipuc.length && t('ipucu {n}', {n: m.agirlik.ipucu}), muhatapVar && uzman && t('iletişim {n}', {n: m.agirlik.iletisim}), uyg.length && t('uygulama {n}', {n: m.agirlik.uygulama ?? 30})].filter(Boolean).join(', ');
+    + (P.uygulama !== null && P.uygulama !== undefined ? tile(t('Uygulama'), P.uygulama + '<small style="font-size:18px;color:var(--soft)"> / 100</small>', cub(P.uygulama)) : '')
+    + (P.gosterge !== null && P.gosterge !== undefined ? tile(t('Gösterge hedefleri'), VS.yuzde(P.gosterge), cub(P.gosterge)) : '');
+  const agirlik = [r.bilgiler.length && t('bilgi {n}', {n: m.agirlik.bilgi}), r.ipuc.length && t('ipucu {n}', {n: m.agirlik.ipucu}), muhatapVar && uzman && t('iletişim {n}', {n: m.agirlik.iletisim}), uyg.length && t('uygulama {n}', {n: m.agirlik.uygulama ?? 30}), P.gosterge !== null && P.gosterge !== undefined && t('gösterge hedefleri {n}', {n: m.agirlik.gosterge ?? 20})].filter(Boolean).join(', ');
   const aciklama = mod === 'yansitma' ? t('Bu olay puanlanmaz. Özet, görüşmede neleri konuştuğunuzu ve neleri öğrendiğinizi gösterir.')
     : mod === 'gorev' ? t('Bu olayda görevlerin tamamlanma oranı esas alınır.')
     : t('Toplam puan, olayda belirlenen ağırlıklarla hesaplanır: {l}.', {l: agirlik}) + (r.ceza ? ' ' + t('Rehberden alınan ipuçları için {n} puan düşüldü.', {n: r.ceza}) : '') + (muhatapVar && uzman ? ' ' + t('İletişim puanı açık uçlu soru oranı, empati ve yansıtma sıklığı, yargı ve suçlamadan kaçınma ile açılış ve kapanış davranışlarından oluşur.') : '');
@@ -163,6 +191,8 @@ function icerik(R, canli) {
     ${tiles ? `<div class="puanlar">${tiles}</div>` : ''}
     <p class="not" style="margin:-4px 0 14px">${esc(aciklama)}</p>
     ${cozumKart}
+    ${olcutKart}
+    ${gostergeKart}
     ${olcekKart}
     <div class="r-izgara">
       ${seriler.length || muhatapVar ? `<section class="r-kart"><h2>${esc(t('Güven ve gerginlik'))}</h2><div class="lejant"><span><i style="background:var(--s1)"></i>${esc(t('Güven'))}</span><span><i style="background:var(--s2)"></i>${esc(t('Gerginlik (kesikli)'))}</span></div>${grafikler}</section>` : ''}
@@ -231,6 +261,10 @@ h1{font-size:34px;font-weight:500;margin:0}h2{font-size:18px;font-weight:600;mar
 .lejant{display:flex;gap:14px;font-size:13px;color:#585c63}.lejant i{display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:middle}.dugme-sira,details{display:none}svg{max-width:100%;height:auto}
 .az-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.az-tile{border:1px solid #d0d2d6;border-radius:8px;padding:10px}.az-tile span{display:block;font-size:12px;color:#585c63}.az-tile b{display:block;font-size:22px;font-weight:500}.az-tile small{display:block;font-size:12px;color:#585c63}
 .az-grafik{width:100%;max-width:620px;height:auto;display:block;overflow:visible}.az-not{color:#585c63;font-size:12.5px}.az-alt{font-weight:600;margin:12px 0 4px}.az-pearls-bolum{border-left:3px solid #257de0;padding:6px 10px;margin:6px 0;background:#f6f7f8}.az-pearls-bolum b{display:block}.az-pearls-bolum ul{margin:4px 0 0;padding-left:18px}
+.r-gosterge h3{font-size:15px;font-weight:600;margin:14px 0 2px}.gs-satir{display:grid;grid-template-columns:minmax(0,1fr) 168px minmax(150px,auto);gap:6px 18px;align-items:center;padding:10px 0;border-top:1px solid #e3e5e8;break-inside:avoid}.gs-ad b,.gs-ad small{display:block}.gs-ad small{color:#585c63;margin-top:2px}.gs-seyir svg{display:block}
+.gs-deger{display:flex;flex-direction:column;align-items:flex-end;gap:5px;text-align:right}.gs-deger small.iyi{color:#17784a}.gs-deger small.kotu{color:#b3261e}
+.olc-satir{display:grid;grid-template-columns:minmax(0,1fr) minmax(90px,220px) 48px;gap:6px 16px;align-items:center;padding:10px 0;border-top:1px solid #e3e5e8}.olc-satir b,.olc-satir small{display:block}.olc-satir small{color:#585c63;margin-top:2px}.olc-satir>span{text-align:right;font-weight:600}
+@media (max-width:720px){.gs-satir{grid-template-columns:minmax(0,1fr) auto}.gs-ad{grid-column:1/-1}.puanlar{grid-template-columns:repeat(2,1fr)}.r-izgara{grid-template-columns:1fr}}
 .r-imza{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:18px;padding-top:12px;border-top:1px solid #e3e5e8;font-size:12.5px;color:#585c63}
 .odak-imza{display:inline-flex;align-items:center;gap:6px;font:600 11px/1 system-ui,sans-serif;letter-spacing:.06em;color:#3a3e45}.odak-imza i{width:1px;height:11px;background:currentColor;opacity:.6}
 .filigran{position:fixed;right:10px;bottom:8px;opacity:.45;pointer-events:none}
@@ -251,6 +285,8 @@ VS.raporSuz = (r, gizlilik) => {
     for (const k of ['olay', 'ogrenci', 'tarih', 'sureSn', 'puan', 'gorevler', 'uygulama', 'rehberlik', 'platform', 'sonuc', 'yaklasim']) if (k in r) x[k] = r[k];
     x.bilgiler = (r.bilgiler || []).map(b => ({baslik: b.baslik, acildi: b.acildi}));
     x.konular = (r.konular || []).map(k => ({ad: k.ad, konusuldu: k.konusuldu}));
+    /* Ölçüt ve gösterge sonuçları görüşme metni ya da davranış ayrıntısı içermez; puansız olaylarda bunlar da gönderilmez */
+    if ((r.olay || {}).degerlendirme !== 'yansitma') for (const k of ['olcutler', 'gostergeler']) if (Array.isArray(r[k]) && r[k].length) x[k] = r[k];
     x.gizlilik = 'ozet';
     return x;
   }

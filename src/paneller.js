@@ -35,6 +35,8 @@ const varlikSec = (et, yol, d, tur, ek = '') => A.sec(et, yol, d || '', [['', tu
 const bolum = (anahtar, baslik, ic) => `<details class="kart" data-ac="${anahtar}"${acikBolum.has(anahtar) ? ' open' : ''}><summary>${baslik}</summary>${ic}</details>`;
 const dugme = (islem, ad, tur = '', ek = '') => `<button type="button" class="d kucuk ${tur}" data-islem="${islem}" ${ek}>${ad}</button>`;
 
+/* Başka modüllerdeki düzenleyicilerin (diyalogpanel.js, ayrinti.js) kullandığı alan üreticileri */
+VS.panelArac = {A, bolum, dugme, acikBolum, icTd, hedef: y => hedef(y), olcekOgeleri: (V, x) => olcekOgeleri(V, x), get OLCEK_TUR_AD() { return OLCEK_TUR_AD; }};
 /* ---------- Yol çözümü ---------- */
 function hedef(yol) {
   const p = yol.split('.');
@@ -286,6 +288,7 @@ function nesnePaneli(n) {
       + `<p class="not">${bagli.length ? 'Bağlı gizli bilgiler: ' + bagli.map(esc).join('; ') : 'Bu ipucunu bir gizli bilgiye bağlamak için karakterin Gizli bilgiler bölümünü kullanınız.'}</p>`;
   } else h += `<p class="not">İpucu olarak işaretlenen nesneler öğrenci tarafından incelenebilir ve raporda ölçülür. İşaretlenmeyen nesneler de incelenebilir, ancak dikkat çekici bir şey göstermez.</p>`;
   h += `<div class="baslik">Etkileşim</div>${A.kutu('Öğrenci bu nesneyi alabilir (çantaya girer)', y + '.tasinir', n.tasinir, true)}${A.kutu('Başlangıçta gizli (bir etkileşimle görünür olur)', y + '.gizli', n.gizli, true)}`;
+  if (VS.panelEk) h += VS.panelEk.nesneTepki(n);
   h += ilgiliEtkilesimler('n:' + n.id, `Alınabilir nesneler karakterlere gösterilebilir ya da başka nesnelerde kullanılabilir. Tepkileri Akış ve Matris görünümlerinden tanımlayınız.`);
   const yz = n.yuzey || {};
   if (n.tip !== 'gorsel' && n.tip !== 'poster') h += `<div class="baslik">Yüzey görseli</div>${varlikSec('Görsel', y + '.yuzey.gorsel', yz.gorsel, 'gorsel')}<div class="dugme-sira" style="justify-content:flex-start;margin:-4px 0 10px">${dugme('gorsel-yukle', 'Görsel yükle', '', `data-yol="${y}.yuzey.gorsel"`)}</div>`
@@ -353,8 +356,9 @@ function karakterPaneli(c) {
   if (tur === 'tanik') h += etkilenmeBolumu(c);
   if (tur === 'edilgen') h += eylemBolumu(c);
   if (tur === 'rehber') h += rehberBolumu(c);
-  if (tur === 'edilgen' || tur === 'rehber') return h;
-  if (tur === 'tanik') return h + bolum('kisilik', 'Başlangıç durumu', A.kaydir('Başlangıç güveni', y + '.kisilik.guven', ks.guven, 0, 100, 1)
+  const gosterge = VS.panelEk ? VS.panelEk.gostergeBolumu(c) : '';
+  if (tur === 'edilgen' || tur === 'rehber') return h + gosterge;
+  if (tur === 'tanik') return h + gosterge + bolum('kisilik', 'Başlangıç durumu', A.kaydir('Başlangıç güveni', y + '.kisilik.guven', ks.guven, 0, 100, 1)
     + A.kaydir('Başlangıç gerginliği', y + '.kisilik.gerginlik', ks.gerginlik, 0, 100, 1)
     + `<p class="not">Tanığın hâli ortamdaki etiketinde ve raporda görünür. Etkileşim akışında “Güven bir düzeyi geçtiğinde” ya da “Gerginlik bir düzeyi geçtiğinde” tetikleriyle tanığa tepki verdirilebilir.</p>`);
   h += bolum('kisilik', 'Kişilik ve başlangıç durumu', A.kaydir('Başlangıç güveni', y + '.kisilik.guven', ks.guven, 0, 100, 1)
@@ -364,12 +368,13 @@ function karakterPaneli(c) {
     + `<p class="not">Yargıya duyarlılık, yargılayıcı ve suçlayıcı ifadelerin etkisini; savunmacılık, kapalı ve art arda sorulan soruların etkisini çarpar.</p>`
     + A.kutu('Teknik terimleri anlar (meslektaş)', y + '.meslektas', !!c.meslektas)
     + `<p class="not" style="margin-top:-6px">Hekim, hemşire ya da öğretim üyesi gibi meslektaşlar teknik terimlere olumsuz tepki vermez.</p>`);
+  h += gosterge;
   const konular = c.konular.map((t, i) => `<div class="kart">${A.metin('Konu', `${y}.konular.${i}.ad`, t.ad)}${A.metin('Anahtar sözcükler', `${y}.konular.${i}.anahtar`, t.anahtar, 'iş, çalış, vardiya')}
     ${A.uzun('Örnek sorular (isteğe bağlı, her satıra bir)', `${y}.konular.${i}.ornek`, t.ornek || '', 2, 'Ne iş yapıyorsunuz?')}
     ${A.uzun('Güven düşükken yanıtı', `${y}.konular.${i}.temkinli`, t.temkinli, 2)}${A.uzun('Güven yeterliyken yanıtı', `${y}.konular.${i}.acik`, t.acik, 2)}
     ${A.kutu('Her seferinde yanıtlansın (ör. talimatlar ve doğrulamalar)', `${y}.konular.${i}.tekrarli`, !!t.tekrarli)}
     ${dugme('konu-sil', 'Konuyu sil', 'tehlike', `data-k="${c.id}" data-i="${i}"`)}</div>`).join('');
-  h += bolum('konular', `Konular (${c.konular.length})`, `<p class="not">Konular, karakterin açıkça konuşabildiği başlıklardır. Güven 40'ın altındayken kısa ve temkinli yanıt verir. Yanıt alanlarındaki her satır ayrı bir söyleyiş seçeneğidir; karakter aynı soruya ikinci kez farklı bir söyleyişle yanıt verir.</p>${konular}${dugme('konu-ekle', 'Konu ekle', '', `data-k="${c.id}"`)}`);
+  h += bolum('konular', `Konular (${c.konular.length})`, `<p class="not">Konular, karakterin açıkça konuşabildiği başlıklardır. Güven 40'ın altındayken kısa ve temkinli yanıt verir. Yanıt alanlarındaki her satır ayrı bir söyleyiş seçeneğidir; karakter aynı soruya ikinci kez farklı bir söyleyişle yanıt verir.</p><p class="not">Listedeki ilk konu, öğrencinin görüşmeyi açan genel sorusuna ("Bugün sizi buraya getiren nedir?") verilen yanıttır.</p>${konular}${dugme('konu-ekle', 'Konu ekle', '', `data-k="${c.id}"`)}`);
   const bilgiler = c.bilgiler.map((b, i) => {
     const bag = ipuclari.length ? `<div class="alan"><span>Bağlı ipuçları</span><div class="ipucu-bag">${ipuclari.map(n => `<label class="secim"><input type="checkbox" data-islem="ipucu-bag" data-k="${c.id}" data-i="${i}" data-n="${n.id}"${(b.ipucu || []).includes(n.id) ? ' checked' : ''}> ${esc(n.ipucu.baslik || VS.tur(n.tip).ad)}</label>`).join('')}</div></div>` : '<p class="not">Ortamda ipucu olarak işaretlenmiş nesne yok.</p>';
     return `<div class="kart">${A.metin('Başlık', `${y}.bilgiler.${i}.baslik`, b.baslik)}${A.metin('Anahtar sözcükler', `${y}.bilgiler.${i}.anahtar`, b.anahtar, 'ilaç, ağrı kesici, kutu')}
@@ -387,6 +392,7 @@ function karakterPaneli(c) {
     <div class="iki">${A.kaydir('Güvene etkisi', `${y}.araya.${i}.etki.guven`, (a.etki || {}).guven || 0, -20, 20, 1, 'isaret')}${A.kaydir('Gerginliğe etkisi', `${y}.araya.${i}.etki.gerginlik`, (a.etki || {}).gerginlik || 0, -20, 20, 1, 'isaret')}</div>
     ${dugme('araya-sil', 'Kuralı sil', 'tehlike', `data-k="${c.id}" data-i="${i}"`)}</div>`).join('');
   h += bolum('araya', `Araya girme (${c.araya.length})`, `<p class="not">Öğrenci başka bir karakterle konuşurken bu sözcükleri kullanırsa ${esc(c.ad)} araya girer. Etki, öğrencinin o sırada konuştuğu karaktere uygulanır.</p>${araya}${dugme('araya-ekle', 'Kural ekle', '', `data-k="${c.id}"`)}`);
+  if (VS.panelEk) h += VS.panelEk.tepkiBolumu(c) + VS.panelEk.cumleBolumu(c);
   return h;
 }
 function etkilenmeBolumu(c) {
@@ -444,11 +450,12 @@ function vakaPaneli() {
     ${A.uzun('Kaçınılması gereken teknik terimler', 'meta.jargon', m.jargon, 2, 'anamnez, etiyoloji')}
     <p class="not" style="margin-top:-6px">Öğrenci bu terimleri kullanırsa karakter anlamadığını söyler ve iletişim puanı düşer.</p>
     ${m.degerlendirme === 'puanli' ? `<div class="baslik">Puan ağırlıkları</div>
-    ${A.kaydir('Açığa çıkan bilgiler', 'meta.agirlik.bilgi', m.agirlik.bilgi, 0, 100, 5)}${A.kaydir('Bulunan ipuçları', 'meta.agirlik.ipucu', m.agirlik.ipucu, 0, 100, 5)}${m.konum === 'kendisi' ? '' : A.kaydir('İletişim becerisi', 'meta.agirlik.iletisim', m.agirlik.iletisim, 0, 100, 5)}${(() => { const et = v().karakterler.some(c => VS.etmenTuru(c) === 'edilgen'), nes = (v().nesneler || []).some(n => { const o = (v().ozelNesneler || []).find(x => x.id === n.tip); return o && ((o.etkilesim || {}).eylemler || []).some(e => e.beklenen); }); return et || nes ? A.kaydir(et && nes ? 'Uygulama (edilgen etmenler ve nesneler)' : et ? 'Uygulama (edilgen etmenler)' : 'Uygulama (nesne eylemleri)', 'meta.agirlik.uygulama', m.agirlik.uygulama ?? 30, 0, 100, 5) : ''; })()}
+    ${A.kaydir('Açığa çıkan bilgiler', 'meta.agirlik.bilgi', m.agirlik.bilgi, 0, 100, 5)}${A.kaydir('Bulunan ipuçları', 'meta.agirlik.ipucu', m.agirlik.ipucu, 0, 100, 5)}${m.konum === 'kendisi' ? '' : A.kaydir('İletişim becerisi', 'meta.agirlik.iletisim', m.agirlik.iletisim, 0, 100, 5)}${(() => { const et = v().karakterler.some(c => VS.etmenTuru(c) === 'edilgen'), nes = (v().nesneler || []).some(n => { const o = (v().ozelNesneler || []).find(x => x.id === n.tip); return o && ((o.etkilesim || {}).eylemler || []).some(e => e.beklenen); }); return et || nes ? A.kaydir(et && nes ? 'Uygulama (edilgen etmenler ve nesneler)' : et ? 'Uygulama (edilgen etmenler)' : 'Uygulama (nesne eylemleri)', 'meta.agirlik.uygulama', m.agirlik.uygulama ?? 30, 0, 100, 5) : ''; })()}${v().karakterler.some(c => (c.gostergeler || []).some(g => Number.isFinite(Number(g.hedef ?? NaN)))) ? A.kaydir('Gösterge hedefleri', 'meta.agirlik.gosterge', m.agirlik.gosterge ?? 20, 0, 100, 5) : ''}
     <p class="not">Olayda bulunmayan bileşenler toplam puana girmez. Rehberden alınan ipuçlarının kesintisi toplamdan düşülür.</p>` : ''}
     ${platformAyar(m)}
     <div class="baslik">Görüşme sırasında</div>
-    ${A.kutu('Güven ve gerginlik göstergelerini göster', 'meta.gostergeler', m.gostergeler)}
+    ${A.kutu('Karakterin durum göstergelerini göster (güven, gerginlik ve karaktere özgü göstergeler)', 'meta.gostergeler', m.gostergeler)}
+    ${A.kutu('Karakterler, kendileriyle ilgili nesnelerle ilgilenildiğini fark etsin', 'meta.farkEt', m.farkEt !== false)}
     ${A.sec('Hazır cümle desteği', 'meta.oneriKademe', m.oneriKademe === 'acik' ? 'acik' : 'kademeli', [['kademeli', 'Öğrenci zorlandıkça kademeli olarak'], ['acik', 'Görüşme boyunca bütünüyle']])}
     <p class="not">Göstergeler kapalıyken öğrenci karakterin durumunu yalnızca beden dili satırlarından anlar.</p>
     <p class="not">Kademeli destekte öğrenci önce kendi cümlesini kurar. Zorlandığında sırasıyla bir strateji ipucu, iki örnek cümle ve bütün öneriler görünür. Öğrenci kendi cümleleriyle ilerledikçe destek geri çekilir. Yalnızca hazır cümlelerle konuşulan cihazlarda (ör. sanal gerçeklik gözlüğü) öğrenci önce biri kaçınılması gereken bir söz olan üç seçenek görür; zorlandıkça strateji ipucu ve daha fazla seçenek açılır.</p>
@@ -478,6 +485,7 @@ function olayTuruAyar(m) {
   }
   /* Pedagojik yaklaşım: ders ve kurum içi eğitim olaylarında */
   if (VS.pedagoji && VS.pedagoji.uygun(v())) h += VS.pedagoji.panelHtml(v(), A, dugme, acikBolum);
+  if (VS.panelEk) h += VS.panelEk.olayOzeti();
   return h + olcekAyar(m);
 }
 
@@ -650,7 +658,7 @@ function testPaneli() {
   const kSec = v().karakterler.filter(k => VS.etmenTuru(k) === 'muhatap').map(k => `<option value="${k.id}"${k.id === prova.kid ? ' selected' : ''}>${esc(k.ad)}</option>`).join('');
   const akis = prova.satir.map(s => s.o
     ? `<div class="bl o" style="background:var(--pn2);color:var(--ink);border:1px solid var(--line)">${s.kim ? `<b style="color:var(--acc-ink)">${esc(s.kim)}</b>` : ''}${s.beden ? `<i>${esc(s.metin)}</i>` : esc(s.metin)}</div>`
-    : `<div class="bl ben" style="background:var(--ink);color:var(--bg)">${esc(s.metin)}<div class="kodlar">${s.kod.map(k => `<span>${esc(VS.ETKI[k].ad)}</span>`).join('')}<span class="${s.dg >= 0 ? 'art' : 'eks'}">güven ${s.dg >= 0 ? '+' : ''}${s.dg}</span><span class="${s.dr <= 0 ? 'art' : 'eks'}">gerginlik ${s.dr >= 0 ? '+' : ''}${s.dr}</span></div></div>`).join('');
+    : `<div class="bl ben" style="background:var(--ink);color:var(--bg)">${esc(s.metin)}<div class="kodlar">${s.kod.map(k => `<span>${esc(VS.ETKI[k].ad)}</span>`).join('')}<span class="${s.dg >= 0 ? 'art' : 'eks'}">güven ${s.dg >= 0 ? '+' : ''}${s.dg}</span><span class="${s.dr <= 0 ? 'art' : 'eks'}">gerginlik ${s.dr >= 0 ? '+' : ''}${s.dr}</span>${(s.dgos || []).map(g => `<span class="${g.iyi ? 'art' : 'eks'}" translate="no">${esc(g.ad)} ${g.f > 0 ? '+' : '−'}${Math.abs(g.f)}</span>`).join('')}</div></div>`).join('');
   const D = prova.motor && prova.kid ? prova.motor.d[prova.kid] : null;
   return `<div class="baslik">Sentetik öğrenci testi</div>
     <p class="not">Motor olayı üç farklı görüşme tarzıyla kendi kendine oynar. İyi kurulmuş bir olayda empatik yaklaşım bütün gizli bilgileri açar, sorgulayıcı yaklaşım açamaz.</p>
@@ -659,9 +667,9 @@ function testPaneli() {
     <p class="not">Olay, beceri düzeyleri farklı sentetik öğrencilerle oynatılır; madde güçlüğü, ayırt edicilik, KR-20 güvenirliği, iletişim profili ve uygulama sırası çözümlenir. Olayı öğrencilere vermeden önce hangi bilgi, adım ya da görevin ayırt edici olmadığını görmenizi sağlar.</p>
     <div class="iki"><label class="alan"><span>Sentetik öğrenci sayısı</span><select id="pilot-n"><option value="30">30</option><option value="60">60</option><option value="120">120</option></select></label><div class="alan"><span>&nbsp;</span>${dugme('pilot', 'Pilotu çalıştır', 'koyu')}</div></div>
     <div class="baslik" style="margin-top:22px">Metin provası</div>
-    <p class="not">3B ortama girmeden karakterle yazışarak motorun tepkilerini deneyebilirsiniz. İfadelerinizin altında motorun tanıdığı davranışlar ile güven ve gerginlik değişimleri görünür. Olayda değişiklik yaptıktan sonra provayı sıfırlayınız.</p>
+    <p class="not">3B ortama girmeden karakterle yazışarak motorun tepkilerini deneyebilirsiniz. İfadelerinizin altında motorun tanıdığı davranışlar ile güven, gerginlik ve gösterge değişimleri görünür. Olayda değişiklik yaptıktan sonra provayı sıfırlayınız.</p>
     ${kSec ? `<label class="alan"><span>Karakter</span><select id="prova-k">${kSec}</select></label>
-    ${D ? `<div style="display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;font-size:13px;color:var(--soft);margin-bottom:8px"><span>Güven</span><div class="cubuk"><i style="width:${D.guven}%"></i></div><b style="color:var(--ink);font-weight:500">${D.guven}</b><span>Gerginlik</span><div class="cubuk r"><i style="width:${D.gerginlik}%"></i></div><b style="color:var(--ink);font-weight:500">${D.gerginlik}</b><span>Durum</span><span></span><span class="rozet ${prova.motor.ruh(prova.kid).ton}">${esc(prova.motor.ruh(prova.kid).etiket)}</span></div>` : ''}
+    ${D ? `<div style="display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;font-size:13px;color:var(--soft);margin-bottom:8px"><span>Güven</span><div class="cubuk"><i style="width:${D.guven}%"></i></div><b style="color:var(--ink);font-weight:500">${D.guven}</b><span>Gerginlik</span><div class="cubuk r"><i style="width:${D.gerginlik}%"></i></div><b style="color:var(--ink);font-weight:500">${D.gerginlik}</b>${prova.motor.gostergeDurum(prova.kid).map(g => `<span translate="no">${esc(g.ad)}</span><div class="cubuk${g.iyi === 'dusuk' ? ' r' : ''}"><i style="width:${Math.round(g.deger)}%"></i></div><b style="color:var(--ink);font-weight:500">${Math.round(g.deger)}</b>`).join('')}<span>Durum</span><span></span><span class="rozet ${prova.motor.ruh(prova.kid).ton}">${esc(prova.motor.ruh(prova.kid).etiket)}</span></div>` : ''}
     <div class="prova"><div class="akis" id="prova-akis">${akis}</div><form id="prova-form"><input id="prova-girdi" autocomplete="off" placeholder="Bir şey yazınız" aria-label="Prova mesajı"><button class="d ana">Gönder</button></form>${dugme('prova-sifirla', 'Provayı sıfırla')}</div>` : '<p class="not">Prova için olaya bir muhatap etmen ekleyiniz.</p>'}`;
 }
 function sag() {
@@ -690,12 +698,14 @@ VS.kanca('liste', () => { if (VS.st.sag === 'karakter') sag(); });
 VS.kanca('ust', () => { const m = v() && v().meta; $('#ust-vaka').textContent = m ? m.ad : ''; });
 baglaAlanlar($('#sag-ic'));
 
-$('#sag').addEventListener('click', async e => {
+/* Özellikler panelindeki ve Hazırla bölümünün açık olay görünümündeki düğmeler aynı işlevle çalışır */
+async function panelTikla(e) {
   const sek = e.target.closest('[data-sag]');
   if (sek) { VS.sagSekme(sek.dataset.sag); return; }
   const b = e.target.closest('[data-islem]');
   if (!b || b.tagName === 'INPUT') return;
   const i = b.dataset.islem;
+  if (VS.panelEk && VS.panelEk.tikla(i, b)) return;
   const k = b.dataset.k ? v().karakterler.find(x => x.id === b.dataset.k) : null;
   const idx = Number(b.dataset.i);
   if (i === 'kaplama') {
@@ -818,9 +828,9 @@ $('#sag').addEventListener('click', async e => {
   }
   else if (i === 'rehber-ipucu-ekle' && k) { VS.kayitNoktasi(); k.rehber = k.rehber || {yonerge: '', ipuclari: [], ceza: 0}; k.rehber.ipuclari.push(''); acikBolum.add('rehberlik'); VS.degisti('hepsi'); }
   else if (i === 'rehber-ipucu-sil' && k) { VS.kayitNoktasi(); k.rehber.ipuclari.splice(idx, 1); VS.degisti('hepsi'); }
-  else if (i === 'akis-ac') { if (VS.akisDuzen) VS.akisDuzen.ac(b.dataset.id); }
-  else if (i === 'akis-git') { if (VS.akisDuzen) VS.akisDuzen.gorunumSec('akis'); }
-  else if (i === 'matris-git') { if (VS.akisDuzen) VS.akisDuzen.gorunumSec('matris'); }
+  else if (i === 'akis-ac') { if (VS.st.mod !== 'tasarla') VS.modSec('tasarla'); if (VS.akisDuzen) VS.akisDuzen.ac(b.dataset.id); }
+  else if (i === 'akis-git') { if (VS.st.mod !== 'tasarla') VS.modSec('tasarla'); if (VS.akisDuzen) VS.akisDuzen.gorunumSec('akis'); }
+  else if (i === 'matris-git') { if (VS.st.mod !== 'tasarla') VS.modSec('tasarla'); if (VS.akisDuzen) VS.akisDuzen.gorunumSec('matris'); }
   else if (i === 'kiyafet-uygula') {
     const c = v().karakterler.find(x => x.id === b.dataset.k), k = c && VS.KIYAFET[c.gorunum.kiyafet];
     if (!k) { VS.tost('Önce bir hazır kıyafet seçiniz.'); return; }
@@ -865,9 +875,11 @@ $('#sag').addEventListener('click', async e => {
     testSonuc = VS.sentetikTest(JSON.parse(JSON.stringify(v())));
     sag();
   } else if (i === 'prova-sifirla') { provaKur(prova.kid); sag(); }
-});
-$('#sag').addEventListener('change', e => {
+}
+$('#sag').addEventListener('click', panelTikla);
+function panelDegis(e) {
   const el = e.target;
+  if (VS.panelEk && VS.panelEk.degis(el)) return;
   const gm = /^meta\.gorevler\.(\d+)\.kosul\.tur$/.exec(el.dataset && el.dataset.yol || '');
   if (gm) { const g = v().meta.gorevler[+gm[1]]; if (g) { g.kosul.ref = (VS.gorevSecenek(v(), g.kosul.tur)[0] || [''])[0]; VS.degisti('hepsi'); } }
   const om = /^meta\.olcekler\.(\d+)\.etkiler\.(\d+)\.tur$/.exec(el.dataset && el.dataset.yol || '');
@@ -889,14 +901,25 @@ $('#sag').addEventListener('change', e => {
     if (el.checked) { if (!b.ipucu.includes(el.dataset.n)) b.ipucu.push(el.dataset.n); } else b.ipucu = b.ipucu.filter(x => x !== el.dataset.n);
     VS.degisti(['plan'], true);
   }
-});
+}
+$('#sag').addEventListener('change', panelDegis);
+/* Başka bir görünümde aynı düzenleyiciler: karakterin tek bir bölümü, nesnenin ve olayın bütün ayarları */
+VS.paneller = {
+  bagla: kap => { baglaAlanlar(kap); kap.addEventListener('click', panelTikla); kap.addEventListener('change', panelDegis); },
+  /* anahtar: kimlik, kisilik, gostergeler, konular, bilgiler, tepkiler, cumleler, araya, etkilenme, eylemler, rehberlik */
+  karakterBolum: (c, anahtar) => { const s = document.createElement('template'); s.innerHTML = karakterPaneli(c); const d = s.content.querySelector(`details[data-ac="${anahtar}"]`); if (!d) return ''; const o = d.querySelector(':scope > summary'); if (o) o.remove(); return d.innerHTML; },
+  nesne: n => nesnePaneli(n), olay: () => vakaPaneli()
+};
 $('#sag').addEventListener('submit', e => {
   if (e.target.id !== 'prova-form') return;
   e.preventDefault();
   const g = $('#prova-girdi'), t = g.value.trim();
   if (!t || !prova.motor) return;
+  const once = Object.fromEntries(prova.motor.gostergeDurum(prova.kid).map(g => [g.ref, g.deger]));
   const r = prova.motor.isle(prova.kid, t);
-  prova.satir.push({o: false, metin: t, kod: r.kod, dg: r.dg, dr: r.dr});
+  /* Bu cümleyle değişen göstergeler; değişimin iyi yönde olup olmadığı rengiyle belirtilir */
+  const dgos = prova.motor.gostergeDurum(prova.kid).map(g => ({ad: g.ad, f: Math.round(g.deger) - Math.round(once[g.ref] ?? g.deger), y: g.iyi})).filter(g => g.f).map(g => ({ad: g.ad, f: g.f, iyi: (g.f > 0) === (g.y === 'yuksek')}));
+  prova.satir.push({o: false, metin: t, kod: r.kod, dg: r.dg, dr: r.dr, dgos});
   const ad = id => (v().karakterler.find(x => x.id === id) || {}).ad || '';
   for (const s of r.satirlar) prova.satir.push({o: true, metin: s.metin, beden: s.tur === 'beden', kim: s.kim !== prova.kid ? ad(s.kim) : ''});
   sag();

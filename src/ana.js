@@ -61,27 +61,71 @@ VS.modSec = (mod, hareketli = true) => {
   if (SV && SV.ziyaret) SV.ziyaret(mod);
   if (VS.rehber) VS.rehber.kontrol();
 };
-/* Dil modeliyle süren işlem: olay hazırlama (taslak, sahne, diyalog) ya da etkileşim önerileri */
-VS.surenIs = () => {
-  const h = VS.hazirla && VS.hazirla.calisma ? VS.hazirla.calisma() : null;
-  if (h && h.model) return {ad: h.baslik, durdur: () => VS.hazirla.durdur()};
-  const a = VS.akisDuzen && VS.akisDuzen.is;
-  if (a) return {ad: VS.t('Dil modeli etkileşim önerileri hazırlamaktadır'), durdur: () => { if (a.ic) a.ic.abort(); }};
-  return null;
-};
+/* ---------- Dil modeli çalışırken ekran kilidi ----------
+   Dil modeli açık olay ya da taslak üzerinde çalışırken olayı değiştirebilecek her şey pasif olur: görünüm alanı (plan, katalog, özellikler,
+   akış, hazırlama kartları), üst çubuktaki araçlar ve klavye kısayolları. Yalnızca Durdur düğmesi çalışır; görünüm sekmeleri işlemin
+   durdurulup durdurulmayacağını sorar. Kilit işlem bittiğinde, durdurulduğunda ya da hata verdiğinde kalkar. */
+VS.kilit = (() => {
+  const kutu = $('#mesgul'), uyg = $('#uyg');
+  const alanlar = () => ['#ana', '.ust-arac', '#dosya-menu', '#hesap-menu', '#dil-menu'].map(s => $(s)).filter(Boolean);
+  let is = null, odak = null;
+  const vurgula = () => { kutu.classList.remove('vurgu'); void kutu.offsetWidth; kutu.classList.add('vurgu'); };
+  const K = {
+    get is() { return is; },
+    /* y: {ad: işlemin adı, durdur: işlevi} */
+    ac(y) {
+      if (!is) {
+        odak = document.activeElement;
+        if (VS.rehber && VS.rehber.kapat) VS.rehber.kapat();
+        for (const m of ['#dosya-menu', '#hesap-menu', '#dil-menu']) { const e = $(m); if (e) e.hidden = true; }
+        for (const e of alanlar()) e.inert = true;
+        uyg.setAttribute('data-mesgul', ''); uyg.setAttribute('aria-busy', 'true');
+      }
+      is = y;
+      $('#mesgul-ad').textContent = VS.t(y.ad); $('#mesgul-ilerleme').textContent = '';
+      $('#mesgul-durdur').disabled = false; $('#mesgul-durdur').textContent = VS.t('Durdur');
+      kutu.hidden = false;
+      kutu.focus({preventScroll: true});
+    },
+    yaz(m) { if (is) $('#mesgul-ilerleme').textContent = m || ''; },
+    kapat() {
+      if (!is) return;
+      is = null;
+      kutu.hidden = true; kutu.classList.remove('vurgu');
+      for (const e of alanlar()) e.inert = false;
+      uyg.removeAttribute('data-mesgul'); uyg.removeAttribute('aria-busy');
+      if (odak && odak.isConnected && odak !== document.body) try { odak.focus({preventScroll: true}); } catch (e) { /* odak alınamaz */ }
+      odak = null;
+      if (VS.rehber) VS.rehber.kontrol();
+    }
+  };
+  $('#mesgul-durdur').onclick = () => { if (!is) return; $('#mesgul-durdur').disabled = true; is.durdur(); };
+  /* Pasif alana tıklanınca olay üst öğeye düşer; durum kutusu nedenini gösterir */
+  uyg.addEventListener('click', e => { if (is && !e.target.closest('#mesgul, .modlar, #alt-nav, .marka, #modal')) vurgula(); });
+  /* Geri alma, silme, döndürme gibi kısayollar belge düzeyinde dinlenir; kilit sürerken hiçbirine ulaşmaz */
+  addEventListener('keydown', e => {
+    if (!is || !$('#modal').hidden || e.key === 'Tab') return;
+    if (e.target && e.target.closest && e.target.closest('#mesgul, .modlar, #alt-nav, .marka') && ['Enter', ' '].includes(e.key)) return;
+    e.stopPropagation();
+    if ((e.ctrlKey || e.metaKey) && /^[zyd]$/i.test(e.key)) e.preventDefault();
+  }, true);
+  return K;
+})();
+/* Dil modeliyle süren işlem: olay hazırlama (taslak, sahne, diyalog, deneme) ya da etkileşim önerileri */
+VS.surenIs = () => VS.kilit.is;
 /* Süren bir işlem varken başka bölüme geçilmek istenirse işlemin durdurulması sorulur; onaylanmazsa bölüm değişmez */
 VS.modGec = async mod => {
   if (mod === VS.st.mod) return;
   const is = VS.surenIs();
   if (is) {
-    const ok = await VS.onay(VS.t('Süren işlem durdurulsun mu?'), VS.t('{ad}. Bu bölümden ayrılırsanız işlem durdurulur; tamamlanmamış öneriler eklenmez.', {ad: is.ad}), VS.t('Durdur ve geç'), 'tehlike');
+    const ok = await VS.onay(VS.t('Süren işlem durdurulsun mu?'), VS.t('{ad}. Bu bölümden ayrılırsanız işlem durdurulur; tamamlanmamış öneriler eklenmez.', {ad: VS.t(is.ad)}), VS.t('Durdur ve geç'), 'tehlike');
     if (!ok) return;
     is.durdur();
   }
   /* Tasarımda onay bekleyen etkileşim önerileri oynatmada çalışmaz; oynatmaya geçmeden önce bildirilir */
   else if (mod === 'oyna' && VS.st.mod === 'tasarla' && VS.st.vaka) {
     const n = (VS.st.vaka.etkilesimler || []).filter(k => k.durum === 'oneri').length;
-    if (n && !await VS.onay(VS.t('Onay bekleyen öneriler var'), VS.t('{n} etkileşim önerisi onayınızı bekliyor. Onaylanmayan öneriler oynatmada çalışmaz. Yine de oynatılsın mı?', {n}), VS.t('Oynat'))) return;
+    if (n && !await VS.onay(VS.t('Onay bekleyen öneriler var'), VS.t('{n} etkileşim önerisi onayınızı beklemektedir. Onaylanmayan öneriler oynatmada çalışmaz. Yine de oynatılsın mı?', {n}), VS.t('Oynat'))) return;
   }
   VS.modSec(mod);
 };
@@ -128,7 +172,7 @@ menu.addEventListener('click', async e => {
   else if (k === 'sunucu-baglanti') { if (VS.paylasimAc) VS.paylasimAc(); }
   else if (k === 'ogrenci') VS.disariYap('tek');
   else if (k === 'studyo') VS.disariYap('studyo');
-  else if (k === 'senaryo') VS.modSec('hazirla');
+  else if (k === 'senaryo') VS.hazirla.yeniAc();
   else if (k === 'yeni') {
     if (await VS.onay('Yeni boş olay açılsın mı?', 'Üzerinde çalıştığınız olayı korumak için önce kaydediniz.', 'Yeni olay')) {
       VS.vakaKur(VS.bosVaka('bos'));
@@ -189,6 +233,8 @@ const basla = d => {
   const calismaIsareti = VS.depo.oku('vs-calisma') === '1';
   VS.vakaKur(v, false);
   if (calismaIsareti && !gomulu) { VS.st.calisma = true; VS.depo.yaz('vs-calisma', '1'); }
+  /* Sayfa açılırken yüklenen olay kullanıcı tarafından açılmış sayılmaz; üzerinde çalışılan olay sayılır */
+  VS.st.acildi = !!VS.st.calisma;
   /* SCORM paketi: öğrenme yönetim sistemine bağlanılır, öğrencinin adı sistemden alınır */
   if (gomulu && gomulu.paket === 'scorm' && VS.scorm) {
     VS.scorm.gecme = gomulu.gecme ?? null;

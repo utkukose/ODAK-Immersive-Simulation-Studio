@@ -340,9 +340,12 @@ let sonucOnbellek = [];
 function sonucAyrinti(i) {
   const x = sonucOnbellek[i];
   if (!x) return;
-  const r = x.rapor || {}, b = r.bilgiler || [], on = r.oneriler || [], d = (r.dokum || []).slice(0, 40);
+  const r = x.rapor || {}, b = r.bilgiler || [], on = r.oneriler || [], d = (r.dokum || []).slice(0, 40), ol = r.olcutler || [], gs = r.gostergeler || [];
+  const gsSatir = g => `<li>${g.hedefeUlasti === null || g.hedefeUlasti === undefined ? '' : g.hedefeUlasti ? IK.evet : IK.hayir}<span>${esc(g.karakter)}: ${esc(g.ad)} ${g.baslangic} → ${g.son}${g.hedefeUlasti === null || g.hedefeUlasti === undefined ? '' : `<small class="not"> ${esc(T(g.hedefeUlasti ? 'Hedefe ulaşıldı ({h})' : 'Hedefe ulaşılmadı ({h})', {h: (g.iyiYon === 'dusuk' ? '≤ ' : '≥ ') + g.hedef}))}</small>`}</span></li>`;
   VS.modal({baslik: x.ad + ': ' + (x.puan || 0) + ' puan', govde: `<div class="sonuc-ayr">
     ${b.length ? `<h3>Gizli bilgiler</h3><ul>${b.map(y => `<li>${y.acildi ? IK.evet : IK.hayir}<span>${esc(y.baslik)}<small class="not"> ${esc(y.kim || '')}</small></span></li>`).join('')}</ul>` : ''}
+    ${ol.length ? `<h3>Değerlendirme ölçütleri</h3><ul class="duz">${ol.map(o => `<li>${esc(o.ad)}: ${VS.yuzde(o.oran)}</li>`).join('')}</ul>` : ''}
+    ${gs.length ? `<h3>Karakter göstergeleri</h3><ul>${gs.map(gsSatir).join('')}</ul>` : ''}
     ${on.length ? `<h3>Öneriler</h3><ul class="duz">${on.map(y => `<li>${esc(y)}</li>`).join('')}</ul>` : ''}
     ${d.length ? `<h3>Görüşme dökümü</h3><ol class="dokum">${d.map(t => `<li><b>${esc(t.soylenen)}</b>${(t.yanit || []).map(y => `<span>${esc(y.kim || '')}: ${esc(y.metin)}</span>`).join('')}</li>`).join('')}</ol>` : ''}</div>`, dugmeler: [{ad: 'Kapat', tur: 'ana'}]});
 }

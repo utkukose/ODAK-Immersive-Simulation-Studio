@@ -29,29 +29,34 @@ const R = {
   ]},
   hazirla: {ad: T('Hazırla'), adimlar: [
     ['', T('Senaryodan olay hazırlama'), T('Hazırla görünümü dört adımdan oluşur: Senaryo, taslak onayı, diyaloglar ve deneme. Dil modeli her adımda öneri getirir; olaya yalnızca sizin onayladığınız ya da düzelttiğiniz öğeler girer.')],
-    ['.hz-gorunum', T('Yeni olay ve açık olay'), T('Bir olay açıkken bu seçenekle senaryodan yeni olay hazırlama ile açık olayın diyaloglarını gösteren görünüm arasında geçebilirsiniz.'), 'varsa'],
+    ['.hz-gorunum', T('Yeni olay ve açık olay'), T('Bir olay açıkken bu seçenekle senaryodan yeni olay hazırlama ile açık olayın bütün ayrıntılarını gösteren görünüm arasında geçebilirsiniz.'), 'varsa'],
     ['.adimlar', T('Adımlar'), T('Bu şerit hangi adımda olduğunuzu gösterir. Tamamladığınız adımlara geri dönüp değişiklik yapabilirsiniz.')],
     ['.hz-tur', T('Olay türü'), T('Olay türü; ders, danışmanlık, oryantasyon ve kurum içi eğitim gibi kullanım amacını belirler. Türe göre öğrencinin olaya bir uzman olarak mı yoksa kendisi olarak mı katılacağı ve raporda hangi bölümlerin yer alacağı değişir.')],
     ['#hz-metin', T('Senaryo metni'), T('Olayı birkaç cümleyle anlatınız. Ortamı, kişileri ve yaşlarını, karakterlerin söylemekten kaçındığı bilgileri ve bunun nedenlerini yazmanız yeterlidir. Örnek senaryo düğmeleri hazır bir metni bu alana yerleştirir.')],
     ['[data-g="yaklasim"]', T('Pedagojik yaklaşım'), T('Bir öğretim yaklaşımı seçerseniz dil modeli taslağı o yaklaşımın adımlarına uygun biçimde hazırlar. Yaklaşımı daha sonra Tasarla görünümündeki Olay sekmesinden de ekleyebilirsiniz.'), 'varsa'],
+    ['.hz-olcut', T('Değerlendirme ölçütleri'), T('Olayda hangi becerileri değerlendirmek istediğinizi işaretleyebilirsiniz. Karakterlerin göstergeleri seçtiğiniz ölçütlere ve öğretim yaklaşımına uygun olarak önerilir.'), 'varsa'],
     ['[data-g="ortam"]', T('Ortam, zorluk ve süre'), T('Ortam senaryodan belirlenebilir ya da listeden seçilebilir. Zorluk, karakterlerin başlangıç güvenini ve gizli bilgilerin açılma eşiğini belirler. Süre, öğrenciye gösterilen görüşme süresidir.')],
     ['[data-hz="foto"]', T('Fotoğraftan ortam'), T('Bir mekânın fotoğrafını yüklerseniz oda türü, yaklaşık boyutlar ve nesneler fotoğraftan çıkarılır. Her öğeyi onaylayarak ortama eklersiniz; fotoğraf saklanmaz.')],
     ['[data-g="dil"]', T('Olayın dili'), T('Senaryoyu Türkçe yazabilirsiniz. Karakter konuşmaları, brifing ve anahtar sözcükler seçtiğiniz olay dilinde üretilir; öğrenci olayı ve raporunu bu dilde görür.')],
     ['.hz-cihaz', T('Kullanım biçimi'), T('Olayın masaüstünde, telefon ve tablette ya da sanal gerçeklik gözlüğünde kullanılacağını seçiniz. Sanal gerçeklikte öğrenci yazı yazmadan seçeneklerden konuştuğu için dil modeli daha çok örnek cümle hazırlar.')],
     ['.hz-yan', T('Dil modelinin durumu'), T('Bu bölüm dil modelinin durumunu ve senaryodan neleri çıkaracağını gösterir. Dil modeli kurum sunucusunda yerel olarak çalışır; senaryonuz kurum dışına çıkmaz. Model kullanılamadığında kural tabanlı ayrıştırıcı daha sade bir taslak çıkarır.')],
-    ['[data-hz="taslak"]', T('Taslağın oluşturulması'), T('Bu düğme taslağı başlatır. İşlem modelin hızına göre birkaç dakika sürebilir. Bu sürede ilerleme ekranda görünür ve işlemi durdurabilirsiniz.')]
+    ['[data-hz="taslak"]', T('Taslağın oluşturulması'), T('Bu düğme taslağı başlatır. İşlem modelin hızına göre birkaç dakika sürebilir. Bu sürede ekrandaki bütün düzenlemeler kapanır; ilerleme üstteki kartta görünür ve işlemi Durdur düğmesiyle sonlandırabilirsiniz.')]
   ]},
   'hazirla-acik': {ad: T('Açık olay'), adimlar: [
-    ['', T('Açık olay'), T('Bir olay açıkken Hazırla görünümü olaydaki karakterleri ve diyaloglarını gösterir. Açılış cümleleri, konular, gizli bilgilere ait söyleyişler, araya girmeler ve karaktere özgü tepkiler karakter karakter okunur.')],
-    ['.hz-gorunum', T('Yeni olay ve açık olay'), T('Bir olay açıkken bu seçenekle senaryodan yeni olay hazırlama ile açık olayın diyaloglarını gösteren görünüm arasında geçebilirsiniz.'), 'varsa'],
-    ['[data-hz="acik-tasarla"]', T('Tasarla\'da düzenleme'), T('Bu düğme karakteri Tasarla görünümünde seçili olarak açar; söyleyişleri karakter panelinde düzenleyebilirsiniz.'), 'varsa'],
+    ['', T('Açık olay'), T('Bu görünüm açık olaya tanımlanmış bütün ayrıntıları gösterir: Olay bilgileri, her karakterin kişiliği, göstergeleri, konuları, gizli bilgileri, tepkileri ve hazır cümleleri, sahnedeki nesneler ve etkileşimler. Örnek olaylar açıldığında da aynı ayrıntılar yer alır.')],
+    ['.hz-gorunum', T('Yeni olay ve açık olay'), T('Bir olay açıkken bu seçenekle senaryodan yeni olay hazırlama ile açık olayın bütün ayrıntılarını gösteren görünüm arasında geçebilirsiniz.'), 'varsa'],
+    ['.ay-ust nav', T('Bölümler arasında geçiş'), T('Bu düğmeler olay bilgilerine, karakterlere, sahneye ve etkileşim akışına götürür.'), 'varsa'],
+    ['[data-ay="duzenle"]', T('Yerinde düzenleme'), T('Düzenle düğmesi bölümü olduğu yerde düzenlemeye açar, Bitir düğmesi kapatır. Değişiklikler Tasarla ve Oyna görünümlerinde de geçerlidir. Geri al düğmesi son değişikliği geri alır.'), 'varsa'],
+    ['#hz-ic [data-islem="gs-kitaplik"]', T('Karakter göstergeleri'), T('Kitaplıktan seç düğmesi göstergeleri öğretim yaklaşımına ve değerlendirme ölçütüne göre süzerek gösterir. Her karaktere olaydaki durumuna uygun ve diğer karakterlerden farklı göstergeler ekleyebilirsiniz.'), 'varsa'],
+    ['[data-hz="acik-tasarla"]', T('Tasarla\'da düzenleme'), T('Bu düğme karakteri Tasarla görünümünde seçili olarak açar; aynı ayarlara karakter panelinden de ulaşabilirsiniz.'), 'varsa'],
     ['[data-hz="acik-zengin"]', T('Diyalogların zenginleştirilmesi'), T('Bu düğme karakterin diyalogları için dil modelinden yeni söyleyişler ve eksik tepkiler ister. Öneriler onayınıza gelir; onayladıklarınız karaktere eklenir.'), 'varsa']
   ]},
   'hazirla-taslak': {ad: T('Taslak onayı'), adimlar: [
-    ['', T('Taslak onayı'), T('Dil modelinin senaryodan çıkardığı öğeler bu adımda kartlar hâlinde gelir: Olay bilgileri, karakterler, gizli bilgiler ve sahne eşyaları. Her kartı onaylamanız, düzeltmeniz ya da çıkarmanız gerekir.')],
+    ['', T('Taslak onayı'), T('Dil modelinin senaryodan çıkardığı öğeler bu adımda kartlar hâlinde gelir: Olay bilgileri, karakterler, karakter göstergeleri, gizli bilgiler ve sahne eşyaları. Her kartı onaylamanız, düzeltmeniz ya da çıkarmanız gerekir.')],
     ['.oge [data-hz="onayla"], [data-hz="onayla"]', T('Onaylama'), T('Onayla düğmesi öğeyi olduğu gibi kabul eder. Onaylanan bir öğeyi Onayı kaldır düğmesiyle yeniden bekleyen duruma alabilirsiniz.')],
     ['[data-hz="duzenle"]', T('Düzenleme'), T('Düzenle düğmesi kartı açar. Değişikliklerinizi yaptıktan sonra Kaydet ve onayla düğmesine basınız; hazırlama kaydında bu öğe düzenlenmiş olarak görünür.')],
     ['[data-hz="cikar"]', T('Çıkarma'), T('Olaya girmesini istemediğiniz öğeyi Çıkar düğmesiyle dışarıda bırakınız. Bir karakteri çıkarırsanız o karaktere bağlı gizli bilgiler de olaya girmez.')],
+    ['.hz-gosterge-bolum', T('Karakter göstergeleri'), T('Dil modeli her karakter için güven ve gerginliğin yanında izlenecek göstergeler önerir ve nedenini yazar. Göstergeyi, başlangıç değerini ve hedefi Düzenle düğmesiyle değiştirebilir, Gösterge ekle düğmesiyle yenisini ekleyebilirsiniz.'), 'varsa'],
     ['.hz-sahne-bolum', T('Sahne'), T('Sahne duvar, kapı ve pencerelerle başlar. Dil modeli seçiliyse ortam şablonundaki eşyalardan olaya uyanları seçer ve katalogdaki eksik eşyaları gerekçeleriyle önerir; model kullanılmadığında şablonun eşyaları önerilir. Yalnızca onayladığınız eşyalar plana yerleşir.'), 'varsa'],
     ['#hz-sayac, .hz-yan', T('Onay durumu'), T('Sayaçlar onaylanan, bekleyen ve çıkarılan öğelerin sayısını gösterir. Bekleyen öğe kalmadığında ve en az bir karakter onaylandığında sonraki adıma geçebilirsiniz.')],
     ['#hz-ileri', T('Sonraki adım'), T('Bu düğme diyalog adımına geçer. Dil modeli onayladığınız karakterler için konuşma konularını ve söyleyiş seçeneklerini hazırlar.')]
@@ -78,6 +83,7 @@ const R = {
     ['#b-dondur', T('Döndürme, çoğaltma ve silme'), T('Seçili nesneyi döndürmek, çoğaltmak ya da silmek için bu düğmeleri ya da R, Ctrl+D ve Delete tuşlarını kullanınız.')],
     ['#plan', T('Ortam planı'), T('Planda bir nesneye ya da karaktere tıkladığınızda ayarları sağ panelde açılır. Fare tekerleğiyle yakınlaştırabilir, boş alanı sürükleyerek planı kaydırabilirsiniz.')],
     ['#sag .sekmeler, #dar-sekme', T('Özellikler paneli'), T('Seçili sekmesi seçtiğiniz öğenin ayarlarını, hiçbir şey seçili değilken oda ayarlarını gösterir. Karakterler sekmesi karakter listesini, Olay sekmesi olayın genel ayarlarını, Test sekmesi ise metin provasını ve sentetik öğrencilerle pilot uygulamayı içerir.')],
+    ['', T('Nesnelere verilen tepkiler'), T('Bir nesneyi seçtiğinizde sağ paneldeki Karakter tepkisi bölümünde, öğrenci bu nesneyle ilgilendiğinde hangi karakterin ne söyleyeceğini ve hangi göstergesinin değişeceğini tanımlayabilirsiniz.')],
     ['#b-oyna2', T('Olayın denenmesi'), T('Oyna düğmesi olayı öğrencinin göreceği biçimde açar. Görüşmeyi bitirdiğinizde rapor görünümüne geçilir ve Tasarıma dön düğmesiyle buraya dönersiniz.')],
     ['#b-geri', T('Geri alma'), T('Yaptığınız değişiklikleri Geri al düğmesiyle ya da Ctrl+Z tuşlarıyla geri alabilirsiniz.'), 'varsa']
   ]},
@@ -85,6 +91,7 @@ const R = {
     ['#sag-ic', T('Karakter listesi'), T('Olaydaki karakterler bu listede görünür. Karakter ekle düğmesiyle yeni bir karakter oluşturulur ve plan üzerinde sürükleyerek yerleştirilir. Bir karakteri seçtiğinizde ayarları Seçili sekmesinde açılır.')],
     ['', T('Etmen türleri'), T('Her karakterin bir etmen türü vardır. Muhatap etmen öğrencinin konuşarak yönlendirdiği kişidir. Tanık etmen konuşmaz ve diğer karakterlerin hâlinden etkilenir. Edilgen etmen üzerinde işlem yapılan ama dönüt vermeyen kişidir. Rehber etmen öğrenciye yönerge ve ipucu verir.')],
     ['', T('Kimlik, görünüm ve kişilik'), T('Kimlik bölümünde ad, yaş, rol ve etmen türü belirlenir. Görünüm bölümünde saç, giysi ve renkler, Kişilik ve başlangıç durumu bölümünde ise başlangıç güveni, gerginlik, hassasiyet ve savunma düzeyi ayarlanır.')],
+    ['', T('Karakter göstergeleri'), T('Karakter göstergeleri bölümünde güven ve gerginliğin yanına kaygı, ağrı, umut, öz yeterlik ya da risk farkındalığı gibi durumlar eklenir. Kitaplık, göstergeleri öğretim yaklaşımına ve değerlendirme ölçütüne göre süzer. Başlangıç değeri, hedef ve göstergeyi etkileyen davranışlar bu bölümde belirlenir.')],
     ['', T('Konular ve gizli bilgiler'), T('Konular karakterin konuşmaya hazır olduğu başlıklardır. Gizli bilgiler ise karakterin söylemekten kaçındığı bilgilerdir; her birinin bir açılma eşiği vardır. Öğrencinin kazandığı güven eşiği aştığında bilgi açılır.')],
     ['', T('Anahtar sözcükler ve örnek sorular'), T('Konuların ve gizli bilgilerin anahtar sözcükleri, öğrencinin sözünün hangi başlığa ait olduğunu belirler. Örnek sorular anahtar sözcük tutmadığında benzerlik karşılaştırmasında kullanılır.')],
     ['', T('Araya girme ve etkilenme'), T('Araya girme bölümünde bir karakterin belirli koşullarda söze girmesi tanımlanır. Tanık etmenlerin etkilenme bağları, başka bir karakterin güven ve gerginlik değişimlerinin bu karaktere hangi oranda ve hangi yönde yansıyacağını belirler.')],
@@ -93,8 +100,9 @@ const R = {
   'tasarla-olay': {ad: T('Olay ayarları'), adimlar: [
     ['#sag-ic', T('Olay sekmesi'), T('Bu sekmede olayın adı, türü, alanı, dili, kullanım biçimleri ve öğrencinin olaydaki konumu düzenlenir.')],
     ['', T('Brifing'), T('Brifing, öğrenciye olayın başında gösterilen metindir. Öğrencinin rolünü, ortamı ve görevini kısa ve açık biçimde yazınız; gizli bilgileri brifinge yazmayınız.')],
-    ['', T('Pedagojik yaklaşım'), T('Yaklaşım seç düğmesi kaynaklarla desteklenen bir öğretim yaklaşımı uygular. Sihirbaz yaklaşımın adımlarını, brifing ekini, konuşma konularını ve etkileşim önerilerini olaya ekler; hangi öğelerin ekleneceğini tek tek seçebilirsiniz.')],
+    ['', T('Pedagojik yaklaşım'), T('Yaklaşım seç düğmesi kaynaklarla desteklenen bir öğretim yaklaşımı uygular. Sihirbaz yaklaşımın adımlarını, brifing ekini, konuşma konularını, karakter göstergelerini ve etkileşim önerilerini olaya ekler; hangi öğelerin ekleneceğini tek tek seçebilirsiniz.')],
     ['', T('Görevler ve değerlendirme'), T('Görevler öğrencinin oyunda gördüğü yapılacaklardır. Değerlendirme biçimi puanlı, görev temelli ya da yalnızca yansıtma olarak seçilebilir. Puan ağırlıkları bilgi, ipucu, iletişim ve uygulama bileşenlerinin toplam puandaki payını belirler.')],
+    ['', T('Değerlendirme ölçütleri ve gösterge hedefleri'), T('Olayın değerlendirme ölçütlerini bu sekmede işaretleyebilirsiniz. Hedef konan karakter göstergeleri puana Gösterge hedefleri bileşeniyle katılır; raporda her ölçütün sonucu, dayandığı göstergelerle birlikte verilir.')],
     ['', T('Dil modeli desteği'), T('Görüşme sırasında bölümündeki Dil modeli desteği ayarı, öğrencinin yazdığı cümleleri kural tabanlı motor tanıyamadığında dil modelinin yorumlayıp yorumlamayacağını belirler. Model yalnızca cümlenin hangi konuya ya da bilgiye yöneldiğini ve iletişim türünü seçer; karakterin yanıtını ve puanları motor belirler. Yazılan her cümlede kullanılan destek daha isabetlidir, ancak yanıtları yavaşlatır.')]
   ]},
   'tasarla-test': {ad: T('Test'), adimlar: [
@@ -106,7 +114,8 @@ const R = {
     ['#akis-kap', T('Etkileşim akışı'), T('Akış görünümünde "bu olduğunda şunu yap" biçiminde kurallar yazılır. Bir nesne alındığında bir karakterin söze girmesi ya da belirli bir süre sonra bir bildirimin çıkması bu tür kurallardır.')],
     ['.ak-pano', T('Şeritler'), T('Kurallar başlangıç, görüşme sırası ve bitiş gibi şeritlerde toplanır. Kartlar arasındaki çizgiler bir kuralın başka bir kuralı tetiklediğini gösterir.')],
     ['', T('Kural düzenleme'), T('Bir karta tıkladığınızda sağda düzenleme çekmecesi açılır. Tetik, koşullar ve etkiler bu çekmecede seçilir. Dil modelinin önerdiği kurallar onaylanana kadar öğrencinin oturumunda çalışmaz.')],
-    ['', T('Öneriler hazırlanırken'), T('Dil modeli etkileşim önerilerini hazırlarken yeni etkileşim, hazır kalıp ve öneri ekleme kapalıdır; işlemi Durdur düğmesiyle sonlandırabilirsiniz. Bu sırada başka bir bölüme geçmek isterseniz işlemin durdurulup durdurulmayacağı sorulur.')]
+    ['', T('Kendiliğinden gelen öneriler'), T('Etkileşimi bulunmayan bir olay bu görünümde açıldığında kural tabanlı öneriler kendiliğinden gelir. Dil modeliyle öner düğmesi karakterlerin nesnelere, beklenmedik gelişmelere ve kendi göstergelerindeki değişime vereceği sözleri olaya özgü biçimde yazar; bu öneriler aynı tetiği kullanan kural tabanlı önerilerin yerini alır.')],
+    ['', T('Öneriler hazırlanırken'), T('Dil modeli önerileri hazırlarken ekrandaki bütün düzenlemeler kapanır; işlemi Durdur düğmesiyle sonlandırabilirsiniz. Bu sırada başka bir bölüme geçmek isterseniz işlemin durdurulup durdurulmayacağı sorulur.')]
   ]},
   matris: {ad: T('Gösterme matrisi'), adimlar: [
     ['#matris-kap', T('Gösterme matrisi'), T('Matrisin satırlarında nesneler, sütunlarında karakterler yer alır. Bir hücreye tıklayarak öğrencinin o nesneyi o karaktere gösterdiğinde neler olacağını tanımlarsınız.')],
@@ -116,7 +125,8 @@ const R = {
     ['', T('Olayın oynanması'), T('Oyna görünümü olayı öğrencinin göreceği biçimde açar. Ortamda dolaşarak ipuçlarını inceler, karakterlerle görüşür ve görevleri tamamlarsınız.')],
     ['#sahne', T('Ortamda dolaşma'), T('Masaüstünde W, A, S ve D tuşlarıyla yürüyünüz ve fareyi sürükleyerek bakınız. Telefonda ve tablette sol alttaki çubuğu kullanınız. Bir karakterle konuşmak ya da bir nesneyi incelemek için E tuşuna basınız ya da üzerine tıklayınız.')],
     ['#hud-ust', T('Üst bilgi'), T('Üst bölümde olayın adı, rolünüz, incelenen ipucu ve geçen süre yer alır. Tam ekran düğmesi görünümü genişletir.')],
-    ['#sohbet', T('Görüşme paneli'), T('Bir karaktere yaklaştığınızda görüşme paneli açılır. Yazarak, mikrofonla ya da hazır cümleleri seçerek konuşabilirsiniz. Öneri iste düğmesi önce bir strateji ipucu, ardından örnek cümleler getirir; zorlandığınızda bu destek kendiliğinden de belirir. Güven ve gerginlik göstergeleri karakterin size ne ölçüde açıldığını gösterir.')],
+    ['#sohbet', T('Görüşme paneli'), T('Bir karaktere yaklaştığınızda görüşme paneli açılır. Yazarak, mikrofonla ya da hazır cümleleri seçerek konuşabilirsiniz. Öneri iste düğmesi önce bir strateji ipucu, ardından örnek cümleler getirir; zorlandığınızda bu destek kendiliğinden de belirir. Güven ve gerginlik göstergeleri karakterin size ne ölçüde açıldığını, karaktere özgü göstergeler ise söylediklerinizin onu nasıl etkilediğini gösterir.')],
+    ['', T('Karakterlerin tepkileri'), T('Karakterler ortamda neyle ilgilendiğinizi fark eder. Bir nesneyi incelediğinizde söze girebilir, gerilebilir ya da rahatlayabilirler; bu tepkiler görüşmeye konu açar.')],
     ['#s-yorum', T('Dil modeli desteği'), T('Bu düğme görüşmede dil modeli desteğini açar ya da kapatır. Destek açıkken motorun tanıyamadığı cümleler dil modeliyle yorumlanır ve karakterin yanıtı birkaç saniye gecikebilir. Kapalıyken cümleleri yalnızca kural tabanlı motor yorumlar.')],
     ['#canta, #gorev-hud', T('Çanta ve görevler'), T('İncelediğiniz nesneler çantaya girer. Çantadaki bir nesneyi görüşme sırasında bir karaktere gösterebilirsiniz. Görevler listesi tamamlanması beklenen işleri gösterir.')],
     ['#b-bitir', T('Görüşmenin bitirilmesi'), T('Görüşmeyi bitir düğmesi oturumu kapatır ve rapor görünümüne geçer.')],
@@ -125,6 +135,7 @@ const R = {
   rapor: {ad: T('Rapor'), adimlar: [
     ['#rapor-ic', T('Rapor'), T('Rapor, denemenin sonucunu ayrıntılı biçimde gösterir: Puan, açığa çıkan bilgiler, bulunan ipuçları, güven ve gerginlik grafiği ve öneriler.')],
     ['.r-kart', T('Rapor kartları'), T('Her kart bir bileşeni anlatır. İletişim davranışları kartı ifadelerin hangi kodlara ayrıldığını, görüşme dökümü ise her sözün karakterde yarattığı değişimi gösterir.')],
+    ['.r-gosterge', T('Karakter göstergeleri'), T('Bu kart her karakterin göstergelerinin başlangıç ve son değerini, hedefe ulaşıp ulaşmadığını ve değeri en çok etkileyen davranışları gösterir. Değerlendirme ölçütleri kartı bu sonuçları olay için seçilen ölçütlere göre toplar.'), 'varsa'],
     ['', T('Bilimsel göstergeler'), T('Bilimsel göstergeler bölümünde yansıtma/soru oranı, açık soru yüzdesi ve uygulama sırası gibi ölçüler ile PEARLS çerçevesindeki çözümleme soruları yer alır.')],
     ['', T('Anlamlandırılamayan ifadeler'), T('Motorun anlamlandıramadığı ifadeler raporun sonunda listelenir. Bu ifadelerde sık geçen sözcükleri ilgili konuların anahtar sözcüklerine eklemek olayı geliştirmektedir.'), ogretim],
     ['[data-r="html"]', T('Raporun indirilmesi'), T('Raporu HTML dosyası, verileri ise JSON dosyası olarak indirebilirsiniz. Yeniden oyna düğmesi olayı baştan başlatır.')]
@@ -247,7 +258,7 @@ function baglam() {
 }
 const engelli = () => {
   const md = $('#modal');
-  return (md && !md.hidden) || (VS.bilgiAcikMi && VS.bilgiAcikMi()) || !!document.querySelector('#hesap:not([hidden]), .menu:not([hidden])');
+  return (VS.kilit && !!VS.kilit.is) || (md && !md.hidden) || (VS.bilgiAcikMi && VS.bilgiAcikMi()) || !!document.querySelector('#hesap:not([hidden]), .menu:not([hidden])');
 };
 
 /* ---------- Görünür hedef ---------- */

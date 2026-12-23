@@ -84,7 +84,8 @@ const KISI = [
   ['kızı|kızıyla|kız çocuğu|kızının', 'Kızı', 'kadin', 15],
   ['oğlu|oğluyla|erkek çocuğu|oğlunun', 'Oğlu', 'erkek', 15],
   ['eşi|eşiyle|eşinin|eşine', 'Eşi', null, 46],
-  ['araştırma görevlisi|araştırma görevlisiyle|doktora öğrencisi|doktora öğrencisiyle', 'Araştırma görevlisi', null, 28],
+  ['araştırma görevlisi|araştırma görevlisiyle', 'Araştırma görevlisi', null, 28],
+  ['doktora öğrencisi|doktora öğrencisiyle|doktora öğrencisinin|doktora öğrencisine', 'Doktora öğrencisi', null, 28],
   ['laborant|laborantı|laborantla|laborantın|tekniker', 'Laborant', null, 42],
   ['öğrenci|öğrencisi|öğrenciyle|öğrencinin', 'Öğrenci', null, 21],
   ['öğretmen|öğretmeni|öğretmeniyle', 'Öğretmen', null, 38],
@@ -113,7 +114,7 @@ const GENC_E = ['Kerem', 'Eren', 'Arda', 'Efe', 'Kaan', 'Mert', 'Can', 'Emir', '
 const AD_HER = new Set(['Deniz', 'Umut', 'Ekin', 'Derin', 'Ozan']);
 
 /* Gizlilik işaretleri ve bilgi türleri */
-const GIZLI = 'gizli\\S*|gizle\\S*|saklı\\S*|sakla\\S*|söylemez\\S*|anlatmaz\\S*|bahsetmez\\S*|belli etme\\S*|söyleme\\S*|anlatma\\S*|bahsetme\\S*|paylaşma\\S*|söylemi\\S*|söylemek istemi\\S*|söyleyeme\\S*|anlatmı\\S*|anlatama\\S*|bahsetmi\\S*|aslında|farkında değil|utanı\\S*|çekini\\S*|itiraf\\S*|sır|sırrı|kimseye|haberi yok|bilmiyor|bilmemesi|örtbas\\S*|bildirme\\S*';
+const GIZLI = 'gizli\\S*|gizle\\S*|saklı\\S*|sakla\\S*|söylemez\\S*|anlatmaz\\S*|bahsetmez\\S*|belli etme\\S*|söyleme(?!kte)\\S*|anlatma(?!kta)\\S*|bahsetme(?!kte)\\S*|paylaşma(?!kta)\\S*|söylemi\\S*|söylemek istemi\\S*|söyleyeme\\S*|anlatmı\\S*|anlatama\\S*|bahsetmi\\S*|aslında|farkında değil|utanı\\S*|çekini\\S*|itiraf\\S*|sır|sırrı|kimseye|haberi yok|bilmiyor|bilmemesi|örtbas\\S*|bildirme(?!kte)\\S*';
 const BILIYOR = /[a-zçğıöşü]+[dt][ıiuü]ğ[ıiuü]n[ıiuü] (da |de )?bil(iyor|ir|mektedir)/;
 const GENITIF = /(babası|annesi|eşi|oğlu|kızı|kardeşi|dedesi|ninesi)n[ıiuü]n/;
 const FAKT = [
@@ -244,8 +245,23 @@ const ACIK_ORTAM = [['ameliyathane', /ameliyathane|ameliyat salonu|operating (ro
   ['poliklinik', /poliklini[kğ]|muayene odas|outpatient clinic|consultorio/], ['atolye', /atölye/], ['gorusme', /danışma merkez|görüşme odas|psikolojik danışma|counsel+ing (room|cent(re|er))/],
   ['ev', /ev ziyaret|evinde|evine|home visit|visita domiciliaria/], ['amfi', /amfi|anfi|lecture hall|lecture theatre|auditorium|aula magna/], ['kutuphane', /kütüphane|\blibrary\b|\bbiblioteca\b/],
   ['yurt', /yurt odas|öğrenci yurd|dormitory|residencia (de estudiantes|universitaria)/], ['toplanti', /toplantı salon|toplantı odas|meeting room|conference room|sala de reuniones/],
-  ['durusma', /duruşma|mahkeme salon|courtroom|sala de audiencias/], ['sinif', /derslik|classroom|\baula\b/]];
-S.rolAcik = metin => { const t = kucuk(metin); const r = ROL_OZEL.find(([re]) => re.test(t)); return r ? r[1] : null; };
+  ['durusma', /duruşma|mahkeme salon|courtroom|sala de audiencias/], ['sinif', /derslik|classroom|\baula\b/],
+  ['ofis', /ofis(te|in|e|i)(?![\p{L}])|makam odas|(başkan|müdür|dekan|rektör|yönetici|yürütücü|hoca)[\p{L}]* odas|\boffice\b|\boficina\b/u]];
+/* Öğrencinin rolü senaryoda açıkça yazılmışsa o kullanılır: "etik kurul üyesi rolündeki öğrenci", "öğrenci sosyal hizmet uzmanı rolündedir" */
+const ROL_SOZ = [/((?:[\p{L}'’]+\s+){0,3}[\p{L}'’]+)\s+rolündeki\s+(?:bir\s+)?(?:öğrenci|katılımcı|kullanıcı)/iu, /öğrenci(?:ler)?,?\s+((?:[\p{L}'’]+\s+){0,3}[\p{L}'’]+)\s+rol(?:ündedir|ündeler|ünü)/iu];
+const rolMetni = metin => {
+  for (const re of ROL_SOZ) {
+    const m = re.exec(String(metin || ''));
+    if (!m) continue;
+    let w = m[1].trim().split(/\s+/);
+    /* "Bu görüşmede sosyal hizmet uzmanı" → "sosyal hizmet uzmanı" */
+    while (w.length > 1 && /^(bu|o|şu|ise|ve|bir|burada)$|[dt][ea]$/iu.test(w[0])) w = w.slice(1);
+    const r = w.join(' ');
+    return r.length > 2 ? r[0].toLocaleUpperCase('tr-TR') + r.slice(1) : null;
+  }
+  return null;
+};
+S.rolAcik = metin => { const t = kucuk(metin); const r = ROL_OZEL.find(([re]) => re.test(t)); return rolMetni(metin) || (r ? r[1] : null); };
 /* Senaryoda açıkça adlandırılan mekânlar, metinde ilk geçtikleri sıraya göre */
 S.ortamlarAcik = metin => {
   const t = kucuk(metin), l = [];
@@ -273,6 +289,8 @@ S.ayristir = metin => {
   let ogrRol = O.rol, alan = O.alan;
   let rolBelli = false;
   for (const [re, r, a, o] of ROL_OZEL) if (re.test(t)) { ogrRol = r; alan = a; rolBelli = true; if (o && ORTAM[o]) { ortam = o; O = ORTAM[o]; } break; }
+  const rolYazili = rolMetni(ham);
+  if (rolYazili) { ogrRol = rolYazili; rolBelli = true; }
   /* Mekân senaryoda açıkça adlandırılmışsa ("acil serviste", "kütüphanede") sözcük sayımının yerine o kullanılır */
   const acik = S.ortamAcik(ham);
   if (acik && acik !== ortam && VS.SABLONLAR && VS.SABLONLAR[acik]) {
@@ -292,7 +310,10 @@ S.ayristir = metin => {
       let m;
       while ((m = re.exec(ck))) {
         if (rol === 'Öğrenci' && /öğrenci(ler)?\s+(olarak|rolünde)|öğrencilerimiz|öğrencilerin|öğrenciler/.test(ck.slice(Math.max(0, m.index - 2), m.index + 30))) continue;
-        if (rol === 'Öğrenci' && /doktora\s+$/.test(ck.slice(Math.max(0, m.index - 8), m.index))) continue;
+        if (rol === 'Öğrenci' && /(doktora|rolündeki)\s+$/.test(ck.slice(Math.max(0, m.index - 10), m.index))) continue;
+        /* "araştırma görevlisi" ayrıca bir görevli değildir; "doktora öğrencisi araştırma görevlisi Burak" tek kişidir */
+        if (rol === 'Görevli' && /araştırma\s+$/.test(ck.slice(Math.max(0, m.index - 11), m.index))) continue;
+        if (rol === 'Doktora öğrencisi' && /^\s+araştırma görevlisi/.test(ck.slice(m.index + m[0].length))) continue;
         let k = kisiler.find(x => x.rol === rol);
         if (!k) { k = {rol, cinsiyet: cins, yas: yas0, yasBelli: false, ad: '', sahne: false, ilk: ofset + m.index, iyelik: true}; kisiler.push(k); }
         if (!/(sı|si|su|sü)(nın|nin|nun|nün|yla|yle|na|ne|nı|ni)?$/.test(m[0]) || /^(hasta|öğrenci|danışan|müşteri|teknisyen|usta|hemşire|öğretmen)/.test(m[0])) k.iyelik = false;
@@ -326,7 +347,7 @@ S.ayristir = metin => {
       else if (!kisiler.some(k => k.ad === a.ad)) {
         const yasM = ck.slice(Math.max(0, a.konum - ofs2 - 28), a.konum - ofs2 + 40).match(/(\d{1,2})\s*yaş/);
         const [vr, vy] = ORTAM_KISI[ortam] || ORTAM_KISI.bos;
-        kisiler.push({rol: vr, cinsiyet: a.cins, yas: yasM ? +yasM[1] : vy, yasBelli: !!yasM, ad: a.ad, sahne: false, ilk: a.konum, iyelik: false});
+        kisiler.push({rol: vr, cinsiyet: a.cins, yas: yasM ? +yasM[1] : vy, yasBelli: !!yasM, ad: a.ad, sahne: false, ilk: a.konum, iyelik: false, tahmini: true});
       }
     }
     ofs2 += c.length + 1;
@@ -351,6 +372,8 @@ S.ayristir = metin => {
   if (cocuk >= 0 && evlat) { evlat.ek = 'çocuk|çocuğu|çocukla|çocuğun|çocuğa'; kisiler.splice(cocuk, 1); }
   /* Gizli bilgilerin sahibi: işaret sözcüğünün geçtiği yan cümlenin öznesi; özne yoksa konuşmanın konusu olan kişi */
   const fiilVar = c => /(yor|yorlar|dı|di|du|dü|tı|ti|tu|tü|mış|miş|muş|müş|acak|ecek|maz|mez|dir|dır)([\s.,;!?]|$)/.test(c);
+  /* Çıkma durumundaki kişi özne değildir: "eşi Cemal Bey'den gizlemektedir" cümlesinde bilgiyi gizleyen eş değildir */
+  const cikma = (q, i) => /^[^\s,.;]*(?:(?:\s+[^\s,.;]+)?\s+(?:bey|hanım))?['’]?(?:den|dan|ten|tan)(?=[\s.,;!?]|$)/.test(q.slice(i));
   const anilan = (q, enBas) => {
     let en = null, ei = enBas ? 13 : -1;
     for (const k of kisiler) {
@@ -358,11 +381,11 @@ S.ayristir = metin => {
       for (const g of govdeler) {
         const re = kelime(g); let m;
         while ((m = re.exec(q))) {
-          if (k.iyelik && /(sı|si|su|sü)(nın|nin|nun|nün)$/.test(m[0])) continue;
+          if (k.iyelik && /(sı|si|su|sü)(nın|nin|nun|nün)$/.test(m[0]) || cikma(q, m.index)) continue;
           if (enBas ? m.index < ei : m.index > ei) { ei = m.index; en = k; }
         }
       }
-      if (k.ad) { const re = kelime(kucuk(k.ad.split(' ')[0])); let m; while ((m = re.exec(q))) if (enBas ? m.index < ei : m.index > ei) { ei = m.index; en = k; } }
+      if (k.ad) { const re = kelime(kucuk(k.ad.split(' ')[0])); let m; while ((m = re.exec(q))) if (!cikma(q, m.index) && (enBas ? m.index < ei : m.index > ei)) { ei = m.index; en = k; } }
     }
     return en;
   };
@@ -378,7 +401,7 @@ S.ayristir = metin => {
     return onceki || ozne(ck) || kisiler[0];
   };
   const yakinAd = (ck, sahip) => { for (const [g, ad] of YAKIN) { const m = ck.match(kelime1(g)); if (m && !KISI.some(x => x[1] === sahip.rol && kelime1(x[0]).test(m[0]))) return ad; } return null; };
-  const bilgiler = [];
+  const bilgiler = [], adSoz = new Set(kisiler.flatMap(k => kucuk(k.ad || '').split(' ')).concat(['hanım', 'hanımın', 'beyin']));
   let sonSahip = null;
   csk.forEach((ck, ci) => {
     const gizliMi = kelime(GIZLI).test(ck) || BILIYOR.test(ck);
@@ -397,13 +420,16 @@ S.ayristir = metin => {
         bilgiler.push({tur: tur.id, ornek: ORNEK_SORU[tur.id] || '', sahip, baslik: baskasi ? (UCUNCU_AD[baskasi] || baskasi) + ': ' + kucuk(tur.baslik) : tur.baslik, acilis, devam: baskasi ? '' : tur.devam, anahtar: tur.anahtar, esik: derin ? 65 : 55, ipucuTip: tur.ipucu, kaynak: cs[ci]});
       } else if (pi === 0) {
         const icerik = p.replace(kelime(GIZLI), ' ').replace(/\s+/g, ' ').trim();
-        const sozcukler = icerik.split(/[^a-zçğıöşüâîû]+/).filter(w => w.length >= 4 && !/^(ancak|fakat|ama|çünkü|bunu|şunu|onun|onunla|kendi|daha|olan|olarak|gibi|için|kadar|sonra|önce|hasta|hastanın|annesi|babası|eşi|kızı|oğlu|biliyor)$/.test(w));
+        const sozcukler = icerik.split(/[^a-zçğıöşüâîû]+/).filter(w => w.length >= 4 && !/^(ancak|fakat|ama|çünkü|bunu|şunu|onun|onunla|kendi|daha|olan|olarak|gibi|için|kadar|sonra|önce|hasta|hastanın|annesi|babası|eşi|kızı|oğlu|biliyor)$/.test(w) && !adSoz.has(w));
         if (sozcukler.length < 2) return;
         sahip.sahne = true;
         bilgiler.push({tur: 'diger', sahip, baslik: ilkBuyuk(sozcukler.slice(0, 5).join(' ')), acilis: '', devam: '', anahtar: [...new Set(sozcukler.map(w => w.slice(0, 6)))].slice(0, 6).join(', '), esik: derin ? 65 : 55, ipucuTip: null, kaynak: cs[ci], eksik: true});
       }
     });
   });
+  /* Senaryoda rolüyle ve adıyla anılan kişiler de sahneye önerilir ("eşi Cemal Bey"); yaşamını yitirdiği ya da başka yerde olduğu belirtilenler dışında kalır */
+  const YOK = /vefat|ölüm|ölen|öldü|ölmüş|merhum|rahmetli|hayatını kaybe|yaşamını yitir|(yurt|şehir) dışında|boşan/;
+  for (const k of kisiler) if (!k.sahne && k.ad && !k.tahmini) { const re = kelime1(kucuk(k.ad.split(' ')[0])), l = csk.filter(c => re.test(c)); if (l.length && !l.some(c => YOK.test(c))) k.sahne = true; }
   const sahne = kisiler.filter(k => k.sahne).slice(0, 4);
   bilgiler.forEach(b => { if (!sahne.includes(b.sahip)) b.sahip = sahne[0]; });
   /* Ad, cinsiyet ve yaş tamamlama */
@@ -421,13 +447,14 @@ S.ayristir = metin => {
     k.uslup = k.yas < 18 ? 'genc' : 'yetiskin';
   });
   /* Brifing: gizli bilgi içermeyen cümlelerden */
-  const acikCumle = cs.filter((c, i) => !kelime(GIZLI).test(csk[i]) && !FAKT.some(f => f.k.some(w => kelime(w).test(csk[i])))).slice(0, 2);
-  const adlarMetin = sahne.map(k => k.ad + (k.rol && !/Danışan/.test(k.rol) ? ' (' + kucuk(k.rol) + ')' : '')).join(' ve ');
+  const acikCumleler = cs.filter((c, i) => !kelime(GIZLI).test(csk[i]) && !FAKT.some(f => f.k.some(w => kelime(w).test(csk[i])))), acikCumle = acikCumleler.slice(0, 2);
+  const veListe = l => (l.length > 2 ? l.slice(0, -1).join(', ') + ' ve ' + l[l.length - 1] : l.join(' ve '));
+  const adlarMetin = veListe(sahne.map(k => k.ad + (k.rol && !/Danışan/.test(k.rol) ? ' (' + kucuk(k.rol) + ')' : '')));
   S.adlarMetin = adlarMetin;
   const brifing = (acikCumle.join(' ') + ' ').trim() + (acikCumle.length ? ' ' : '') + adlarMetin + ' ile görüşerek durumu anlamaya çalışınız. Görüşmeden önce ortamı inceleyiniz ve ipuçlarını gözden kaçırmayınız.';
   const BASLIK = {poliklinik: 'Poliklinikte görüşme', sinif: 'Derslikte görüşme', atolye: 'Atölyede görüşme', ev: 'Ev ziyareti', ofis: 'İş yerinde görüşme', laboratuvar: 'Laboratuvarda görüşme', gorusme: 'Danışma görüşmesi', bos: 'Görüşme', ameliyathane: 'Ameliyathanede görüşme', hastaodasi: 'Hasta odasında görüşme', acil: 'Acil serviste görüşme', koridor: 'Hastane koridorunda görüşme', bekleme: 'Bekleme salonunda görüşme', eczane: 'Eczanede görüşme', amfi: 'Amfide görüşme', kutuphane: 'Kütüphanede görüşme', yurt: 'Yurt odasında görüşme', toplanti: 'Toplantı salonunda görüşme', durusma: 'Duruşma salonunda görüşme'};
-  const ad = (BASLIK[ortam] || 'Görüşme') + ': ' + sahne.map(k => kucuk(k.rol)).join(' ve ');
-  return {ortam, alan, ogrRol, jargon: O.jargon, acilis: O.acilis, ad, brifing, karakterler: sahne, bilgiler, konular: (KONU[ortam] || KONU.ev), metin: ham};
+  const adOn = BASLIK[ortam] || 'Görüşme', ad = adOn + ': ' + veListe(sahne.map(k => kucuk(k.rol)));
+  return {ortam, alan, ogrRol, jargon: O.jargon, acilis: O.acilis, ad, brifing, karakterler: sahne, bilgiler, konular: (KONU[ortam] || KONU.ev), metin: ham, acikCumleler, adOn};
 };
 
 /* Taslağı olaya dönüştürür */
@@ -547,5 +574,5 @@ if (!KONU.ameliyathane && KONU.poliklinik) KONU.ameliyathane = KONU.poliklinik;
 /* Kendi konu kalıbı olmayan ortamlar en yakın ortamın kalıplarını kullanır */
 for (const [k, b] of [['koridor', 'poliklinik'], ['amfi', 'sinif'], ['toplanti', 'ofis']]) if (!KONU[k] && KONU[b]) KONU[k] = KONU[b];
 S.IPUCU = IPUCU; S.KONU = KONU; S.ORTAM = ORTAM; S.YUVA = YUVA; S.ORNEK_SORU = ORNEK_SORU; S.ipucuYeri = ipucuYeri; S.AD_K = AD_K; S.AD_E = AD_E; S.GENC_K = GENC_K; S.GENC_E = GENC_E;
-S.ac = () => VS.modSec('hazirla');
+S.ac = () => VS.hazirla.yeniAc();
 }

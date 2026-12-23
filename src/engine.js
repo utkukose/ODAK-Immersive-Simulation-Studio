@@ -170,6 +170,17 @@ const L_TR = {
     'destek olmak ister', 'destek alabilirsiniz', 'destek alabilirsin', 'destek almanız', 'size destek', 'sana destek', 'yanınızdayım', 'yanındayım', 'yanınızda olacağım', 'yanında olacağım',
     'yalnız değilsiniz', 'yalnız değilsin', 'elimden geleni', 'birlikte çözeriz', 'birlikte çözebiliriz', 'birlikte çözelim', 'birlikte bakabiliriz', 'birlikte bir yol', 'yönlendirebilirim', 'yönlendirelim',
     'yönlendirsek', 'yönlendireyim'],
+  /* Görüşmeyi açan genel sorular (gelisSor) ve yalnızca görüşmenin başında açılış sayılan davetler (gelisAc): karakter ilk konusunu anlatır */
+  gelisSor: ['sizi buraya getiren', 'seni buraya getiren', 'sizi bugün buraya getiren', 'sizi bugün bize getiren', 'sizi bize getiren', 'gelme nedeniniz', 'gelme nedenin', 'gelme sebebiniz', 'geliş nedeniniz', 'geliş sebebiniz', 'başvuru nedeniniz',
+    'başvurma nedeniniz', 'neden geldiniz', 'niçin geldiniz', 'niye geldiniz', 'neden geldin', 'niye geldin', 'neden başvurdunuz', 'niçin başvurdunuz', 'hangi şikayetle', 'hangi şikâyetle', 'şikayetiniz ne', 'şikâyetiniz ne',
+    'şikayetin ne', 'şikâyetin ne', 'şikayetleriniz ne', 'şikâyetleriniz ne', 'yakınmanız ne', 'yakınmalarınız ne', 'sorununuz ne', 'sorunun ne', 'derdiniz ne', 'derdin ne', 'neyiniz var', 'neyin var', 'rahatsızlığınız ne',
+    'sıkıntınız ne', 'ne şikayetiniz var', 'ne şikâyetiniz var', 'görüşme nedeniniz', 'görüşmek istediğiniz konu', 'ne konuda görüşmek', 'hangi konuda görüşmek', 'ne hakkında konuşmak iste', 'hangi konuda konuşmak iste'],
+  gelisAc: ['nasıl yardımcı olabilirim', 'nasıl yardım edebilirim', 'sizin için ne yapabilirim', 'senin için ne yapabilirim', 'sizi dinliyorum', 'seni dinliyorum', 'buyurun dinliyorum', 'anlatın bakalım', 'anlat bakalım',
+    'ne oldu', 'neler oldu', 'ne oluyor', 'neler oluyor'],
+  /* Kaygıyı soran cümleler ("Sizi en çok ne endişelendiriyor?"): karakter, varsa kaygısını bildiren kendi satırıyla yanıt verir */
+  kaygiSor: ['ne endişelendir', 'neler endişelendir', 'ne kaygılandır', 'neler kaygılandır', 'ne korkut', 'neler korkut', 'ne üzüyor', 'neler üzüyor', 'ne zorluyor', 'neler zorluyor', 'ne yoruyor', 'endişelendiren ne', 'kaygılandıran ne',
+    'korkutan ne', 'üzen ne', 'zorlayan ne', 'endişelendiren şey', 'korkutan şey', 'zorlayan şey', 'neyden korkuyorsun', 'neden korkuyorsun', 'nelerden korkuyorsun', 'neye üzülüyorsun', 'ne için endişeleniyorsun', 'neden endişeleniyorsun',
+    'endişeniz ne', 'endişen ne', 'endişeleriniz ne', 'endişelerin ne', 'kaygınız ne', 'kaygın ne', 'kaygılarınız ne', 'korkunuz ne', 'korkun ne', 'korkularınız ne'],
   duyguSor: ['nasıl hissediyorsunuz', 'nasıl hissediyorsun', 'ne hissediyorsunuz', 'ne hissediyorsun', 'nasıl hissettiniz', 'nasıl hissettin', 'ne hissettiniz', 'ne hissettin', 'sizi nasıl etkil',
     'seni nasıl etkil', 'nasılsınız', 'nasılsın', 'iyi misiniz', 'iyi misin', 'moraliniz', 'moralin', 'içinizden neler', 'içinden neler', 'nasıl gidiyor', 'ne durumdasınız', 'ne durumdasın'],
   oneri: ['ister misiniz', 'ister misin', 'nasıl olur', 'olur mu', 'olmaz mı'],
@@ -181,6 +192,67 @@ const MI = /^m[ıiuü](s[ıiuü]n([ıiuü]z)?|y[ıiuü]m|y[ıiuü]z|d[ıiuü]r|y
 const TAVSIYE_RE = /(m[ae]l[ıi]s[ıi]n|zorundas[ıi]n|mecbursun)/;
 const OLUMSUZ_RE = /(m[ae]d[ıiuü]|m[ıiuü]yor|m[ae]z)/;
 const GEREK_RE = /(^| )\S+m[ae]n([ıi]z)? (gerek|laz[ıi]m)/;
+/* Karşıdakinin yaşadığına ilişkin çıkarım ve yansıtma empati sayılır: "Bu ağrılar sizi epey yormuş olmalı.", "Çok korkmuşsunuzdur.",
+   "Epey yıpranmışsınız.", "Kızınız için endişeleniyorsunuz.", "Böyle beklemek sinir bozucu olmalı." Ettirgen fiiller (yormak, korkutmak)
+   öznesi karşıdaki kişi olmadığında, yaşantı fiilleri (yorulmak, korkmak) öznesi karşıdaki kişi olduğunda sayılır.
+   "Onu üzmüşsünüz." ve "Vanayı zorlamışsınız." empati değildir. */
+const TR_ETTIR = '(?:yor|üz|korkut|ürküt|endişelendir|kaygılandır|bunalt|bezdir|usandır|bıktır|telaşlandır|sinirlendir|öfkelendir|utandır|hüzünlendir|huzursuzlandır)';
+/* Cihaz, malzeme ya da ölçüm için de kullanılan fiiller yalnızca nesnesi karşıdaki kişi ya da yakını olduğunda sayılır ("Bu yük motoru zorlamış olmalı.") */
+const TR_ETTIR2 = '(?:yıprat|sars|daralt|zorla|tüket|incit|hırpala|mahvet|kır|ger|sık|kızdır|yık|etkile|şaşırt|acıt|ağlat|uğraştır|yarala|çökert|gücendir)';
+const TR_NESNE2 = /(?:^| )(?:sizi|seni|(?:can|moral|iç|kalb|gün|günler|uyku|hayat|düzen)[ıiuü]n[ıiuü](?:z[ıiuü])?|(?:aile|anne|baba|eş|kız|oğl|çocu[ğk]|çocuklar|kardeş|abla|ağabey|dede|torun)[ıiuü]?n[ıiuü](?:z[ıiuü])?)(?= )/;
+const TR_YASA = '(?:yorul|üzül|kork|ürk|endişelen|kaygılan|bunal|telaşlan|panikle|hüzünlen|utan|ağla)';
+const TR_YASA2 = '(?:yıpran|sarsıl|daral|zorlan|tüken|incin|kırıl|bez|usan|bık|hırpalan|şaşır|etkilen|geril|sıkıl|sinirlen|kız|öfkelen|yıkıl|çök|uğraş|gücen|huzursuzlan|özle|çekin|katlan|dayan)';
+const TR_MIS = 'm[ıiuü]ş', TR_SIZ = 's[ıiuü]n(?:[ıiuü]z)?', TR_CIK3 = '(?:t[ıiuü]r| olmal[ıi]| olsa gerek)', TR_CIK2 = '(?:' + TR_SIZ + '(?:d[ıiuü]r)?| olmal[ıi]' + TR_SIZ + ')';
+const TR_DURUM = '(?:yorgun|bitkin|üzgün|kızgın|öfkeli|endişeli|kaygılı|tedirgin|gergin|kırgın|çaresiz|yalnız|bıkkın|huzursuz|mutsuz|şaşkın|perişan)';
+/* Şimdiki zamanda daralan ve yumuşayan kökler: zorla- → zorluyor, etkile- → etkiliyor, mahvet- → mahvediyor */
+const trSimdi = k => k.replace('zorla', 'zorl').replace('hırpala', 'hırpal').replace('yarala', 'yaral').replace('etkile', 'etkil').replace('mahvet', 'mahved').replace('panikle', 'panikl').replace('ağla', 'ağl').replace('özle', 'özl');
+const TR_EMPATI = [
+  /* sizi yormuş olmalı, canınızı sıkmıştır, sizi korkutuyor olmalı */
+  [new RegExp('(?:^| )(?:' + TR_ETTIR + TR_MIS + TR_CIK3 + '|' + trSimdi(TR_ETTIR) + '[ıiuü]yor olmal[ıi])(?= |$)'), 0],
+  [new RegExp('(?:^| )(?:' + TR_ETTIR2 + TR_MIS + TR_CIK3 + '|' + trSimdi(TR_ETTIR2) + '[ıiuü]yor olmal[ıi])(?= |$)'), 'nesne'],
+  [new RegExp('(?:^| )(?:sizi|seni)(?: \\S+){0,2} (?:' + TR_ETTIR.slice(3, -1) + '|yıprat|zorl|tüket|sars|hırpal|incit)(?:[ıiuü]yor(?:dur)?|a?' + TR_MIS + ')(?= |$)'), 'duz'],
+  [/(?:^| )moral[ıi]n(?:[ıi]z)?[ıi]?(?: \S+)? boz(?:ul)?m[uı]ş(?:tur| olmal[ıi])?(?= |$)/, 0],
+  /* yorulmuşsunuz, korkmuş olmalısınız, kızınız çok üzülmüş olmalı */
+  [new RegExp('(?:^| )(?:' + TR_YASA.slice(3, -1) + '|' + TR_YASA2.slice(3, -1) + ')' + TR_MIS + TR_CIK2 + '(?= |$)'), 0],
+  [new RegExp('(?:^| )' + TR_YASA + TR_MIS + TR_CIK3 + '(?= |$)'), 'kisi'],
+  /* endişeleniyorsunuz, zorlanıyorsunuz */
+  [new RegExp('(?:^| )(?:' + trSimdi(TR_YASA.slice(3, -1)) + '|yıpran|daral|zorlan|tüken|incin|kırıl|geril|sıkıl|sinirlen|öfkelen|çekin|özl)[ıiuü]yors[ıiuü]n(?:[ıiuü]z)?(?= |$)'), 'duz'],
+  /* korkmanız çok doğal, böyle hissetmeniz anlaşılır, kızgın olmanız normal */
+  [new RegExp('(?:^| )(?:' + TR_YASA.slice(3, -1) + '|' + TR_YASA2.slice(3, -1) + '|hisset|' + TR_DURUM + ' ol)m[ae]n(?:[ıi]z)?(?: \\S+){0,2} (?:doğal|normal|anlaşılır|olağan)(?= |$)'), 0],
+  /* uykusuz kalmış olmalısınız, acı çekmişsiniz, zor gelmiş olmalı, kolay olmamıştır */
+  [new RegExp('(?:^| )(?:' + TR_DURUM.slice(3, -1) + '|uykusuz|güçsüz|umutsuz|değersiz|tek başın[ıi]za?|başın[ıi]za? tek)(?: \\S+)? (?:kal|hisset|düş|ol)' + TR_MIS + '(?:' + TR_CIK2 + '|' + TR_CIK3 + ')(?= |$)'), 0],
+  [/(?:^| )(?:acı|ağrı|sıkıntı|sıkıntılar|zorluk|zorluklar|güçlük|güçlükler|stres|korku|kaygı|endişe|üzüntü|hayal kırıklığı)(?: \S+)? (?:çek|yaşa|duy|atlat)m[ıiuü]ş(?:s[ıiuü]n(?:[ıiuü]z)?(?:d[ıiuü]r)?| olmal[ıi](?:s[ıi]n(?:[ıi]z)?)?)(?= |$)/, 0],
+  [/(?:^| )(?:zor|güç|ağır) (?:gel|ol)m[ıiuü]ş(?:t[ıiuü]r| olmal[ıi]| olsa gerek)(?= |$)/, 0],
+  [/(?:^| )kolay (?:olma|gelme)(?:m[ıi]ş|sa gerek|mal[ıi])/, 0],
+  [/(?:^| )çok çekmişs[iı]n/, 0],
+  /* sinir bozucu olmalı, kaygı verici olsa gerek, sizin için ağır olmalı */
+  [/(?:^| )(?:zor|güç|yorucu|yıpratıcı|korkutucu|ürkütücü|üzücü|sarsıcı|zorlayıcı|bunaltıcı|(?:sinir|moral|keyif) bozucu|can sıkıcı|(?:kaygı|endişe|acı|üzüntü|sıkıntı|ıstırap|utanç|rahatsızlık|huzursuzluk) verici|rahatsız edici|tedirgin edici|huzursuz edici|kırıcı|incitici|stresli|sıkıntılı|sancılı) (?:olmal[ıi]|olsa gerek|olmuştur|olmuş olmal[ıi])(?= |$)/, 0],
+  [/(?:^| )(?:sizin için|senin için|yaşamak|duymak|taşımak|yük\S*)(?: \S+){0,2} ağır olmal[ıi](?= |$)/, 0],
+  [new RegExp('(?:^| )' + TR_DURUM + ' olmal[ıi]' + TR_SIZ + '(?= |$)'), 0],
+  /* canınız yanmış olmalı; insanı yorar, insan böyle bir durumda bunalır */
+  [/(?:^| )can[ıi]n(?:[ıi]z)?(?: \S+)? (?:yan|acı|sıkıl)(?:m[ıi]ş|[ıi]yor)(?:t[ıi]r|dur| olmal[ıi])?(?= |$)/, 'duz'],
+  [/(?:^| )insan[ıi](?: \S+)? (?:yorar|yıpratır|tüketir|üzer|korkutur|bunaltır|bezdirir|sarsar|endişelendirir|kaygılandırır|mahveder|zorlar|yoruyor|yıpratıyor|tüketiyor|bunaltıyor|zorluyor)(?= |$)/, 'duz'],
+  [/(?:^| )insan(?: \S+){0,6} (?:odaklanamaz|çalışamaz|uyuyamaz|dinlenemez|dayanamaz|kolay kaldıramaz|rahat edemez)(?= |$)/, 'duz'],
+  [/(?:^| )tek başın[ıi]za?(?: \S+){0,4} (?:çalış|üstlen|taşı|yürüt|göğüsle|mücadele et|baş et)m[ıi]şs[ıi]n(?:[ıi]z)?(?= |$)/, 'duz'],
+  [/(?:^| )insan(?: \S+){0,3} (?:yorulur|bunalır|tükenir|yıpranır|üzülür|korkar|endişelenir|kaygılanır|zorlanır|yoruluyor|bunalıyor|tükeniyor|yıpranıyor|korkuyor|zorlanıyor)(?= |$)/, 'duz']
+];
+/* Karşıdakinin duygusunu küçümseyen cümle empati sayılmaz ("Boşuna endişeleniyorsunuz.") */
+const TR_KUCUMSE = /(?:^| )(?:boşuna|boş yere|boşu boşuna|gereksiz|yersiz|nafile|abart\S*|gözünüzde|gözünde)(?= |$)/;
+const TR_KISI2 = /^(?:siz|sen|sizi|seni|sizin|senin|size|sana)$|.{2,}(?:[ıiuü]n[ıiuü]z)(?:[ıiuü]|[ae]|[ıiuü]n|d[ae]|d[ae]n)?$/;
+function trEmpati(tk, n, soru) {
+  if (TR_KUCUMSE.test(n)) return '';
+  for (const [re, kosul] of TR_EMPATI) {
+    const m = n.match(re);
+    if (!m) continue;
+    if (kosul === 'duz' && soru) continue;
+    if (kosul === 'nesne' && !TR_NESNE2.test(n.slice(0, m.index + 1) + ' ')) continue;
+    if (kosul === 'kisi' && !tk.some(t => TR_KISI2.test(t))) continue;
+    return m[0].trim();
+  }
+  return '';
+}
+/* Geçmişe dönük yükümlülük suçlama sayılır: "Daha önce gelmeliydiniz.", "Bunu bize söylemeniz gerekirdi." */
+const TR_SITEM = /(?:^| )\S*m[ae]l[ıi]yd[ıi]n(?:[ıi]z)?(?= |$)|(?:^| )\S+m[ae]n(?:[ıi]z)? (?:gerekirdi|laz[ıi]md[ıi])(?= |$)/;
 /* İstek kökünden sonra geçmiş zaman, ortaç, olumsuzluk, şimdiki ya da gelecek zaman eki gelirse cümle soru sayılmaz */
 const ISTEK_DISI = /^([dt][ıiuü]|m[ae]($|[^k])|[ıiuü]?yor|y?[ae]c[ae][kğ]|m[ıiuü]ş)/;
 const UNLEM = ['ne güzel', 'ne yazık', 'ne hoş', 'ne iyi', 'ne kötü'];
@@ -200,7 +272,7 @@ const L_EN = {
     'what happened', 'what do you think', 'what does', 'how do you feel', 'how are you', 'how did you', 'how does', 'what was it like', 'what is it like', 'what concerns', 'what worries', 'in what way', 'what else', 'i wonder', 'i am curious'],
   kapaliTam: ['when', 'where', 'who', 'whom', 'whose', 'which'],
   kapaliIfade: ['how many', 'how much', 'how long', 'how often', 'how old', 'how far', 'what time', 'what is your name', 'what age'],
-  empati: ['i understand', 'i can understand', 'i can see', 'i hear you', 'that sounds', 'it sounds like', 'sounds like', 'sounds really', 'must be hard', 'must have been', 'must be difficult', 'must be tough', 'must feel',
+  empati: ['i understand', 'i can understand', 'i can see', 'i hear you', 'that sounds', 'it sounds like', 'sounds like', 'sounds really', 'must be hard', 'must be difficult', 'must be tough', 'must feel',
     'that is hard', 'that is difficult', 'that is tough', 'it is hard', 'it is difficult', 'not easy', 'so you are saying', 'so you feel', 'you are feeling', 'you felt', 'you seem', 'it seems like', 'seems like', 'i imagine',
     'i can imagine', 'makes sense', 'that makes sense', 'understandable', 'sorry to hear', 'i am sorry that', 'i am so sorry', 'a lot to handle', 'a lot on your plate', 'overwhelming', 'exhausting', 'frustrating', 'stressful',
     'if i understand correctly', 'in other words', 'you have been through', 'you have had a lot', 'i get the sense', 'i sense that'],
@@ -211,7 +283,7 @@ const L_EN = {
     'so far we have', 'what i am hearing is', 'what i hear is', 'so to recap', 'to recap'],
   yargi: ['your fault', 'you are to blame', 'to blame', 'blame you', 'irresponsible', 'lazy', 'careless', 'negligent', 'ridiculous', 'nonsense', 'excuse', 'excuses', 'unacceptable', 'how could you', 'shame on you',
     'you should be ashamed', 'selfish', 'stupid', 'silly', 'you are wrong', 'you were wrong', 'you messed up', 'you screwed up', 'you failed', 'exaggerating', 'overreacting', 'stop complaining', 'complaining',
-    'you should have known', 'you should have', 'what were you thinking', 'unprofessional', 'incompetent', 'pathetic'],
+    'you should have known', 'what were you thinking', 'unprofessional', 'incompetent', 'pathetic'],
   tavsiye: ['my advice', 'i advise', 'i recommend', 'i would recommend', 'i suggest', 'i would suggest', 'the best thing is', 'what you need to do', 'what you should do', 'if i were you'],
   kapanis: ['goodbye', 'bye', 'see you', 'take care', 'thank you for your time', 'thanks for your time', 'thank you for coming', 'thanks for coming', 'we will meet again', 'next session', 'next time', 'that is all for today',
     'for today', 'talk soon', 'have a good day', 'have a nice day', 'our next meeting', 'until next time'],
@@ -228,6 +300,12 @@ const L_EN = {
   destek: ['i can help', 'i could help', 'i would like to help', 'i want to help', 'let me help', 'can i help you', 'how can i help', 'how can we help', 'we can help you', 'i will help you',
     'i can support you', 'we can support you', 'i will support you', 'i am here for you', 'here to help you', 'here to support you', 'you are not alone', 'we can work this out', 'we can work on this',
     'work this out together', 'figure this out together', 'refer you', 'put you in touch', 'connect you with', 'someone who can help you', 'get you some help', 'get you support', 'i will do my best'],
+  gelisSor: ['what brings you in today', 'what brings you here today', 'what brings you in', 'what brings you here', 'what brings you', 'what brought you in today', 'what brought you here today', 'what brought you in', 'what brought you here', 'what brought you', 'what seems to be the problem', 'what seems to be the matter', 'what seems to be troubling', 'what is the problem', 'what is the matter', 'what is wrong', 'what is troubling you',
+    'what is bothering you', 'why are you here', 'why have you come', 'why did you come in', 'why did you come today', 'reason for your visit', 'reason for coming', 'what would you like to talk about', 'what do you want to talk about',
+    'what did you want to talk about', 'what are your symptoms'],
+  gelisAc: ['how can i help', 'how may i help', 'how could i help', 'what can i do for you', 'what can i help you with', 'i am listening', 'i am all ears', 'what happened', 'what is going on', 'what is happening', 'what has happened'],
+  kaygiSor: ['what worries you', 'what is worrying you', 'what concerns you', 'what is concerning you', 'what scares you', 'what frightens you', 'what are you worried', 'what are you most worried', 'what are you afraid',
+    'what are you most afraid', 'what upsets you', 'your biggest worry', 'your main worry', 'your main concern', 'your biggest concern', 'your biggest fear'],
   duyguSor: ['how do you feel', 'how are you feeling', 'how does that make you feel', 'how did that make you feel', 'how did you feel', 'what are you feeling', 'what do you feel', 'how is this affecting you',
     'how has this affected you', 'how are you coping', 'how are you holding up', 'how are you doing', 'are you ok', 'are you okay', 'are you alright', 'are you all right'],
   oneri: ['should we', 'shall we', 'shall i', 'how about', 'what about', 'what if we', 'would it help if', 'would you like me to', 'do you want me to', 'would you like us to', 'could we', 'why do not we', 'let us',
@@ -280,6 +358,12 @@ const L_ES = {
     'vamos a ayudarte', 'le ayudo', 'te ayudo', 'puedo apoyarle', 'puedo apoyarte', 'quiero apoyarle', 'quiero apoyarte', 'cuente conmigo', 'cuenta conmigo', 'estoy aqui para usted',
     'estoy aqui para ti', 'no esta solo', 'no esta sola', 'no estas solo', 'no estas sola', 'lo resolvemos juntos', 'lo podemos resolver juntos', 'alguien que le ayude', 'alguien que te ayude',
     'derivarle', 'derivarte', 'ponerle en contacto', 'ponerte en contacto', 'hare todo lo posible'],
+  gelisSor: ['que le trae', 'que te trae', 'que lo trae', 'que la trae', 'que le ha traido', 'que lo ha traido', 'que la ha traido', 'por que ha venido', 'por que viene', 'motivo de su visita', 'motivo de la visita', 'motivo de la consulta',
+    'motivo de su consulta', 'cual es el problema', 'cual es su problema', 'que le pasa', 'que te pasa', 'que le ocurre', 'que le sucede', 'que molestias tiene', 'de que quiere hablar', 'de que quieres hablar', 'de que le gustaria hablar',
+    'de que te gustaria hablar'],
+  gelisAc: ['en que puedo ayudar', 'en que le puedo ayudar', 'en que te puedo ayudar', 'como puedo ayudar', 'como le puedo ayudar', 'que puedo hacer por usted', 'que puedo hacer por ti', 'le escucho', 'te escucho', 'que paso', 'que ha pasado', 'que esta pasando'],
+  kaygiSor: ['que le preocupa', 'que te preocupa', 'que mas le preocupa', 'que mas te preocupa', 'que le asusta', 'que te asusta', 'que mas le asusta', 'que le angustia', 'que te angustia', 'que le da miedo', 'que te da miedo',
+    'a que le tiene miedo', 'a que le tienes miedo', 'su mayor preocupacion', 'tu mayor preocupacion', 'su mayor miedo', 'tu mayor miedo'],
   duyguSor: ['como se siente', 'como te sientes', 'que siente', 'que sientes', 'como le afecta', 'como te afecta', 'como lo lleva', 'como lo llevas', 'como esta usted', 'como estas', 'se encuentra bien',
     'te encuentras bien', 'como se sintio', 'como te sentiste'],
   oneri: ['y si', 'que tal si', 'quiere que', 'quieres que', 'le parece que', 'te parece que', 'le parece bien', 'te parece bien', 'podriamos', 'deberiamos', 'lo intentamos', 'hablamos con'],
@@ -294,6 +378,8 @@ const enAc = s => s
   .replace(/\b(\w+)'d\b/g, '$1 would').replace(/\blet's\b/g, 'let us').replace(/\b(it|that|what|there|here|he|she|who|where|how|why|when|everything|nothing|something|this)'s\b/g, '$1 is').replace(/'s\b/g, '')
   .replace(/\b(do|does|did|is|are|was|were|have|has|had|could|would|should|must|need)nt\b/g, '$1 not').replace(/\bcant\b/g, 'can not').replace(/\bim\b/g, 'i am').replace(/\byoure\b/g, 'you are')
   .replace(/\btheyre\b/g, 'they are').replace(/\bive\b/g, 'i have').replace(/\bwhats\b/g, 'what is').replace(/\bthats\b/g, 'that is');
+/* "You should have come earlier." sitem, "You should have an ECG today." öneridir */
+const EN_SITEM = /\byou (?:really |clearly )?(?:should (?:not |never )?have|ought (?:not )?to have|were supposed to have) (?!(?:a|an|some|the|your|more|this|it|one|enough|at|no|any|another|plenty|two|three|lunch|dinner|breakfast|rest|faith|patience)\b)\w+/;
 const EN_YARDIMCI = /^(do|does|did|are|is|was|were|have|has|had|can|could|would|will|should|shall|may|might|must|am)\s+(you|he|she|it|they|we|i|there|that|this|your|the|anyone|anything|someone|something|everything|everyone|his|her|their|my|any|a)\b/;
 const EN_YARDIMCI_TEK = /^(do|does|did|are|is|was|were|have|has|had|can|could|would|will|should)$/;
 const PAKET = {
@@ -311,7 +397,10 @@ const PAKET = {
     /* "Testleri yeniden mi yapsak?" biçiminde soru eki öneri fiilinden önce de gelebilir */
     oneri: (tk, n, bas) => L_TR.oneri.find(bas) || tk.find((t, i) => ONERI_TR.test(t) && !ONERI_DISI.has(t)
       && (MI.test(tk[i + 1] || '') || tk[i + 1] === 'acaba' || (i === tk.length - 1 && tk.slice(0, i).some(x => MI.test(x))))) || null,
-    tavsiye: (tk, n) => tk.find(t => TAVSIYE_RE.test(t)) || (GEREK_RE.test(n) ? n.match(GEREK_RE)[0].trim() : ''),
+    /* "Epey yıpranmış olmalısınız." ve "Çok yorgun olmalısınız." çıkarımdır, tavsiye sayılmaz */
+    tavsiye: (tk, n) => tk.find((t, i) => TAVSIYE_RE.test(t) && !(/^olmal[ıi]s[ıi]n/.test(t) && (/m[ıiuü]ş$/.test(tk[i - 1] || '') || new RegExp('^' + TR_DURUM + '$').test(tk[i - 1] || '')))) || (GEREK_RE.test(n) ? n.match(GEREK_RE)[0].trim() : ''),
+    empati: trEmpati,
+    sitem: (tk, n) => { const m = n.match(TR_SITEM); return m ? m[0].trim() : ''; },
     kendini: tk => tk.includes('ben'),
     /* Eşleşen ifadeden hemen sonra "değil" gelirse (ör. "senin suçun değil") eşleşme sayılmaz */
     olumsuz: (nn, i, p) => {
@@ -345,7 +434,13 @@ const PAKET = {
     suclayici: (tk, n) => /\bwhy (did|have|had|were|was|could|would|has|are|is) (you|they|he|she) not\b/.test(n) || /\bwhy (did|have|had|were|was|could|would|has|are|is) not (you|they|he|she)\b/.test(n) || /\bhow could you\b/.test(n),
     oneri: (tk, n) => { const m = n.match(/\b(should we|shall we|shall i|what if we|what if i|would it help if|would you like me to|do you want me to|would you like us to|could we|why do not we|let us|would you be open to|would it be (ok|okay|alright) if)\b/)
       || n.match(/\b(how|what) about (we|i|us|\w+ing)\b/); return m ? m[0] : null; },
-    tavsiye: (tk, n) => { const m = n.match(/\byou (should(?! have)|must(?! be| have| feel)|have to|need to|ought to|had better)\b/) || n.match(/\bwhy do not you\b|\bwhy not (try|consider|talk)\b/); return m ? m[0] : ''; },
+    tavsiye: (tk, n) => { const m = n.match(/\byou (should|must(?! be| have| feel| really)|have to|need to|ought to|had better)\b/) || n.match(/\bwhy do not you\b|\bwhy not (try|consider|talk)\b/); return m ? m[0] : ''; },
+    empati: (tk, n) => { const m = n.match(/\bmust (?:really |all |also |have |be )*(?:worn|wearing|scar|frighten|terrif|upset|shak|hurt|exhaust|drain|stress|worr|troubl|distress|weigh|taken? its toll|left you|made you)\w*/)
+      || n.match(/\bweigh(?:s|ing|ed)? (?:so |very )?(?:heavily |a lot )?on you\b/) || n.match(/\bworn you (?:out|down)\b/) || n.match(/\b(?:taken|taking|takes) (?:a|its) toll\b/)
+      || n.match(/\bmust have been (?:(?:so|really|very|quite|such|incredibly|extremely|pretty|awfully|a|an|all|deeply) )*(?:hard|difficult|tough|rough|stress|exhaust|tir|frighten|scar|terrif|upset|worr|pain|frustrat|awful|horribl|terribl|overwhelm|sad|lone|confus|shock|distress|devastat|disappoint|unsettl|drain|nerve|heartbreak|traumat|long|lot|afraid|anxious|shaken|hurt|asham|embarrass|big|heavy|burden|strain|struggle|blow|nightmare|worst)\w*/)
+      || n.match(/\b(?:can not|cannot|could not) have been (?:easy|nice|pleasant|comfortable|fun)\b/) || n.match(/\byou (?:sound|look) (?:(?:so|really|very|quite|a bit|pretty) )?(?:worn|tir|exhaust|drain|upset|worr|anxious|stress|down|low|sad|scar|frighten|shaken|tense|frustrat|overwhelm)\w*/)
+      || n.match(/\bno wonder you\b/); return m ? m[0] : ''; },
+    sitem: (tk, n) => { const m = n.match(EN_SITEM); return m ? m[0].trim() : ''; },
     kendini: (tk, n) => /\b(i am|my name)\b/.test(n),
     olumsuz: (nn, i) => nn.slice(0, i).trim().split(/\s+/).slice(-3).some(w => ['not', 'never', 'no'].includes(w))
   },
@@ -370,7 +465,12 @@ const PAKET = {
       return null;
     },
     suclayici: (tk, n) => /\bpor que no (lo |la |los |las |le |les |me |se |te )?(?!(lo|la|los|las|le|les|me|se|te|nos)\b)(ha|has|habia|habias|han|hubo|\w+(aste|iste|io|aron|ieron|o))\b/.test(n) || /\bcomo (pudo|pudiste|es posible que)\b/.test(n),
-    tavsiye: (tk, n) => { const m = n.match(/\b(deberia|deberias|deberian|debes|tiene que|tienes que|hay que)\b/) || n.match(/\bdebe (?!ser\b|estar\b|haber\b|de\b)\w+/) || n.match(/\bpor que no (lo |la |le |se )?(?!\w*(aste|iste)\b)\w+(a|e|an|en)\b/); return m ? m[0] : ''; },
+    tavsiye: (tk, n) => { const m = n.match(/\b(deberia(?! haber)|deberias(?! haber)|deberian(?! haber)|debes(?! haber| de haber| estar| de estar)|tiene que(?! (ser|haber sido|estar) (muy |tan )?(dur|dificil|agotad|frustrante|angusti|doloros|cansad|estresante|pesad|preocupad|asustad))|tienes que(?! estar)|hay que)\b/) || n.match(/\bdebe (?!ser\b|estar\b|haber\b|de\b)\w+/) || n.match(/\bpor que no (lo |la |le |se )?(?!\w*(aste|iste)\b)\w+(a|e|an|en)\b/); return m ? m[0] : ''; },
+    empati: (tk, n, soru) => { const m = n.match(/\b(?:debe|deben|debio|debieron|ha debido|han debido)(?: de)? (?:haber(?:le|te|la|lo|les)? )?(?:asust|preocup|agot|doler|dolid|afect|angusti|pesar|pesad|cans|desgast|agobi|entristec|sacud|ser (?:muy |tan )?(?:dur|dificil|agotador|frustrante|angusti|doloros|cansad|estresante|pesad))\w*/)
+      || n.match(/\bhabran? sido (?:muy |tan )?(?:dur|dificil|agotador|frustrante|angusti|doloros|cansad|estresante|pesad)\w*/) || n.match(/\b(?:le|te|la|lo) habran? (?:asustado|preocupado|agotado|dolido|afectado|angustiado|cansado|desgastado)\b/)
+      || n.match(/\b(?:ha|has|han) pasado por (?:mucho|tanto|momentos)\b/) || n.match(/\b(?:tienen?|han? tenido) que (?:ser|haber sido|estar) (?:muy |tan )?(?:dur|dificil|agotad|frustrante|angusti|doloros|cansad|estresante|pesad|preocupad|asustad)\w*/)
+      || (!soru && n.match(/\b(?:le|te) (?:pesa|preocupa|angustia|agobia|duele) (?:mucho|tanto|bastante)\b/)); return m ? m[0] : ''; },
+    sitem: (tk, n) => { const m = n.match(/\b(?:deberia|deberias|deberian|tendria que|tendrias que|tenia que|tenias que) haber(?:lo|la|me|nos|se|le|te)?\b/) || n.match(/\bdebio haber(?:lo|la|me|nos|se|le)? (?!sido|estado)\w+/); return m ? m[0] : ''; },
     kendini: (tk, n) => /\b(soy|me llamo|mi nombre)\b/.test(n),
     olumsuz: (nn, i) => nn.slice(0, i).trim().split(/\s+/).slice(-2).some(w => ['no', 'nunca', 'ni'].includes(w))
   }
@@ -487,7 +587,10 @@ function kodla(metin, ctx) {
     else if (!(i && !kapali)) ekle('kapali_soru', kapali || (miSay ? td('evet-hayır sorusu') : td('soru')));
     if (isaret >= 2 || miSay >= 2) ekle('coklu_soru', td('birden çok soru'));
   }
-  const e = bul(L.empati);
+  /* Kaygıyı soran cümle ve görüşmeyi açan genel soru, soru sözcüğü ne olursa olsun açık uçlu sorudur ("Hangi konuda endişeleniyorsunuz?", "Neyiniz var?") */
+  const kg = bul(L.kaygiSor || []), gs = bul(L.gelisSor || []), ga = bul(L.gelisAc || []);
+  if ((kg || gs) && kod.has('kapali_soru')) { kod.delete('kapali_soru'); delete kanit.kapali_soru; ekle('acik_soru', kg || gs); }
+  const e = bul(L.empati) || (P.empati ? P.empati(tk, n, soru) : '');
   if (e) ekle('empati', e);
   else if (!soru) { const d = bul(L.duygu); if (d) ekle('empati', d); }
   const o = bul(L.onay); if (o) ekle('onay', o);
@@ -499,10 +602,12 @@ function kodla(metin, ctx) {
   if (on && !kod.has('izin')) { if (kod.has('kapali_soru')) { kod.delete('kapali_soru'); delete kanit.kapali_soru; } ekle('isbirligi', on); }
   const g = bul(L.gizlilik); if (g) ekle('gizlilik', g);
   const k = bul(L.kapanis); if (k) ekle('kapanis', k);
-  const y = bulOlumlu(L.yargi); if (y) ekle('yargi', y);
+  /* Geçmişe dönük yükümlülük ("Daha önce gelmeliydiniz.") suçlama sayılır; tavsiye sayılmaz */
+  const st = P.sitem && !soru && !e ? P.sitem(tk, n) : '';
+  const y = bulOlumlu(L.yargi) || st; if (y) ekle('yargi', y);
   const tvRe = P.tavsiye(tk, n);
   const tv = bul(L.tavsiye);
-  if (tvRe || (tv && !soru)) ekle('tavsiye', tvRe || tv);
+  if (!st && (tvRe || (tv && !soru))) ekle('tavsiye', tvRe || tv);
   if (ctx && ctx.jargon && ctx.jargon.length) {
     /* Öğrencinin kendi rol adı (ör. "psikolojik danışman", "Sicherheitsingenieur") teknik terim sayılmaz */
     const tj = ctx.rolYalin && ctx.rolYalin.length ? tk.filter(x => CJK.test(x) || !eslestir([x], ctx.rolYalin).n) : tk;
@@ -512,7 +617,7 @@ function kodla(metin, ctx) {
   if (uzunluk > 45) ekle('uzun', td('{n} sözcük', {n: uzunluk}));
   /* Konuşma durumu işaretleri: takip sorusu, anlatmaya izin ya da güvence, geri çevirme, görüş ve duygu sorma, öneri */
   return {kod: [...kod], kanit, tk, n, soru, dinleme: dinlemeBul(dil, P, n, tk),
-    baska: bul(L.baska || []) || null, takip: bul(L.takip || []) || null, razi: bul(L.razi || []) || null, ret: bul(L.ret || []) || null, duyguSor: bul(L.duyguSor || []) || null, gorus: ib || null,
+    baska: bul(L.baska || []) || null, takip: bul(L.takip || []) || null, razi: bul(L.razi || []) || null, ret: bul(L.ret || []) || null, duyguSor: bul(L.duyguSor || []) || null, neSorusu: !!kapali && !miSay, kaygi: kg || null, gelis: gs || null, gelisAc: ga || null, gorus: ib || null,
     oneri: kod.has('izin') ? null : on};
 }
 VS.kodla = kodla;
@@ -525,7 +630,7 @@ const CJK_DOLGU = /[的了吗呢吧啊呀嘛哦是我你您他她它们这那个
 function durumKume(dil) {
   if (DURUM_KUME[dil]) return DURUM_KUME[dil];
   const P = PAKET[dil] || PAKET.tr, L = P.L, T = DINLEME[dil];
-  const l = [].concat(L.baska || [], L.takip || [], L.razi || [], L.ret || [], L.isbirligi || [], L.destek || [], L.duyguSor || [], L.oneri || [], L.acikTam || [], L.kapaliTam || [], L.acikIfade || [],
+  const l = [].concat(L.baska || [], L.takip || [], L.razi || [], L.ret || [], L.isbirligi || [], L.destek || [], L.duyguSor || [], L.kaygiSor || [], L.gelisSor || [], L.gelisAc || [], L.oneri || [], L.acikTam || [], L.kapaliTam || [], L.acikIfade || [],
     L.kapaliIfade || [], L.genelAd || [], T ? T.c.split('|').concat(T.d.split('|')) : []);
   const ifade = [...new Set(l.map(x => P.norm(x)).filter(Boolean))].sort((a, b) => b.length - a.length);
   const tok = new Set(ifade.flatMap(x => x.split(' ')).map(sade));
@@ -540,15 +645,26 @@ const satirlarOf = x => String(x || '').split('\n').map(y => y.trim()).filter(Bo
 const YAKIN_TUR = 8;
 /* Karakterin bantsız satırının düşük güvende kullanılmadığı türler */
 const BANT_ALT = new Set(['gorus', 'destek', 'duygu']);
+/* Karakterin duygu satırında kaygı bildiren sözcükler */
+const KAYGI_SOZ = {tr: /kork|endişe|kaygı|tedirgin|gergin|aklım|içim|canım sıkkın|affetmem|çaresiz|kemir/i, en: /worr|scare|frighten|afraid|nervous|anxious|uneasy|overwhelm|dread/i,
+  es: /preocup|asust|miedo|nervios|intranquil|angusti|temo/i, fr: /inqui|peur|angoiss|nerveu|effray|crains|redoute/i, de: /besorgt|sorge|angst|nervös|unruhig|fürchte/i,
+  it: /preoccup|paura|ansi|nervos|spavent|agitat|temo/i, ru: /боюсь|страшн|тревож|беспоко|волну|нервнича|пережива/i, zh: /担心|害怕|怕|紧张|不安|焦虑|心慌/, ja: /心配|不安|怖|緊張|気がかり/,
+  hi: /चिंता|चिंतित|डर|घबरा|बेचैन|फ़िक्र|फिक्र/};
 /* Ne karakterde ne genel bankada bulunan türün yerine kullanılan tür */
 const KAT_YEDEK = {gorus_0: 'acik_0', gorus_1: 'acik_1', gorus_2: 'acik_1', destek_0: 'acik_0', destek_1: 'empati_1', destek_2: 'onay', duygu_0: 'empati_0', duygu_1: 'empati_1',
   duygu_2: 'empati_2', cekince: 'acik_0', israr: 'tekrar', bilgi_bitti: 'devam', teklif_tekrar: 'devam', gizlilik_sonra: 'onay', empati_son: 'empati_1', acik_son: 'devam',
-  oneri_0: 'tavsiye_erken'};
+  oneri_0: 'tavsiye_erken', kapali_ne: 'kapali'};
 
 /* Olaya özgü ölçekler: olayın kendi sonucunu (ör. hastanın durumu, değişim konuşması, risk düzeyi) izleyen 0-100 arası değerler.
    Etkiler davranış kodlarından, açılan bilgilerden, konuşulan konulardan, uygulanan eylemlerden ve incelenen ipuçlarından gelir;
    dakikalık değişim zaman baskısını modeller ve belirtilen bir eylem ya da bilgiyle durur. Tanımlar dizi ya da nesne biçiminde yazılabilir. */
 const kis = v => Math.max(0, Math.min(100, v));
+/* Karakter göstergesinin düzeyi: 0 düşük, 1 orta, 2 yüksek. once verildiğinde sınırın üç puan geçilmesi beklenir. */
+const duzeyOf = (d, once) => {
+  const y = x => (x >= 70 ? 2 : x >= 40 ? 1 : 0), n = y(d);
+  return once === undefined || n === once ? n : y(n > once ? d - 3 : d + 3) === once ? once : n;
+};
+const duzeyAd = d => (((VS.GOSTERGE_DUZEY || [[70, 'Yüksek'], [40, 'Orta'], [0, 'Düşük']]).find(([a]) => d >= a)) || [0, 'Düşük'])[1];
 const OLCEK_TUR = ['kod', 'bilgi', 'konu', 'eylem', 'ipucu'];
 VS.olcekEtkileri = o => (Array.isArray(o && o.etkiler) ? o.etkiler : []).map(e => Array.isArray(e) ? {tur: e[0], ref: e[1], deger: Number(e[2])} : {tur: e && e.tur, ref: e && e.ref, deger: Number(e && e.deger)})
   .filter(e => OLCEK_TUR.includes(e.tur) && e.ref && Number.isFinite(e.deger) && e.deger);
@@ -610,24 +726,29 @@ class Motor {
       this.k[kar.id] = {
         ref: kar, eylemler: kar.eylemler || [], etkilenme: kar.etkilenme || [], rehber: kar.rehber || {},
         konu: (kar.konular || []).map(c => Object.assign({}, c, {_k: anahtarlar(c.anahtar, dil), _o: VS.dil ? VS.dil.ornekler(c.ornek, dil) : []})),
-        bilgi: (kar.bilgiler || []).map(b => Object.assign({}, b, {_k: anahtarlar(b.anahtar, dil), _o: VS.dil ? VS.dil.ornekler(b.ornek, dil) : []})),
+        bilgi: (kar.bilgiler || []).map(b => Object.assign({}, b, {_kar: kar.id, _k: anahtarlar(b.anahtar, dil), _o: VS.dil ? VS.dil.ornekler(b.ornek, dil) : []})),
         araya: (kar.araya || []).map(a => Object.assign({}, a, {_k: anahtarlar(a.anahtar, dil)}))
       };
     }
     this.olcekT0 = this.t0; this.olcekSon = null;
-    this.olcekler = (Array.isArray(s.meta && s.meta.olcekler) ? s.meta.olcekler : []).filter(o => o && String(o.ad || '').trim()).map((o, i) => {
+    const olcum = (o, i, kar) => {
       const bas = kis(Number.isFinite(Number(o.bas)) ? Number(o.bas) : 50);
       const dur = (Array.isArray(o.dur) ? o.dur : String(o.dur || '').split(',')).map(x => String(x).trim()).filter(Boolean);
-      return {id: o.id || 'o' + (i + 1), tanim: o, etki: VS.olcekEtkileri(o), dur, deger: bas, son: 0, durdu: false, say: {}, uygulandi: new Set(),
-        gecmis: [{zaman: 0, tur: 0, deger: bas}], katki: {}};
-    });
+      const id = o.id || 'o' + (i + 1);
+      return {id, kar: kar ? kar.id : null, ref: (kar ? kar.id : 'olay') + ':' + id, tanim: o, etki: VS.olcekEtkileri(o), dur, bas, deger: bas, son: 0, durdu: false, say: {}, uygulandi: new Set(),
+        gecmis: [{zaman: 0, tur: 0, deger: bas}], katki: {}, duzey: kar ? duzeyOf(bas) : 0};
+    };
+    this.olcekler = (Array.isArray(s.meta && s.meta.olcekler) ? s.meta.olcekler : []).filter(o => o && String(o.ad || '').trim()).map((o, i) => olcum(o, i, null));
+    /* Karakter göstergeleri: güven ve gerginliğin yanında karaktere özgü durumlar (kaygı, ağrı, umut gibi); ölçeklerle aynı düzenekle işler */
+    this.gosterge = (s.karakterler || []).filter(k => this.tur[k.id] !== 'rehber').flatMap(k => (Array.isArray(k.gostergeler) ? k.gostergeler : []).filter(g => g && String(g.ad || '').trim()).map((g, i) => olcum(g, i, k)));
+    this.olcumler = this.olcekler.concat(this.gosterge);
   }
   /* Oyun brifingden sonra başladığında ölçeklerin saati başlar; oyun bittiğinde ölçekler donar */
-  olcekBasla() { this.olcekT0 = Date.now(); this.olcekler.forEach(O => { O.son = 0; }); }
+  olcekBasla() { this.olcekT0 = Date.now(); this.olcumler.forEach(O => { O.son = 0; }); }
   olcekBitir() { if (this.olcekSon === null) { this.olcekZaman(); this.olcekSon = Date.now() - this.olcekT0; } }
   olcekZaman() {
     const z = this.olcekSon !== null ? this.olcekSon : Date.now() - this.olcekT0;
-    for (const O of this.olcekler) {
+    for (const O of this.olcumler) {
       const T = O.tanim, hiz = O.durdu ? Number(T.sonra) || 0 : Number(T.dakika) || 0, dt = (z - O.son) / 60000;
       if (dt > 0 && hiz) {
         const once = O.deger;
@@ -640,11 +761,12 @@ class Motor {
   }
   /* Bir olayın (davranış kodu, açılan bilgi, konuşulan konu, uygulanan eylem, incelenen ipucu) ölçeklere etkisi.
      Ölçeği iyi yöne götüren davranış kodlarının etkisi tekrarlandıkça azalır (n. kez 1/n), kötü yöne götürenlerin etkisi azalmaz;
-     bilgi, konu, eylem ve ipucu etkisi bir kez uygulanır. */
-  olcekEtki(tur, ref) {
-    if (!this.olcekler.length || !ref) return;
+     bilgi, konu, eylem ve ipucu etkisi bir kez uygulanır. Davranış kodu, karakter göstergelerinden yalnızca konuşulan karakterinkileri etkiler. */
+  olcekEtki(tur, ref, kid) {
+    if (!this.olcumler.length || !ref) return;
     const z = this.olcekZaman();
-    for (const O of this.olcekler) {
+    for (const O of this.olcumler) {
+      if (O.kar && tur === 'kod' && O.kar !== kid) continue;
       const anahtar = tur + ':' + ref;
       let degisti = false;
       for (const e of O.etki) {
@@ -663,9 +785,54 @@ class Motor {
       if (degisti) O.gecmis.push({zaman: z, tur: this.kayit.length, deger: Math.round(O.deger * 10) / 10});
     }
   }
+  /* Etkileşim akışının bir ölçeği ya da göstergeyi doğrudan değiştirmesi (ref: "karakter:gösterge" ya da "olay:ölçek") */
+  olcumBul(ref) { return this.olcumler.find(O => O.ref === ref) || null; }
+  olcumDeger(ref) { const O = this.olcumBul(ref); if (!O) return null; this.olcekZaman(); return O.deger; }
+  olcumDegistir(ref, fark, ad = '') {
+    const O = this.olcumBul(ref);
+    if (!O || !Number(fark)) return 0;
+    const z = this.olcekZaman(), once = O.deger;
+    O.deger = kis(O.deger + Number(fark));
+    const k = O.katki['akis:' + ad] || (O.katki['akis:' + ad] = {tur: 'akis', ref: ad, deger: 0, n: 0});
+    k.deger += O.deger - once; k.n++;
+    if (O.deger !== once) { O.gecmis.push({zaman: z, tur: this.kayit.length, deger: Math.round(O.deger * 10) / 10}); if (O.kar) this.degisen.add(O.kar); }
+    return O.deger - once;
+  }
+  /* Karakter göstergelerinden biri düzey değiştirdiğinde (yüksek, orta, düşük) görülen davranış: en belirgin değişimin satırı. Sınır çevresinde
+     gidip gelen değer yinelenen satır üretmesin diye düzey, sınır üç puan geçildiğinde değişmiş sayılır. */
+  gostergeBeden(id) {
+    let en = null;
+    for (const O of this.gosterge) {
+      if (O.kar !== id) continue;
+      const y = duzeyOf(O.deger, O.duzey);
+      if (y === O.duzey) continue;
+      const yon = y > O.duzey ? 'artis' : 'azalis', fark = Math.abs(O.deger - O.gecmis[0].deger);
+      O.duzey = y;
+      const m = this.sec((O.tanim.beden || {})[yon], O.ref + ':' + yon);
+      if (m && (!en || fark > en.fark)) en = {metin: m, fark, ref: O.ref};
+    }
+    return en;
+  }
+  /* Göstergelerin başlangıca göre iyileşmesi gizli bilgileri açmayı kolaylaştırır, kötüleşmesi zorlaştırır (sınırlı ölçüde) */
+  gostergeEsik(id) {
+    if (!id || !this.gosterge.length) return 0;
+    const E = VS.GOSTERGE_ESIK || {oran: 0.15, en: 8};
+    let x = 0;
+    for (const O of this.gosterge) if (O.kar === id && O.tanim.acilma) x += (O.tanim.iyi === 'dusuk' ? O.bas - O.deger : O.deger - O.bas) * E.oran;
+    return Math.round(Math.max(-E.en, Math.min(E.en, x)));
+  }
+  /* Göstergenin hedefine ulaşma oranı (0-1); hedef konmamışsa null */
+  hedefOran(O) {
+    const h = O.tanim.hedef;
+    if (h === null || h === undefined || h === '' || !Number.isFinite(Number(h))) return null;
+    const dusuk = O.tanim.iyi === 'dusuk', H = Number(h), son = Math.round(O.deger), yol = dusuk ? O.bas - H : H - O.bas;
+    if (dusuk ? son <= H : son >= H) return 1;
+    return yol > 0 ? Math.max(0, Math.min(1, (dusuk ? O.bas - O.deger : O.deger - O.bas) / yol)) : 0;
+  }
   /* Rapor için ölçekler: başlangıç ve son değer, dilim, seyir ve değere en çok etki eden olaylar */
-  olcekRapor() {
-    if (!this.olcekler.length) return [];
+  gostergeRapor() { return this.olcekRapor(this.gosterge); }
+  olcekRapor(liste = this.olcekler) {
+    if (!liste.length) return [];
     const z = this.olcekZaman(), s = this.s;
     const ad = (tur, ref) => {
       for (const kar of s.karakterler || []) {
@@ -679,16 +846,26 @@ class Motor {
       if (tur === 'zaman') return this.t('Geçen süre');
       if (tur === 'zaman_sonra') { const [t2, r2] = String(ref).split(':'); return r2 ? this.t('Geçen süre: {0} sonrası', [ad(t2, r2)]) : this.t('Geçen süre'); }
       if (tur === 'kod') return this.t((VS.ETKI[ref] || {}).ad || ref);
+      if (tur === 'akis') return ref ? this.t('Etkileşim: {0}', [ref]) : this.t('Etkileşim akışı');
       return this.t({bilgi: 'Açılan bilgi: {0}', konu: 'Konuşulan konu: {0}', eylem: 'Uygulanan eylem: {0}', ipucu: 'İncelenen ipucu: {0}'}[tur] || '{0}', [ad(tur, ref)]);
     };
-    return this.olcekler.map(O => {
-      const T = O.tanim, son = Math.round(O.deger), g = O.gecmis.concat(O.gecmis[O.gecmis.length - 1].zaman < z ? [{zaman: z, tur: this.kayit.length, deger: Math.round(O.deger * 10) / 10}] : []);
+    return liste.map(O => {
+      const T = O.tanim, son = Math.round(O.deger), kar = O.kar && (s.karakterler || []).find(k => k.id === O.kar), oran = this.hedefOran(O),
+        g = O.gecmis.concat(O.gecmis[O.gecmis.length - 1].zaman < z ? [{zaman: z, tur: this.kayit.length, deger: Math.round(O.deger * 10) / 10}] : []);
       const katki = Object.values(O.katki).filter(k => Math.abs(k.deger) >= 0.5).map(k => ({tur: k.tur, ref: k.ref, etiket: etiket(k.tur, k.ref), deger: Math.round(k.deger * 10) / 10, n: k.n}))
         .sort((a, b) => Math.abs(b.deger) - Math.abs(a.deger));
-      return {id: O.id, ad: T.ad, cerceve: T.cerceve || '', aciklama: T.aciklama || '', iyi: T.iyi === 'dusuk' ? 'dusuk' : 'yuksek', bas: Math.round(O.gecmis[0].deger), son,
+      return {id: O.id, ref: O.ref, kar: O.kar, karAd: kar ? kar.ad : '', gtur: O.kar ? T.tur || 'ozel' : '', olcut: O.kar ? T.olcut || ((VS.GOSTERGE || {})[T.tur] || {}).olcut || [] : [], hedef: oran === null ? null : Number(T.hedef), oran, duzey: O.kar ? this.t(duzeyAd(O.deger)) : '', ad: T.ad, cerceve: T.cerceve || '', aciklama: T.aciklama || '', iyi: T.iyi === 'dusuk' ? 'dusuk' : 'yuksek', bas: Math.round(O.gecmis[0].deger), son,
         enAz: Math.round(Math.min(...g.map(x => x.deger))), enCok: Math.round(Math.max(...g.map(x => x.deger))), dilim: VS.olcekDilim(T, O.deger), dilimler: VS.olcekDilimleri(T), ton: VS.olcekTon(T, O.deger),
         gecmis: g, katki, kaynak: (Array.isArray(T.kaynak) ? T.kaynak : String(T.kaynak || '').split(',')).map(x => String(x).trim()).filter(Boolean), sure: z,
         zamanli: !!(Number(T.dakika) || Number(T.sonra))};
+    });
+  }
+  /* Görüşme sırasında gösterilecek karakter göstergeleri: güncel değer, düzey ve başlangıca göre yön */
+  gostergeDurum(id) {
+    this.olcekZaman();
+    return this.gosterge.filter(O => O.kar === id).map(O => {
+      const dusuk = O.tanim.iyi === 'dusuk', d = Math.round(O.deger), kotuluk = dusuk ? d : 100 - d;
+      return {id: O.id, ref: O.ref, ad: O.tanim.ad, deger: d, bas: Math.round(O.bas), iyi: dusuk ? 'dusuk' : 'yuksek', goster: O.tanim.goster !== false, duzey: this.t(duzeyAd(d)), ton: kotuluk >= 70 ? 'kotu' : kotuluk >= 40 ? 'orta' : 'iyi', siddet: kotuluk, etiket: O.tanim.etiket || ''};
     });
   }
   /* Oyunda gösterilecek ölçekler: güncel değer ve dilim */
@@ -784,6 +961,15 @@ class Motor {
     for (const x of a.concat(g)) { const t = this.sonSoylenme(id, x); if (t < enS) { enS = t; en = x; } }
     return en;
   }
+  /* Kaygıyı soran cümleye karakterin kendi duygu satırlarından kaygı bildireni ("Korkuyorum biraz. Kötü bir şey çıkacak diye aklım hep orada.").
+     Böyle bir satır yoksa ya da güven düşükse boş döner; karakter o zaman anlatmaya hazır olduğu bir şeyi sezdirir ya da nasıl hissettiğini söyler. */
+  kaygiSatiri(id) {
+    const kt = this.k[id] && this.k[id].ref && this.k[id].ref.tepkiler, re = KAYGI_SOZ[this.dil], b = this.bant(id);
+    if (!kt || !re || b < 1) return '';
+    const o = kt['duygu_' + b] !== undefined ? kt['duygu_' + b] : kt.duygu;
+    const l = (Array.isArray(o) ? o : String(o == null ? '' : o).split('\n')).map(x => String(x).trim()).filter(Boolean);
+    return this.kosullu(id, l).find(x => re.test(x) && !this.soyledi(id, x)) || '';
+  }
   ilkSira(n) { return this.karistir && n > 1 ? Math.floor(this.karistir() * n) % n : 0; }
   bant(id) {
     const D = this.d[id];
@@ -794,7 +980,9 @@ class Motor {
   ruh(id) {
     const D = this.d[id];
     if (!D || this.tur[id] === 'edilgen') return null;
-    const r = (kod, etiket, ton) => ({kod, etiket: this.t(etiket), ton});
+    /* Belirgin bir gösterge (ör. yüksek kaygı, düşük umut) karakterin durumunu güven ve gerginlikten daha iyi anlatıyorsa adı altında o görünür */
+    const g = this.gosterge.filter(O => O.kar === id && O.tanim.goster !== false && O.tanim.etiket).map(O => ({e: O.tanim.etiket, s: O.tanim.iyi === 'dusuk' ? O.deger : 100 - O.deger})).sort((a, b) => b.s - a.s)[0];
+    const r = (kod, etiket, ton) => (g && kod !== 'rehber' && g.s >= Math.max(70, D.gerginlik) ? {kod, etiket: g.e, ton: ton === 'iyi' ? 'orta' : ton, gosterge: true} : {kod, etiket: this.t(etiket), ton});
     if (this.tur[id] === 'rehber') return r('rehber', 'Rehber', 'orta');
     if (D.gerginlik >= 65) return r('gergin', 'Gergin', 'kotu');
     if (D.guven < 35) return r('kapali', 'Kapalı', 'kotu');
@@ -807,7 +995,7 @@ class Motor {
     const bagli = b.ipucu || [];
     if (bagli.some(i => this.ipucu[i])) e -= 10;
     if (atif && atif.some(a => bagli.includes(a.id))) e -= 10;
-    return e;
+    return e - this.gostergeEsik(b._kar);
   }
   tanis(id) {
     const D = this.d[id];
@@ -890,6 +1078,7 @@ class Motor {
       case 'al': return (ek.elde || []).includes(k.ref);
       case 'yardim': return (this.ipucuSay[k.ref] || 0) > 0;
       case 'nesne': return this.nesneKaydi.some(r => r.nesne === a && r.eylem === b);
+      case 'gosterge': { const O = this.olcumBul(k.ref); return !!O && this.hedefOran(O) === 1; }
       default: return false;
     }
   }
@@ -969,6 +1158,20 @@ class Motor {
     this.olcekEtki('ipucu', nid);
     return true;
   }
+  /* Öğrenci karakterle ilgili bir nesneyle ilgilendiğinde (etkileşim tanımlanmamış olsa da) karakter bunu fark eder; nesne açılmamış bir
+     bilgisiyle ilgiliyse ve güveni yeterince yakınsa bilgiyi sezdiren sözünü söyler */
+  farkEt(id, ad, bid) {
+    const D = this.d[id], m = D && this.banka('fark', id);
+    if (!m) return [];
+    const sat = [{kim: id, metin: m.split('{n}').join(ad), tur: 'beden'}];
+    const b = bid && this.k[id].bilgi.find(x => x.id === bid);
+    if (b && D.tanisti && String(b.ima || '').trim() && !D.acilan[b.id] && !D.ima[b.id] && D.guven >= this.esik(b, []) - 25) {
+      const s = this.sec(b.ima, b.id + ':ima', id);
+      sat.push({kim: id, metin: s, tur: 'soz'}); this.kaydet(id, s); D.ima[b.id] = true;
+      D.kaynak = {tur: 'bilgi', id: b.id, adim: 'ima', sira: this.kayit.length}; D.sonSatir = s;
+    }
+    return sat;
+  }
   imaBul(id, atif) {
     const D = this.d[id];
     return this.k[id].bilgi.find(b => b.ima && !D.acilan[b.id] && !D.ima[b.id] && D.guven >= this.esik(b, atif) - 20);
@@ -1009,7 +1212,11 @@ class Motor {
     if (kar.meslektas) kod.delete('jargon');
     const atif = this.ipuclari.filter(ip => this.ipucu[ip.id] && eslestir(c.tk, ip._k).n);
     /* Kendini tanıtma cümlesindeki rol adı ("Soy estudiante de medicina") bir konunun ya da bilginin anahtar sözcüğüyle eşleşmez */
-    const R = this.ctx.rolYalin, tkE = kod.has('selam') && R && R.length ? c.tk.filter(x => CJK.test(x) || !eslestir([x], R).n) : c.tk;
+    const R = this.ctx.rolYalin, rolsuz = l => (kod.has('selam') && R && R.length ? l.filter(x => CJK.test(x) || !eslestir([x], R).n) : l);
+    /* Görüşmeyi açan genel soru ("Bugün sizi buraya getiren nedir?") ve görüşmenin başındaki davet ("Size nasıl yardımcı olabilirim?"): kalıbın
+       kendi sözcükleri eşleştirmeye girmez; geriye başka bir konunun sözcüğü kalmıyorsa karakter ilk konusunu anlatır */
+    const gelis = !niyet && K.konu.length ? c.gelis || (c.gelisAc && !Object.keys(D.konuVer).length && !Object.keys(D.acilan).length ? c.gelisAc : null) : null;
+    const tkE = rolsuz(gelis ? c.n.split(gelis).join(' ').replace(/\?/g, ' ').split(' ').filter(x => x.length > 2 || CJK.test(x)) : c.tk);
 
     /* Anahtar sözcükle eşleşen bütün konu ve bilgiler, belirsizlik ölçümü için aday olarak tutulur */
     const adaylar = [];
@@ -1021,6 +1228,7 @@ class Motor {
     }
     let konu = null, kp = 0;
     for (const t of K.konu) { const m = eslestir(tkE, t._k); if (m.puan) adaylar.push({tur: 'konu', id: t.id, puan: m.puan}); if (m.puan > kp) { konu = t; kp = m.puan; } }
+    if (gelis && !bilgi && !konu) { konu = K.konu[0]; kp = 1; }
     let yol = bilgi || konu ? 'anahtar' : '';
     /* Serbest yazılan cümle karakterin olaya özgü hazır cümlelerinden birine yeterince benziyorsa o cümlenin amacıyla işlenir.
        Anahtar sözcük henüz açılmamış bir bilgiyle ya da konuşulmamış bir konuyla eşleştiğinde bu eşleşmenin önüne yalnızca çok yakın
@@ -1031,7 +1239,7 @@ class Motor {
     const adUygun = dn && dn.kalan.every(x => (dn.bitisik ? adN.replace(/\s/g, '').includes(x) : adN.split(' ').includes(x)));
     /* Yalnızca dinleme işaretlerinden oluşan ifadede anahtar sözcüklerin yazım toleransıyla bir konuya ya da bilgiye denk gelmesi
        (ör. "verstehe" ile "versuch") yok sayılır */
-    const kisa = !!(dn && adUygun && !niyet && !atif.length && c.kod.every(k => k === 'kapali_soru') && (!dn.kalan.length || (!bilgi && !konu)));
+    const kisa = !!(dn && adUygun && !niyet && !atif.length && !gelis && c.kod.every(k => k === 'kapali_soru') && (!dn.kalan.length || (!bilgi && !konu)));
     if (kisa) { kod.delete('kapali_soru'); bilgi = null; konu = null; }
     let hazir = null;
     if (!niyet && !kisa) {
@@ -1039,7 +1247,7 @@ class Motor {
       const yeniHedef = (bilgi && !D.acilan[bilgi.id]) || (konu && !Object.keys(D.konuVer).some(k => k.startsWith(konu.id + ':')));
       /* Selamlaşma, gizlilik güvencesi ve kapanış genellikle kalıplarından tanınır; bunlara benzetme yalnızca çok yakın cümlede yapılır */
       /* Görüş, duygu sorma, destek, öneri ya da "başka bir şey" daveti sözlükten tanındıysa da yalnızca çok yakın cümleye benzetilir */
-      const eylemVar = !!(c.gorus || c.duyguSor || c.baska || c.oneri || kod.has('destek'));
+      const eylemVar = !!(c.gorus || c.duyguSor || c.kaygi || c.baska || c.oneri || kod.has('destek'));
       const guclu = yeniHedef || eylemVar || (a.en && ['selam', 'gizlilik', 'kapanis'].includes(a.en.s.tur));
       if (a.en && a.en.puan >= (guclu ? HAZIR_ESIK.yuksek : HAZIR_ESIK.dusuk)) {
         hazir = a.en;
@@ -1075,7 +1283,7 @@ class Motor {
        Yalnızca modelin eklediği kodlar ayrıca tutulur; bunların güven ve gerginlik etkisi yarıya iner. */
     const modelKod = new Set();
     if (yorum && Array.isArray(yorum.kod)) for (const k of yorum.kod) if (VS.ETKI[k] && !kod.has(k)) { kod.add(k); modelKod.add(k); }
-    return {c, kod, atif, bilgi, konu, bp, kp, hazir, kisa, niyet, yol, adaylar, modelKod};
+    return {c, kod, atif, bilgi, konu, bp, kp, hazir, kisa, niyet, yol, adaylar, modelKod, gelis: !!gelis};
   }
   /* Cümlenin içerik taşıyan sözcükleri: soru, dinleme, rıza, dolgu ve hitap sözcükleri ile karakterin adı çıkarıldıktan sonra kalanlar */
   icerik(id, c) {
@@ -1115,7 +1323,7 @@ class Motor {
     const olumsuz = kod.has('yargi') || kod.has('suclayici_soru');
     const soru = !!c.soru || kod.has('acik_soru') || kod.has('kapali_soru');
     /* Görüş, duygu, destek ve öneri cümleleri karakterin son sözüne yönelen takip sorusu sayılmaz */
-    const eylem = !!c.gorus || !!c.duyguSor || kod.has('destek') || !!c.oneri || !!c.baska || ['opinion', 'feelings', 'support'].includes(ey);
+    const eylem = !!c.gorus || !!c.duyguSor || !!c.kaygi || kod.has('destek') || !!c.oneri || !!c.baska || ['opinion', 'feelings', 'support'].includes(ey);
     const takip = !olumsuz && kisaCumle && (ey === 'clarify' || (!eylem && (soru || !!c.takip) && (!ic.length || yanki)));
     const nn = P.bitisik ? c.n.replace(/\s/g, '') : ' ' + c.n.replace(/\?/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
     const hayir = !!z.kisa && K.ret.some(x => P.bitisik ? nn.includes(x.replace(/\s/g, '')) : nn.includes(' ' + x + ' '));
@@ -1123,7 +1331,7 @@ class Motor {
     const razi = !olumsuz && !ret && (ey === 'agree' || ey === 'privacy' || !!c.razi || !!z.kisa || kod.has('gizlilik') || (!c.soru && (kod.has('empati') || kod.has('onay'))) || takip);
     return {kaynak, bekleyen, takip, razi, ret, ic, yanki,
       gorus: !olumsuz && (ey === 'opinion' || !!c.gorus), destek: !olumsuz && (ey === 'support' || kod.has('destek')),
-      duygu: !olumsuz && (ey === 'feelings' || !!c.duyguSor), oneri: !olumsuz && !!c.oneri};
+      duygu: !olumsuz && (ey === 'feelings' || !!c.duyguSor), kaygi: !olumsuz && !!c.kaygi, oneri: !olumsuz && !!c.oneri};
   }
   /* Durumdan çıkan hedef (yan etkisiz). kabul: öğrenci karakterin anlatmak istediğine izin verdi, bekleyen bilgi açılır; takip: kısa soru
      karakterin son sözünün bilgisine ya da konusuna bağlanır; sor: öğrenci karşılık vermediyse karakter anlatıp anlatmayacağını sorar.
@@ -1145,7 +1353,7 @@ class Motor {
       /* Kısa dinleme işareti ("Hı hı", "Evet") henüz açılmamış bir bilgiye değinen sözden sonra, güven yeterliyse karakteri o bilgiyi anlatmaya yöneltir */
       else if (ayni && z.kisa && kn.tur === 'bilgi' && !D.acilan[x.id] && D.guven >= this.esik(x, z.atif) - 5 && D.gerginlik < 70) o.takip = {tur: 'bilgi', x, adim: kn.adim, kisa: true};
     }
-    if (!o.takip && bk && !ds.razi && !ds.ret && !z.bilgi && !z.konu && !acikHedef && !yanit && !(ds.bekleyen.sor > 0) && !ds.gorus && !ds.duygu && !ds.destek && !ds.oneri) o.sor = true;
+    if (!o.takip && bk && !ds.razi && !ds.ret && !z.bilgi && !z.konu && !acikHedef && !yanit && !(ds.bekleyen.sor > 0) && !ds.gorus && !ds.duygu && !ds.kaygi && !ds.destek && !ds.oneri) o.sor = true;
     return o;
   }
   /* Motorun yazılan cümleyi ne ölçüde tanıdığı (yan etkisiz). Dil modeli desteği "motor emin olmadığında" kipinde yalnızca emin olunmayan
@@ -1170,12 +1378,13 @@ class Motor {
     const ds = this.durumOku(id, z, null), dh = this.durumHedef(id, z, ds);
     if (dh.kabul || dh.takip) return S(true, 'surdurme');
     /* Görüş ve duygu sorma, destek ve soru biçiminde öneri: başka bir içerik sözcüğü taşımayan cümlede tür sözlükten tanınır */
-    if ((ds.gorus || ds.duygu || ds.destek || ds.oneri) && !hedef && ds.ic.length <= 1) return S(true, 'eylem');
+    if ((ds.gorus || ds.duygu || ds.destek || ds.oneri || ds.kaygi) && !hedef && ds.ic.length <= 1) return S(true, 'eylem');
     if (ds.razi && !ds.ic.length && !c.soru && !kod.size && !hedef) return S(true, 'kisa');
     if (z.yol === 'hazir' || z.yol === 'niyet') return z.hazir && z.hazir.puan < 0.45 ? S(false, 'zayif') : S(true, 'hazir');
     if (z.yol === 'benzerlik') return (c.benzerlik || 0) >= 0.62 ? S(true, 'benzerlik') : S(false, 'zayif');
     /* Soru olmayan bir cümlenin (öneri, plan, yansıtma, değerlendirme) anahtar sözcükle bir konuya ya da bilgiye bağlanması çoğu zaman
        cümlenin amacını karşılamaz */
+    if (z.gelis && z.yol === 'anahtar') return S(true, 'gelis');
     if (z.yol === 'anahtar' && !soru) return S(false, 'bildirim');
     if (z.yol === 'anahtar') return l.length > 1 && l[0].puan === l[1].puan ? S(false, 'belirsiz') : S(true, 'anahtar');
     if (soru) return S(false, 'hedefsiz_soru');
@@ -1261,7 +1470,9 @@ class Motor {
       else if (kod.has('ozet')) ozetYanit();
       else bsoz(kod.has('erken_tavsiye') ? 'tavsiye_erken' : 'tavsiye');
     };
-    const genel = () => bsoz(kod.has('kapali_soru') ? 'kapali' : 'acik_' + bant());
+    /* Zaman, yer, kişi ya da miktar soran ama bir konuya bağlanamayan soruya ("Bu en son ne zaman oldu?") evet ya da hayır denmez */
+    const kapaliKat = c.neSorusu ? 'kapali_ne' : 'kapali';
+    const genel = () => bsoz(kod.has('kapali_soru') ? kapaliKat : 'acik_' + bant());
     let acilan = null, eslesme = 'genel', yenidenSor = false;
     const selamYaniti = yeniSelam && !kod.has('yargi');
     /* Hazır cümlenin olaya özgü yanıtı varsa (plan, açıklama, izleyen açık soru) karakter o yanıtı verir; olumsuz bir davranış kodu bu yanıtın önüne geçer */
@@ -1374,6 +1585,7 @@ class Motor {
     }
     /* Görüş sorma, duygu sorma, yardım ve destek sunma, soru biçiminde öneri: karakter görüşmenin evresine ve güvenine göre yanıt verir */
     else if (ds.gorus) { bsoz('gorus_' + bant()); eslesme = 'gorus'; }
+    else if (ds.kaygi && this.kaygiSatiri(id)) { soz(this.kaygiSatiri(id)); eslesme = 'duygu'; }
     else if (ds.duygu) { bsoz('duygu_' + bant()); eslesme = 'duygu'; }
     else if (ds.destek && (ds.oneri || !kod.has('acik_soru'))) { bsoz('destek_' + bant()); eslesme = 'destek'; }
     else if (ds.oneri) { bsoz(D.guven >= 50 && D.gerginlik < 65 ? 'tavsiye' : 'oneri_0'); eslesme = 'oneri'; }
@@ -1388,7 +1600,7 @@ class Motor {
     else if (kod.has('acik_soru')) {
       const ima = this.imaBul(id, atif);
       if (ima) imaSoyle(ima);
-      else bsoz('acik_' + bant());
+      else bsoz((ds.kaygi ? 'duygu_' : 'acik_') + bant());
     }
     /* Kısa onay ya da anlatmaya izin ("Tamam", "Tamam, söyle", "Dinliyorum"): karakter konuşmayı sürdürür */
     else if (kisa || (ds.razi && !ds.ic.length && !c.soru && !kod.size)) { D.devamSeri = (D.devamSeri || 0) + 1; eslesme = surdur(D.devamSeri); }
@@ -1399,7 +1611,7 @@ class Motor {
       if (ima) imaSoyle(ima);
       else bsoz('acik_' + bant());
     }
-    else if (kod.has('kapali_soru')) bsoz('kapali');
+    else if (kod.has('kapali_soru')) bsoz(kapaliKat);
     else if (!yeniSelam) {
       /* Eşleşmeyen bir bildirim cümlesinde ("Sonuçlar önceki dönemlerle tutmuyor.") karakter anlamadığını söylemez; kendi kaygısıyla
          konuşmayı sürdürür. Olayın dilinde yazılmamış ya da anlamlı sözcük içermeyen ifadede anlamadığını belirtir. Eşleşme türü,
@@ -1451,11 +1663,14 @@ class Motor {
     if (yorum && yorum.kaynak) kayit.yorum = {kaynak: yorum.kaynak, hedef: yorum.hedef || '', eylem: yorum.eylem || '', sure: yorum.sure || 0};
     this.kayit.push(kayit);
     /* Olaya özgü ölçekler: bu turdaki davranış kodları, açılan bilgi ve ilk kez konuşulan konular */
-    if (this.olcekler.length) {
-      for (const k of kayit.kod) this.olcekEtki('kod', k);
+    if (this.olcumler.length) {
+      for (const k of kayit.kod) this.olcekEtki('kod', k, id);
       if (acilan) this.olcekEtki('bilgi', acilan);
       for (const k of new Set(Object.keys(D.konuVer).map(x => x.split(':')[0]))) if (!konuOnce.has(k)) this.olcekEtki('konu', k);
     }
+    /* Gösterge düzey değiştirdiyse karakterin davranışı ona göre anlatılır; aynı turda tek davranış satırı bulunur */
+    const gb = this.gostergeBeden(id);
+    if (gb) { const i = sat.findIndex(x => x.tur === 'beden' && x.kim === id); if (i >= 0) sat.splice(i, 1); sat.push({kim: id, metin: gb.metin, tur: 'beden', gosterge: gb.ref}); }
     this.degisen.add(id);
     this.yay(id, D.guven - g0, D.gerginlik - r0);
     return kayit;
@@ -1560,6 +1775,18 @@ class Motor {
     if (ipuc.length) parca.push([Number(w.ipucu) || 0, ipOran]);
     if (muhatapVar && uzman) parca.push([Number(w.iletisim) || 0, iletisim / 100]);
     if (uygulama.length) parca.push([Number(w.uygulama) || 0, uygulama.reduce((x, u) => x + u.puan, 0) / uygulama.length / 100]);
+    /* Hedef konan göstergeler: hedefe ulaşma oranlarının ortalaması */
+    const gostergeler = this.gostergeRapor(), hedefli = gostergeler.filter(g => g.oran !== null), gostergeOran = hedefli.length ? hedefli.reduce((x, g) => x + g.oran, 0) / hedefli.length : null;
+    if (hedefli.length) parca.push([Number(w.gosterge ?? 20) || 0, gostergeOran]);
+    /* Değerlendirme ölçütleri: hedef konan göstergeler ve ölçütü doğrudan karşılayan bileşenler (iletişim puanı, açılan bilgi, uygulama) */
+    const OL = VS.OLCUT || {}, secili = (s.meta.olcutler || []).filter(x => OL[x]);
+    const olcutler = (secili.length ? secili : Object.keys(OL).filter(k => hedefli.some(g => g.olcut.includes(k)))).map(k => {
+      const kanit = hedefli.filter(g => g.olcut.includes(k)).map(g => ({ad: g.karAd + ': ' + g.ad, oran: g.oran}));
+      if (k === 'iletisim' && muhatapVar && uzman && this.kayit.length) kanit.unshift({ad: this.t('İletişim puanı'), oran: iletisim / 100});
+      if (k === 'bilgi' && bilgiler.length) kanit.unshift({ad: this.t('Açığa çıkan bilgiler'), oran: bilgiOran});
+      if (k === 'izlem' && uygulama.length) kanit.unshift({ad: this.t('Uygulama puanı'), oran: uygulama.reduce((x, u) => x + u.puan, 0) / uygulama.length / 100});
+      return kanit.length ? {id: k, ad: this.t(OL[k]), oran: kanit.reduce((x, y) => x + y.oran, 0) / kanit.length, kanit} : null;
+    }).filter(Boolean);
     const top = parca.reduce((x, [y]) => x + y, 0) || 1;
     let toplam = Math.max(0, Math.round(parca.reduce((x, [y, o]) => x + y * o, 0) * 100 / top) - ceza);
     if (mod === 'gorev' && gorev.length) toplam = Math.round(gorev.filter(g => g.tamam).length * 100 / gorev.length);
@@ -1592,6 +1819,10 @@ class Motor {
       if (u.siraOran < 1) on.push(t('{ad} için adımların uygulanma sırası beklenen sırayla tam örtüşmedi.', {ad: u.ad}));
       if (u.hata.length) on.push(t('Kaçınılması gereken eylem uygulandı: {l}.', {l: u.hata.join(', ')}));
     }
+    for (const g of hedefli.filter(x => x.oran < 1)) {
+      const kotu = g.katki.filter(k => (k.deger > 0) === (g.iyi === 'dusuk')).slice(0, 2).map(k => k.etiket);
+      on.push(t('{k} karakterinde "{g}" göstergesi hedefe ulaşmadı: Hedef {h}, son değer {s}.', {k: g.karAd, g: g.ad, h: (g.iyi === 'dusuk' ? '≤ ' : '≥ ') + g.hedef, s: g.son}) + (kotu.length ? ' ' + t('Değeri olumsuz etkileyenler: {l}.', {l: kotu.join(', ')}) : ''));
+    }
     if (rehber.some(r => r.kullanilan)) on.push(t('Rehberden {n} ipucu alındı.', {n: rehber.reduce((x, r) => x + r.kullanilan, 0)}));
     if (mod === 'gorev' && gorev.some(g => !g.tamam)) on.push(t('Tamamlanmayan görevler: {l}.', {l: gorev.filter(g => !g.tamam).map(g => g.ad).join(', ')}));
     const yk = this.yaklasimRapor(ek);
@@ -1603,9 +1834,9 @@ class Motor {
     }
     const gecmis = {};
     for (const kar of s.karakterler || []) if (this.tur[kar.id] === 'muhatap' || this.tur[kar.id] === 'tanik') gecmis[kar.id] = {ad: kar.ad, tur: this.tur[kar.id], veri: this.d[kar.id].gecmis, ruh: this.ruh(kar.id)};
-    return {say, soru, acikOran, destek, bilgiler, ipuc, iletisim, parca: {a, b, c, d}, oneriler: on, gecmis, uygulama, rehber, gorev, mod, ceza, konular, muhatapVar, uzman, nesne, cozum, yaklasim: yk, olcekler: this.olcekRapor(),
+    return {say, soru, acikOran, destek, bilgiler, ipuc, iletisim, parca: {a, b, c, d}, oneriler: on, gecmis, uygulama, rehber, gorev, mod, ceza, konular, muhatapVar, uzman, nesne, cozum, yaklasim: yk, olcekler: this.olcekRapor(), gostergeler, olcutler,
       puan: {toplam: mod === 'yansitma' ? null : toplam, bilgi: Math.round(bilgiOran * 100), ipucu: Math.round(ipOran * 100), iletisim,
-        uygulama: uygulama.length ? Math.round(uygulama.reduce((x, u) => x + u.puan, 0) / uygulama.length) : null, iletisimVar: muhatapVar && uzman},
+        uygulama: uygulama.length ? Math.round(uygulama.reduce((x, u) => x + u.puan, 0) / uygulama.length) : null, iletisimVar: muhatapVar && uzman, gosterge: gostergeOran === null ? null : Math.round(gostergeOran * 100)},
       kayit: this.kayit, eslesmeyen: this.kayit.filter(r => r.eslesme === 'eslesmedi').map(r => r.metin), sure: Date.now() - this.t0};
   }
 }

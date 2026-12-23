@@ -150,7 +150,7 @@ function basla(vrIle) {
   O.motor.olcekBasla();
   if (O.vaka.meta.yaklasim) VS.depo.yaz(denemeAnahtar(), String(O.motor.deneme + 1));
   clearInterval(saatId);
-  saatId = setInterval(() => { sureYaz(); olcekYaz(); if (O.akis && O.basladi && !O.bitti) O.akis.tik(); }, 1000);
+  saatId = setInterval(() => { sureYaz(); olcekYaz(); if (O.aktif && O.motor.gosterge.some(g => g.tanim.dakika || g.tanim.sonra)) gostergeCiz(); if (O.akis && O.basladi && !O.bitti) O.akis.tik(); }, 1000);
   sureYaz(); olcekYaz();
   hudGoster();
   if (O.akis) O.akis.basla();
@@ -242,9 +242,34 @@ function ruhGuncelle(id) {
   const b = $('#s-ruh');
   b.textContent = r.etiket; b.className = 'rozet ' + r.ton;
   b.hidden = !O.vaka.meta.gostergeler;
-  const D = O.motor.d[id];
-  $('#s-g').style.width = D.guven + '%';
-  $('#s-r').style.width = D.gerginlik + '%';
+  gostergeCiz();
+}
+/* Konuşulan karakterin durumu: güven, gerginlik ve karaktere özgü göstergeler. Son turdaki değişim değerin yanında kısa süre görünür. */
+function gostergeCiz() {
+  const kap = $('#s-gosterge'), id = O.aktif, D = id && O.motor && O.motor.d[id];
+  if (!D || kap.hidden) return;
+  const l = [{ref: 'guven', ad: t('Güven'), deger: Math.round(D.guven), iyi: 'yuksek', ton: ''}, {ref: 'gerginlik', ad: t('Gerginlik'), deger: Math.round(D.gerginlik), iyi: 'dusuk', ton: ''}].concat(O.motor.gostergeDurum(id).filter(g => g.goster));
+  const imza = id + '|' + l.map(g => g.ref).join(',');
+  if (kap.dataset.imza !== imza) {
+    kap.dataset.imza = imza; O.gostergeOnce = {};
+    kap.innerHTML = l.map(g => `<div class="sg" data-g="${esc(g.ref)}"><div class="sg-ust"><span class="sg-ad" translate="no" title="${esc(g.ad)}">${esc(g.ad)}</span><span class="sg-fark" aria-hidden="true"></span><b></b></div><div class="cubuk${g.ref === 'gerginlik' ? ' r' : ''}"><i${g.ref === 'guven' ? ' id="s-g"' : g.ref === 'gerginlik' ? ' id="s-r"' : ''}></i></div></div>`).join('');
+  }
+  const once = O.gostergeOnce || (O.gostergeOnce = {});
+  l.forEach((g, i) => {
+    const s = kap.children[i], a = once[g.ref];
+    if (a === g.deger) return;
+    s.className = 'sg' + (g.ton ? ' ' + g.ton : '');
+    s.querySelector('b').textContent = g.deger;
+    s.querySelector('.cubuk i').style.width = g.deger + '%';
+    s.setAttribute('role', 'img'); s.setAttribute('aria-label', g.ad + ': ' + g.deger + (g.duzey ? ', ' + g.duzey : ''));
+    if (a !== undefined) {
+      const f = s.querySelector('.sg-fark'), fark = g.deger - a;
+      f.textContent = (fark > 0 ? '+' : '−') + Math.abs(fark);
+      f.className = 'sg-fark acik ' + ((fark > 0) === (g.iyi === 'yuksek') ? 'iyi' : 'kotu');
+      clearTimeout(f.z); f.z = setTimeout(() => f.classList.remove('acik'), 4500);
+    }
+    once[g.ref] = g.deger;
+  });
 }
 function kisilerCiz() {
   const l = [...O.tanisilan];
@@ -276,7 +301,8 @@ function eylemAc(id) {
   const yapilan = new Set(O.motor.eylemKaydi.filter(r => r.kim === id).map(r => r.eylem));
   if (O.vrAktif()) { O.vrMod = 'eylem'; O.vrKim = id; O.vrEylemler = l.slice(0, 7); W.vrGoster({baslik: c.ad, metin: t('Uygulanacak eylemi seçiniz.'), secenekler: O.vrEylemler.map(e => e.ad)}); return; }
   const govde = document.createElement('div');
-  govde.innerHTML = `<p class="not" style="margin-top:0">${esc(c.rol || '')}</p><div class="eylem-liste">${l.map(e => `<button type="button" class="d${yapilan.has(e.id) ? ' yapildi' : ''}" data-e="${esc(e.id)}">${esc(e.ad)}</button>`).join('')}</div>
+  const gd = O.vaka.meta.gostergeler ? O.motor.gostergeDurum(id).filter(g => g.goster) : [];
+  govde.innerHTML = `<p class="not" style="margin-top:0">${esc(c.rol || '')}</p>${gd.length ? `<div class="eylem-gosterge">${gd.map(g => `<span>${esc(g.ad)}: <b>${esc(g.deger + ' (' + g.duzey.toLocaleLowerCase(yerel()) + ')')}</b></span>`).join('')}</div>` : ''}<div class="eylem-liste">${l.map(e => `<button type="button" class="d${yapilan.has(e.id) ? ' yapildi' : ''}" data-e="${esc(e.id)}">${esc(e.ad)}</button>`).join('')}</div>
     <p class="not">${esc(t('Seçtiğiniz eylem uygulanır. {ad} dönüt vermez; uygulama sırası raporda değerlendirilir.', {ad: c.ad}))}</p>`;
   govde.addEventListener('click', ev => { const b = ev.target.closest('[data-e]'); if (!b) return; $('#modal').hidden = true; eylemUygula(id, b.dataset.e); });
   VS.modal({baslik: t('{ad}: eylem uygula', {ad: c.ad}), govde, dugmeler: [{ad: t('Kapat')}]});
@@ -345,6 +371,7 @@ function konus(id) {
   $('#s-ad').textContent = c.ad;
   $('#s-rol').textContent = c.rol || '';
   $('#s-gosterge').hidden = !O.vaka.meta.gostergeler;
+  $('#s-gosterge').dataset.imza = '';
   ruhGuncelle(id);
   const yeni = !O.tanisilan.has(id);
   O.tanisilan.add(id);
@@ -820,7 +847,9 @@ function vrYenile(metin) {
   if (daha) secenek.push({metin: t('Daha fazla seçenek'), daha: true});
   O.sonOneriler = secenek;
   const c = karakter(O.aktif), ipc = kd && k >= 1 ? iskeleIpucu(O.aktif) : null;
-  W.vrGoster({baslik: c.ad, metin: metin || ('' + (c.rol || '')), ipucu: ipc ? ipc.m : '', secenekler: O.sonOneriler.map(s => s.metin)});
+  /* Panelde karakterin durumu: göstergeler açıksa güven, gerginlik ve karaktere özgü göstergeler */
+  const D = O.motor.d[O.aktif], gd = O.vaka.meta.gostergeler ? [{ad: t('Güven'), deger: Math.round(D.guven), ton: ''}, {ad: t('Gerginlik'), deger: Math.round(D.gerginlik), ton: ''}].concat(O.motor.gostergeDurum(O.aktif).filter(g => g.goster)) : [];
+  W.vrGoster({baslik: c.ad, metin: metin || ('' + (c.rol || '')), ipucu: ipc ? ipc.m : '', gostergeler: gd, secenekler: O.sonOneriler.map(s => s.metin)});
   if (kd) bekleKur();
 }
 
@@ -1000,7 +1029,9 @@ function altyazi(kim, metin) {
   a.querySelector('span').textContent = metin;
   a.hidden = false;
   clearTimeout(altyazi.z);
-  altyazi.z = setTimeout(() => { a.hidden = true; }, Math.min(9000, 2600 + metin.length * 55));
+  const sure = Math.min(9000, 2600 + metin.length * 55);
+  altyazi.z = setTimeout(() => { a.hidden = true; }, sure);
+  if (O.vrAktif && O.vrAktif() && W.vrSoz) W.vrSoz(kim, metin, sure);
 }
 /* Sesler Web Audio ile üretilir; dosya gerekmez */
 let sesBag = null;
@@ -1038,6 +1069,22 @@ function uygulayici() {
       if (O.vrAktif() && O.aktif) vrYenile(m);
     },
     duygu: (kid, g, r) => { O.motor.duygu(kid, g, r); new Set([kid, ...O.motor.degisenAl()]).forEach(ruhGuncelle); },
+    /* Gösterge ya da olaya özgü ölçek değişimi; düzey değiştiğinde karakterin davranışı da anlatılır */
+    olcek: (ref, fark, ad) => {
+      O.motor.olcumDegistir(ref, fark, ad);
+      const kid = String(ref).split(':')[0], gb = kid !== 'olay' && O.motor.gostergeBeden(kid);
+      if (gb) { if (O.aktif === kid && !$('#sohbet').hidden) balon('beden', gb.metin); else if (karakter(kid)) altyazi(karakter(kid).ad, gb.metin); }
+      new Set([kid !== 'olay' ? kid : null, ...O.motor.degisenAl()].filter(Boolean)).forEach(ruhGuncelle); olcekYaz();
+    },
+    /* Etkileşim tanımlanmamış nesnede de karakter ilgiyi fark eder: konuşma sürüyorsa ya da karakter yakındaysa */
+    farkEt: async (kid, nid, bid) => {
+      const c = karakter(kid), acik = O.aktif === kid && !$('#sohbet').hidden, m = acik ? 0 : W.uzaklik('k:' + kid);
+      if (!c || (!acik && !(m !== null && m !== undefined && m <= 7))) return;
+      const sat = O.motor.farkEt(kid, nesneAdi(nid), bid);
+      if (acik) { while (O.mesgul) await bekle(150); for (const s of sat) await satirGoster(s, 300); if (O.vrAktif() && sat.length) vrYenile(sat[sat.length - 1].metin); }
+      else for (const s of sat) { altyazi(c.ad, s.metin); if (s.tur !== 'beden') { W.konusuyor(kid, Math.max(1.2, s.metin.split(/\s+/).length * 0.33)); if (O.ses) seslendir(s.metin, c); } await bekle(1600); }
+      ruhGuncelle(kid);
+    },
     esik: (kid, bid, fark) => O.motor.esikDegistir(kid, bid, fark),
     bilgiAc: async (kid, bid) => {
       const s = O.motor.bilgiAc(kid, bid);

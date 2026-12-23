@@ -7,8 +7,11 @@ abstract: >-
   desktop, on mobile devices or in virtual reality. Characters are agents of
   four types (interlocutor, witness, passive and guide). The student's
   conversation runs on a rule-based state engine that codes communication
-  behaviours, tracks the state of the dialogue, updates trust and tension and
-  reveals hidden information when thresholds are reached. The engine decides
+  behaviours, tracks the state of the dialogue, updates trust, tension and
+  literature-based character indicators and reveals hidden information when
+  thresholds are reached. Indicators are chosen by teaching approach and
+  assessment criterion, and characters also react to the student's interaction
+  with objects. The engine decides
   every reply; when enabled, a local language model only chooses the intent of
   typed sentences that the engine cannot recognise. The same model (Gemma 4
   E2B with llama.cpp) drafts environments, scenes, characters and dialogues
@@ -31,7 +34,7 @@ authors:
   - family-names: "Şenol"
     given-names: "Enes"
     affiliation: "Süleyman Demirel University, Isparta, Türkiye"
-version: "1.8"
+version: "1.9"
 date-released: "2026-12-23"
 license-url: "https://github.com/utkukose/ODAK-Immersive-Simulation-Studio/blob/main/LICENSE"
 url: "https://github.com/utkukose/ODAK-Immersive-Simulation-Studio"
