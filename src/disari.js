@@ -99,7 +99,7 @@ VS.disaAktar = async (ogrenci, sec = {}) => {
   VS.st.sonDisa = {motor: !!motor};
   const harita = document.querySelector('script[type=importmap]');
   return '<!DOCTYPE html>\n<!-- ' + KUNYE + ' Sürüm ' + VS.SURUM + '. -->\n<html lang="' + dil + '">\n<head>\n<meta charset="utf-8">\n'
-    + '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
+    + '<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover">\n'
     + '<meta name="generator" content="ODAK ' + esc(VS.SURUM) + ' (SDÜ AIARC)">\n'
     + (harita ? '<script type="importmap">' + harita.textContent + '<' + '/script>\n' : '')
     + '<title>' + esc(v.meta.ad) + ' - ODAK</title>\n'

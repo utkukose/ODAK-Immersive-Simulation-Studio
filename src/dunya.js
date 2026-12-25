@@ -444,6 +444,8 @@ function boyut() {
   if (!r.width || !r.height) return;
   renderer.setSize(r.width, r.height, false);
   kamera.aspect = r.width / r.height;
+  /* Dikey telefonda görüş açısı büyür; aksi hâlde yanlar görünmez ve sahne aşırı yakın durur */
+  kamera.fov = kamera.aspect >= 1.15 ? 68 : Math.min(84, Math.max(68, 2 * Math.atan(Math.tan(28 * Math.PI / 180) / kamera.aspect) * 180 / Math.PI));
   kamera.updateProjectionMatrix();
   imzaYerlestir();
 }
@@ -1586,6 +1588,18 @@ W.ruhAyarla = (id, ruh) => {
   etiketCiz(K2);
 };
 W.konusuyor = (id, sn) => { const K2 = karakterler.get(id); if (K2) K2.konus = performance.now() + sn * 1000; };
+/* Telefonda görüşme başlayınca bakış, konuşulan kişiye yumuşakça döner; kullanıcı ekranı sürüklerse dönüş bırakılır */
+let bakisHedef = null;
+W.yuzuneBak = id => { if (karakterler.has(id)) bakisHedef = {id, bas: performance.now()}; };
+function bakisDondur(simdi, dt) {
+  const K2 = karakterler.get(bakisHedef.id);
+  if (!K2 || simdi - bakisHedef.bas > 1800) { bakisHedef = null; return; }
+  const dx = K2.g.position.x - oyuncu.x, dz = K2.g.position.z - oyuncu.z, uz = Math.hypot(dx, dz);
+  if (uz < 0.2) { bakisHedef = null; return; }
+  let f = Math.atan2(-dx, -dz) - oyuncu.yaw; while (f > Math.PI) f -= 2 * Math.PI; while (f < -Math.PI) f += 2 * Math.PI;
+  const k = 1 - Math.exp(-5 * dt), p = Math.max(-0.5, Math.min(0.4, Math.atan2(K2.boy - 0.2 - oyuncu.goz, uz)));
+  oyuncu.yaw += f * k; oyuncu.pitch += (p - oyuncu.pitch) * k;
+}
 W.yuzunuDon = id => { const K2 = karakterler.get(id); if (K2) K2.dinliyor = performance.now() + 60000; };
 W.birak = id => { const K2 = karakterler.get(id); if (K2) K2.dinliyor = 0; };
 
@@ -1613,7 +1627,7 @@ function olaylar() {
     bak.x = e.clientX; bak.y = e.clientY;
     if (Math.hypot(e.clientX - bak.sx, e.clientY - bak.sy) > 6) bak.tasindi = true;
     const k = e.pointerType === 'touch' ? 0.0058 : 0.0042;
-    oyuncu.yaw -= dx * k;
+    oyuncu.yaw -= dx * k; bakisHedef = null;
     oyuncu.pitch = Math.max(-1.2, Math.min(1.2, oyuncu.pitch - dy * k));
   });
   const birak = e => {
@@ -1642,6 +1656,8 @@ function olaylar() {
   j.addEventListener('pointermove', e => { if (joy.id === e.pointerId) joyHesap(e); });
   const jb = e => { if (joy.id !== e.pointerId) return; joy.id = null; joy.x = joy.y = 0; ji.style.transform = ''; };
   j.addEventListener('pointerup', jb); j.addEventListener('pointercancel', jb);
+  /* Parmak çubuktayken ekran çevrilirse yürüme sürmez */
+  addEventListener('odak-ekran', e => { if (!e.detail.donus) return; joy.id = null; joy.x = joy.y = 0; ji.style.transform = ''; });
 }
 function isabet(nx, ny, kaynak) {
   if (kaynak) isin.ray.copy(kaynak); else isin.setFromCamera({x: nx, y: ny}, kamera);
@@ -1715,6 +1731,7 @@ function dongu(zaman) {
     }
     ileri -= joy.y; yan += joy.x;
     oyuncu.yaw += don * 1.9 * dt;
+    if (bakisHedef) bakisDondur(simdi, dt);
     const l = Math.hypot(ileri, yan); if (l > 1) { ileri /= l; yan /= l; }
     const sy = Math.sin(oyuncu.yaw), cy = Math.cos(oyuncu.yaw), h = oyuncu.hiz * dt;
     if (l > 0.02) hareket((-sy * ileri + cy * yan) * h, (-cy * ileri - sy * yan) * h);

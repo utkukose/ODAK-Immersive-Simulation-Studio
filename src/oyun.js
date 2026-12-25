@@ -133,7 +133,8 @@ function brifing() {
   if (W.tanitim) W.tanitim(true);
   ['#nisan', '#hedef-etiket', '#hud-alt', '#joy'].forEach(s => { $(s).hidden = true; });
   W.vrDestek().then(var_ => { $('#br-vr').hidden = !var_ || !P.vr; $('#br-y-vr').hidden = !var_ || !P.vr; });
-  setTimeout(() => $('#br-basla').focus(), 60);
+  $('#brifing').scrollTop = 0;
+  setTimeout(() => $('#br-basla').focus({preventScroll: true}), 60);
 }
 function basla(vrIle) {
   VS.st.ogrenciAdi = $('#br-ogrenci').value.trim();
@@ -358,14 +359,25 @@ function gorevCiz() {
   const once = new Set([...k.querySelectorAll('li.tamam')].map(x => x.dataset.g));
   const baslik = l === yl ? y.ad : t('Görevler');
   k.classList.toggle('yaklasim', l === yl);
-  k.innerHTML = `<b>${esc(baslik)} <span>${l.filter(g => g.tamam).length} / ${l.length}</span></b><ol>${l.map(g => `<li data-g="${esc(g.id)}" class="${g.tamam ? 'tamam' : ''}${g.tamam && !once.has(g.id) ? ' g-yeni' : ''}"><span>${esc(g.ad)}${g.hedef ? ` <small>(${esc(t('şu an {d}', {d: g.hedef.birim === '%' ? VS.yuzde(g.hedef.deger) : g.hedef.deger}))})</small>` : ''}</span></li>`).join('')}</ol>`;
+  /* Telefonda liste kapalı başlar; başlığa dokunulunca açılır. Yeni tamamlanan görev kapalıyken de kısa süre görünür. */
+  const acik = O.gorevAcik ?? !VS.ekran.telefon();
+  k.classList.toggle('kapali', !acik);
+  k.innerHTML = `<button type="button" class="gh-bas" aria-expanded="${acik}"><b>${esc(baslik)} <span>${l.filter(g => g.tamam).length} / ${l.length}</span></b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><ol>${l.map(g => `<li data-g="${esc(g.id)}" class="${g.tamam ? 'tamam' : ''}${g.tamam && !once.has(g.id) ? ' g-yeni' : ''}"><span>${esc(g.ad)}${g.hedef ? ` <small>(${esc(t('şu an {d}', {d: g.hedef.birim === '%' ? VS.yuzde(g.hedef.deger) : g.hedef.deger}))})</small>` : ''}</span></li>`).join('')}</ol>`;
+  if (k.querySelector('.g-yeni')) { clearTimeout(gorevCiz.z); gorevCiz.z = setTimeout(() => { for (const x of k.querySelectorAll('.g-yeni')) x.classList.remove('g-yeni'); }, 4200); }
 }
+$('#gorev-hud').addEventListener('click', e => { if (!e.target.closest('.gh-bas')) return; O.gorevAcik = $('#gorev-hud').classList.contains('kapali'); gorevCiz(); });
+/* Brifingdeki yatay ekran önerisi, telefon çevrildiğinde kalkar */
+addEventListener('odak-ekran', () => {
+  if ($('#brifing').hidden || !O.vaka) return;
+  const P = VS.platformDuzelt(O.vaka.meta.platform); if (P[O.platform] && O.platform === 'mobil') $('#br-uyari').hidden = !(P.yatay && innerHeight > innerWidth);
+});
 function konus(id) {
   const c = karakter(id);
   if (!c || VS.etmenTuru(c) !== 'muhatap') return;
   if (O.aktif && O.aktif !== id) W.birak(O.aktif);
   O.aktif = id; W.odak = id;
   W.yuzunuDon(id);
+  if (VS.ekran.telefon() && !O.vrAktif() && W.yuzuneBak) W.yuzuneBak(id);
   $('#sohbet').hidden = false;
   $('#hud-alt').hidden = true;
   $('#s-ad').textContent = c.ad;
@@ -1113,6 +1125,7 @@ function uygulayici() {
 /* ---------- Bitirme ---------- */
 O.bitir = () => {
   if (!O.motor) return;
+  if (O.basladi && VS.st.vaka) VS.st.denendi = VS.st.vaka.kimlik;
   O.bitti = true;
   clearInterval(saatId); clearTimeout(bekleId);
   O.motor.olcekBitir();

@@ -4,7 +4,8 @@ const VS = globalThis.VS, $ = VS.$, esc = VS.esc;
 const kap = $('#ana-ic'), sahneKap = $('#ana-sahne-kap');
 const IK = {
   hazirla: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l1.9 5 5 1.9-5 1.9-1.9 5-1.9-5-5-1.9 5-1.9z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>',
-  bos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M3.5 10h10v10.5M13.5 14.5h7"/></svg>',
+  plan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M3.5 10h10v10.5M13.5 14.5h7"/></svg>',
+  bos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M14.5 6.5l3 3"/></svg>',
   ac: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7V18a1.5 1.5 0 0 0 1.5 1.5h14A1.5 1.5 0 0 0 20.5 18V9.5A1.5 1.5 0 0 0 19 8h-7l-2-2.5H5A1.5 1.5 0 0 0 3.5 7z"/></svg>',
   oyna: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg>',
   foto: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5h3.2l1.7-2.6h7.2l1.7 2.6h3.2V19h-17z"/><circle cx="12" cy="13.4" r="3.5"/></svg>',
@@ -42,6 +43,12 @@ const ORNEK_ALAN = {poliklinik: 'saglik', acil: 'saglik', atolye: 'muhendislik',
   ja_fukutsu: 'saglik', ja_hitan: 'psikoloji', ja_kojo: 'muhendislik', ja_kosho: 'egitim', ja_shido: 'egitim', ja_kyukyu: 'saglik', ja_kinen: 'psikoloji',
   ru_zhivot: 'saglik', ru_gore: 'psikoloji', ru_zavod: 'muhendislik', ru_peregovory: 'egitim', ru_kurator: 'egitim', ru_priyomnoe: 'saglik', ru_kurenie: 'psikoloji',
   hi_pet: 'saglik', hi_shok: 'psikoloji', hi_karkhana: 'muhendislik', hi_baatcheet: 'egitim', hi_salah: 'egitim', hi_aapatkal: 'saglik', hi_dhumrapan: 'psikoloji'};
+/* Kayıtlı olay yoksa arayüz dilindeki bir örnek yüklenir (Türkçede laboratuvar, öteki dillerde o dilin mühendislik örneği) */
+VS.ilkOrnek = () => {
+  const d = VS.arayuzDili(), l = Object.keys(VS.ORNEKLER).filter(k => VS.ORNEKLER[k]._v && VS.olayDili(VS.ORNEKLER[k]._v) === d);
+  const k = d === 'tr' ? 'laboratuvar' : l.find(x => ORNEK_ALAN[x] === 'muhendislik') || l[0] || 'laboratuvar';
+  return VS.ORNEKLER[k].kur();
+};
 /* Örnekler arayüz dili, İngilizce ve diğer diller sırasıyla dizilir; galeri ilk açılışta arayüz dilindeki örnekleri gösterir */
 const dilSira = d => { const a = VS.arayuzDili ? VS.arayuzDili() : 'tr'; return d === a ? -2 : d === 'en' ? -1 : VS.DIL_SIRA.indexOf(d); };
 const suz = {dil: null, alan: ''};
@@ -84,11 +91,16 @@ const IK2 = {
 };
 /* Kullanıcının üzerinde çalıştığı olay: değiştirilmeden açılan örnek olay çalışma sayılmaz */
 const calismaVar = () => !!VS.st.vaka && !VS.misafir() && !VS.st.misafirOrnek && !!VS.st.calisma;
+/* Yeni olayın iki yolu: yapay zekâ desteğiyle hazırlama ve yapay zekâ olmadan, boş olaydan başlama */
+function yollar() {
+  const yol = (tur, im, et, ad, ac) => `<button type="button" class="yol${tur === 'hazirla' ? ' yz' : ''}" data-ana="${tur}"><span class="yol-et">${im}<span>${esc(VS.t(et))}</span></span><b>${esc(VS.t(ad))}</b><span class="yol-ac">${esc(VS.t(ac))}</span></button>`;
+  return `<div class="yollar" role="group" aria-label="${esc(VS.t('Yeni olay'))}">${yol('hazirla', IK.hazirla, 'Yapay zekâ desteğiyle', 'Senaryodan hazırla', 'Olayı birkaç cümleyle anlatınız. Dil modeli sahneyi, karakterleri ve diyalogları önerir; her öğe sizin onayınızdan sonra olaya girer.')}${yol('bos', IK.bos, 'Yapay zekâ olmadan', 'Boş olaydan başla', 'Bir ortam seçiniz; karakterleri, konuları ve görevleri kendiniz ekleyiniz. Hazırlık adımları yapılacakları sırayla gösterir.')}</div>`;
+}
 function sahne() {
   const S = VS.sunucu || {}, misafir = VS.misafir(), a = VS.gorselAdresi;
   const dugmeler = misafir
     ? `<button type="button" class="d ana" data-ana="giris">${IK2.giris}${esc(VS.t('Giriş yap'))}</button><button type="button" class="d gs-ikincil" data-ana="ornekler">${IK2.asagi}${esc(VS.t('Örnek olayları incele'))}</button>`
-    : `${calismaVar() ? `<button type="button" class="d ana" data-ana="tasarla">${IK.bos}${esc(VS.t('Tasarıma devam et'))}</button>` : ''}<button type="button" class="d ${calismaVar() ? 'gs-ikincil' : 'ana'}" data-ana="hazirla">${IK.hazirla}${esc(VS.t('Yeni olay hazırla'))}</button><button type="button" class="d gs-ikincil" data-ana="ornekler">${IK2.asagi}${esc(VS.t('Örnek olaylar'))}</button>`;
+    : `${calismaVar() ? `<button type="button" class="d ana" data-ana="tasarla">${IK.plan}${esc(VS.t('Tasarıma devam et'))}</button>` : ''}<button type="button" class="d gs-ikincil" data-ana="ornekler">${IK2.asagi}${esc(VS.t('Örnek olaylar'))}</button><button type="button" class="d gs-ikincil" data-ana="foto">${IK.foto}${esc(VS.t('Fotoğraftan ortam'))}</button><button type="button" class="d gs-ikincil" data-ana="ac">${IK.ac}${esc(VS.t('Olay dosyası aç'))}</button>`;
   const ad = S.ben && (S.ben.ad || S.ben.kullanici_adi);
   return `<section class="giris-sahne" aria-labelledby="gs-baslik">
     <div class="gs-arka" aria-hidden="true">${SAHNELER.map((k, i) => `<span style="--i:${i};background-image:url('${a('assets/sahne/' + k + '.webp')}')"></span>`).join('')}</div>
@@ -97,11 +109,12 @@ function sahne() {
         <h1 id="gs-baslik" class="gs-logo">${VS.logo('tam')}</h1>
         ${ad ? `<p class="gs-selam">${esc(VS.t('Hoş geldiniz, {ad}.', {ad}))}</p>` : ''}
         <p class="gs-ozet">${esc(VS.t('ODAK, öğretim elemanlarının derslerdeki, danışmanlıktaki ve oryantasyondaki olayları üç boyutlu ortamlarda kurguladığı bir benzetim sistemidir. Öğrenciler bu olayları masaüstünde, mobil cihazda ya da sanal gerçeklik gözlüğüyle deneyimler ve görüşmenin ardından ayrıntılı bir rapor alır.'))}</p>
-        <ul class="gs-ozellik">
+        ${misafir ? '' : yollar()}
+        ${misafir ? `<ul class="gs-ozellik">
           <li>${IK.hazirla}<span>${esc(VS.t('Senaryodan taslak çıkaran yerel dil modeli; her öğe öğretim elemanının onayından geçer.'))}</span></li>
           <li>${IK2.plan}<span>${esc(VS.t('Sürükle-bırak planla kurulan odalar, nesneler ve etmen karakterler.'))}</span></li>
           <li>${IK2.rapor}<span>${esc(VS.t('Bilimsel temelli ölçme, öğrenci raporu ve öğretim elemanı için çözümlemeler.'))}</span></li>
-        </ul>
+        </ul>` : ''}
         <div class="gs-dugmeler">${dugmeler}</div>
         ${misafir ? `<p class="gs-not">${esc(VS.t('Örnek olayları giriş yapmadan inceleyip oynayabilirsiniz. Olay hazırlama ve tasarım araçları giriş yapıldıktan sonra açılır.'))}</p>` : ''}
       </div>
@@ -130,7 +143,7 @@ function calismaBolumu() {
       <div class="olcu"><div><b>${n.kar}</b><span>karakter</span></div><div><b>${n.bilgi}</b><span>gizli bilgi</span></div><div><b>${n.ipucu}</b><span>ipucu nesnesi</span></div></div>
       ${yzSatiri(m)}
       <div class="dugme-sira" style="justify-content:flex-start;margin-top:auto">
-        <button type="button" class="d koyu" data-ana="tasarla">${IK.bos}Tasarıma devam et</button>
+        <button type="button" class="d koyu" data-ana="tasarla">${IK.plan}Tasarıma devam et</button>
         <button type="button" class="d" data-ana="oyna">${IK.oyna}Oyna</button>
       </div>
     </div>
@@ -143,14 +156,6 @@ function ciz() {
   sahneKap.innerHTML = sahne();
   kap.innerHTML = `
   ${calisma ? calismaBolumu() : ''}
-  ${misafir ? '' : `<section class="ana-bolum" aria-labelledby="ana-yeni"><h2 id="ana-yeni">Yeni olay</h2>
-    <div class="yeni-izgara">
-      <button type="button" class="yeni vurgu" data-ana="hazirla">${IK.hazirla}<b>Senaryodan hazırla</b><span>Olayı birkaç cümleyle anlatınız. Dil modeli bir taslak ve diyaloglar çıkarır; her öğe sizin onayınızdan sonra olaya girer.</span></button>
-      <button type="button" class="yeni" data-ana="bos">${IK.bos}<b>Boş ortamla başla</b><span>Bir oda şablonu seçip nesneleri, karakterleri ve gizli bilgileri kendiniz yerleştiriniz.</span></button>
-      <button type="button" class="yeni" data-ana="foto">${IK.foto}<b>Fotoğraftan ortam</b><span>Bir mekânın fotoğrafını çekiniz ya da yükleyiniz. Oda planı ve nesneler onayınıza bir taslak olarak gelir.</span></button>
-      <button type="button" class="yeni" data-ana="ac">${IK.ac}<b>Olay dosyası aç</b><span>Daha önce kaydettiğiniz .json olay dosyasını yükleyiniz.</span></button>
-    </div>
-  </section>`}
   <section class="ana-bolum" id="ana-ornek-bolum" aria-labelledby="ana-ornek"><h2 id="ana-ornek">Örnek olaylar</h2>
     <p class="ana-giris">${esc(VS.t(misafir
       ? 'Örnekler kurgusaldır ve on dilde hazırlanmıştır. Bir örneği seçerek temel tanımlarını inceleyebilir ve oynayabilirsiniz. Önce arayüz dilindeki örnekler gösterilir; başka bir dildeki örnekleri dil süzgecinden seçebilirsiniz.'
@@ -234,6 +239,7 @@ async function ornekAc(k, mod) {
   }
   if (VS.st.vaka.meta.ad !== o._ad && calismaVar() && !await VS.onay(VS.t('Örnek olay açılsın mı?'), VS.t('"{ad}" örneği üzerinde çalıştığınız olayın yerine açılacaktır. Önceki olayı korumak için önce Dosya menüsünden kaydediniz.', {ad: o._ad || o.ad}), VS.t('Örneği aç'))) return;
   if (VS.st.vaka.meta.ad !== o._ad) VS.vakaKur(o.kur());
+  VS.st.acildi = true;
   VS.modSec(mod);
 }
 /* ODAK'ı kullanan ve iş birliği yapılan kurumların logoları; yönetim panelinden açılır */
@@ -300,14 +306,42 @@ const tikla = async e => {
   else if (i === 'bilgi') { if (VS.bilgiAc) VS.bilgiAc(b.dataset.s); }
   else if (i === 'foto') { if (VS.fotoOrtam) VS.fotoOrtam.ac({hedef: 'yeni'}); }
   else if (i === 'suz') { suz[b.dataset.f] = b.dataset.v; galeriYenile(); const ilk = $('#ana-galeri [data-ana="suz"][data-f="' + b.dataset.f + '"][aria-pressed="true"]'); if (ilk) ilk.focus(); }
-  else if (i === 'bos') {
-    if (!await VS.onay('Boş ortamla yeni olay açılsın mı?', 'Üzerinde çalıştığınız olayın yerine boş bir olay açılacaktır. Önceki olayı korumak için önce Dosya menüsünden kaydediniz.', 'Yeni olay')) return;
-    VS.vakaKur(VS.bosVaka('bos'));
-    VS.st.sol = 'sablon'; VS.st.sag = 'vaka';
-    VS.modSec('tasarla');
-    if (VS.darSekme && matchMedia('(max-width: 900px)').matches) VS.darSekme('nesne');
-  } else if (i === 'ornek') ornekAyrinti(b.dataset.ad);
+  else if (i === 'bos') VS.bosOlayAc();
+  else if (i === 'ornek') ornekAyrinti(b.dataset.ad);
 };
 kap.addEventListener('click', tikla);
 sahneKap.addEventListener('click', tikla);
+
+/* ---------- Boş olaydan başlama ----------
+   Dil modeli kullanılmaz: ad, tür ve başlangıç ortamı seçilir; olay Tasarla bölümünde hazırlık adımlarıyla açılır */
+VS.bosOlayAc = async () => {
+  const S = {tur: 'ders', ortam: 'bos'}, g = document.createElement('div');
+  g.className = 'bo';
+  const tur = () => `<div class="olay-tur" role="radiogroup" aria-label="Olay türü">${Object.entries(VS.OLAY_TURU).map(([k, x]) => `<button type="button" role="radio" aria-checked="${S.tur === k}" data-bo="tur" data-t="${k}">${esc(x.ad)}</button>`).join('')}</div><p class="not" style="margin:6px 0 0">${esc(VS.OLAY_TURU[S.tur].aciklama)}</p>`;
+  const sirali = ['bos'].concat(VS.ORTAM_SIRA.filter(k => k !== 'bos'));
+  g.innerHTML = `<p class="not" style="margin:0 0 14px">Bu yolda yapay zekâ kullanılmaz. Seçimleriniz sonradan Tasarla bölümünden değiştirilebilir.</p>
+    ${calismaVar() ? `<p class="uyari">${esc(VS.t('Yeni olay, üzerinde çalıştığınız "{ad}" olayının yerine açılır. Önceki olayı korumak için önce Dosya menüsünden kaydediniz.', {ad: VS.st.vaka.meta.ad}))}</p>` : ''}
+    <label class="alan"><span>Olay adı</span><input type="text" id="bo-ad" placeholder="Öğrenci işlerinde ilk gün" autocomplete="off"></label>
+    <div class="alan"><span>Olay türü</span><div id="bo-tur">${tur()}</div></div>
+    <div class="alan" style="margin-bottom:0"><span>Başlangıç ortamı</span><div class="bo-ortam" role="radiogroup" aria-label="Başlangıç ortamı">${sirali.map(k => `<button type="button" role="radio" aria-checked="${k === 'bos'}" data-bo="ortam" data-o="${k}"><canvas aria-hidden="true"></canvas><span>${esc(k === 'bos' ? VS.t('Boş oda') : VS.t(VS.SABLONLAR[k].ad))}</span></button>`).join('')}</div></div>`;
+  g.addEventListener('click', e => {
+    const b = e.target.closest('[data-bo]');
+    if (!b) return;
+    if (b.dataset.bo === 'tur') { S.tur = b.dataset.t; g.querySelector('#bo-tur').innerHTML = tur(); const o = g.querySelector(`[data-t="${S.tur}"]`); if (o) o.focus(); }
+    else { S.ortam = b.dataset.o; for (const x of g.querySelectorAll('[data-bo=ortam]')) x.setAttribute('aria-checked', String(x === b)); }
+  });
+  const p = VS.modal({baslik: VS.t('Boş olaydan başla'), govde: g, genis: true, dugmeler: [{ad: VS.t('Vazgeç')}, {ad: VS.t('Olayı oluştur'), tur: 'ana'}]});
+  requestAnimationFrame(() => { for (const b of g.querySelectorAll('[data-bo=ortam]')) { const c = b.querySelector('canvas'); try { VS.planResmi({oda: VS.SABLONLAR[b.dataset.o].kur().oda, nesneler: VS.SABLONLAR[b.dataset.o].kur().nesneler, karakterler: [], baslangic: null, meta: {}}, c, 112, 76, 5); } catch (x) { /* önizleme çizilemezse yalnızca ad görünür */ } } const ad = g.querySelector('#bo-ad'); if (ad && !VS.ekran.telefon()) ad.focus(); });
+  if (await p !== 1) return;
+  const V = VS.bosVaka(S.ortam), ad = g.querySelector('#bo-ad').value.trim();
+  if (ad) V.meta.ad = ad;
+  Object.assign(V.meta, {tur: S.tur, altTur: '', konum: null, degerlendirme: null, erisim: null, gizlilik: null});
+  VS.olayTuruDuzelt(V.meta);
+  if (V.meta.konum === 'kendisi') V.meta.ogrenciRolu = 'Öğrenci';
+  VS.vakaKur(V, false);
+  VS.st.sol = S.ortam === 'bos' ? 'sablon' : 'nesne'; VS.st.sag = 'vaka'; VS.ozellik.yer.kok = '';
+  VS.modSec('tasarla');
+  if (VS.darSekme && VS.ekran.tek()) VS.darSekme('ayar');
+  VS.tost(VS.t('Olay oluşturuldu. Olay sekmesindeki hazırlık adımları yapılacakları sırayla gösterir.'), 5200);
+};
 }

@@ -44,6 +44,8 @@ VS.modal = ({baslik, govde, dugmeler = [{ad: VS.t ? VS.t('Tamam') : 'Tamam', tur
     k.appendChild(b);
   });
   $('#modal').hidden = false;
+  /* Yeni pencere önceki pencerenin kaydırıldığı yerden değil, baştan açılır */
+  $('#modal').scrollTop = 0; g.scrollTop = 0;
   const son = k.lastElementChild;
   if (son) setTimeout(() => son.focus({preventScroll: true}), 30);
 });

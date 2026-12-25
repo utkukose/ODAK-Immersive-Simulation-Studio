@@ -23,7 +23,8 @@ if (dugme && menu) {
   const ac = () => {
     grup = VS.DILLER[VS.arayuzDili()].grup;
     liste();
-    const r = dugme.getBoundingClientRect();
+    /* Dar ekranda dil düğmesi Dosya menüsündedir; menü o düğmenin altında açılır */
+    const r = (dugme.offsetParent ? dugme : $('#b-dosya')).getBoundingClientRect();
     menu.style.top = (r.bottom + 6) + 'px';
     menu.style.right = Math.max(8, innerWidth - r.right) + 'px';
     menu.hidden = false; dugme.setAttribute('aria-expanded', 'true');
@@ -53,6 +54,10 @@ VS.arayuzDiliDegistir = d => {
   if (!VS.DILLER[d]) return;
   VS.arayuzDiliSec(d);
   const mod = VS.st.mod;
+  /* Kullanıcının açmadığı ilk örnek, seçilen dildeki örnekle değişir */
+  if (['ana', 'hazirla', 'panel'].includes(mod) && VS.ilkOrnek && VS.st.vaka && !VS.st.acildi && !VS.st.calisma && !VS.st.ogrenci && !VS.st.studyo && !VS.st.misafirOrnek && !(VS.hazirla && VS.hazirla.calisma && VS.hazirla.calisma())) {
+    VS.vakaKur(VS.ilkOrnek(), false); VS.st.acildi = false;
+  }
   VS.dilAyarla(mod === 'oyna' || mod === 'rapor' || VS.st.ogrenci ? VS.olayDili(VS.st.vaka) : d);
   if (VS.ana && VS.ana.dilSifirla) VS.ana.dilSifirla();
   if (mod === 'ana' && VS.ana) VS.ana.ciz();

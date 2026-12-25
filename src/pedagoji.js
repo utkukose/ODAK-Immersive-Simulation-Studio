@@ -749,15 +749,14 @@ async function sihirbaz() {
 
 /* ---------- Olay sekmesindeki bölüm ---------- */
 const KOSUL_AD = {davranis: 'İletişim davranışı', ifade: 'Öğrencinin ifadesi', hedef: 'Beceri hedefi'};
-function panelHtml(v, A, dugme, acik) {
-  const y = v.meta.yaklasim;
-  const giris = '<div class="baslik">Pedagojik yaklaşım</div>';
-  if (!y) return `${giris}<p class="not" style="margin-top:-2px">Kaynaklarla desteklenen bir öğretim yaklaşımı (SPIKES, SBAR, kök neden analizi, bilişsel çıraklık gibi) seçerek olayın akışını, karakterlerini ve nesnelerini bu yaklaşıma göre düzenleyebilirsiniz.</p>
-    <div class="dugme-sira" style="justify-content:flex-start">${dugme('yk-sihirbaz', 'Yaklaşım seç', 'ana')}</div>`;
+function panelBolum(v, A, dugme, diger) {
+  const y = v.meta.yaklasim, B = {k: 'yaklasim', ad: 'Pedagojik yaklaşım'};
+  if (!y) return Object.assign(B, {ozet: VS.t('Seçilmedi'), ic: () => `<p class="not">Kaynaklarla desteklenen bir öğretim yaklaşımı (SPIKES, SBAR, kök neden analizi, bilişsel çıraklık gibi) seçerek olayın akışını, karakterlerini ve nesnelerini bu yaklaşıma göre düzenleyebilirsiniz.</p>
+    <div class="dugme-sira" style="justify-content:flex-start">${dugme('yk-sihirbaz', 'Yaklaşım seç', 'ana')}</div>`});
   const Y_ = Y[y.id] || null, muh = muhataplar(v);
   const tipler = Object.entries(KOSUL_AD).filter(([k]) => k !== 'hedef' || (y.adimlar || []).some(a => a.kosul && a.kosul.tur === 'hedef')).concat(Object.entries(VS.GOREV_KOSUL || {}));
   const kodlar = (VS.KOD_SIRA || []).map(k => [k, (VS.ETKI[k] || {}).ad || k]);
-  const adimlar = (y.adimlar || []).map((a, i) => {
+  const adimIc = (a, i) => {
     const k = a.kosul || {}, yol = `meta.yaklasim.adimlar.${i}`;
     let ref = '';
     if (k.tur === 'davranis') ref = A.sec('Davranış', `${yol}.kosul.ref`, k.ref, kodlar) + A.sayi('En az', `${yol}.kosul.en`, k.en || 1, 1, 30);
@@ -766,18 +765,20 @@ function panelHtml(v, A, dugme, acik) {
     else { const se = VS.gorevSecenek ? VS.gorevSecenek(v, k.tur) : []; ref = A.sec('Hedef', `${yol}.kosul.ref`, k.ref, se.length ? se : [['', 'Uygun öğe yok']]); }
     const kisi = k.tur === 'davranis' || k.tur === 'ifade' ? A.sec('Konuşulan kişi', `${yol}.kosul.karakter`, k.karakter || '', [['', 'Herhangi biri']].concat(muh.map(c => [c.id, c.ad])))
       + A.kutu('Kaçınılması gereken davranış (görülmezse sağlanmış sayılır)', `${yol}.kosul.olumsuz`, !!k.olumsuz, true) : '';
-    return `<div class="kart yk-adim">${A.metin(VS.t('{n}. adım', {n: i + 1}), `${yol}.ad`, a.ad)}${A.sec('İzlenen', `${yol}.kosul.tur`, k.tur, tipler, 'data-yeniden')}
-      <div class="iki">${ref}</div>${kisi}${dugme('yk-adim-sil', 'Adımı sil', 'tehlike', `data-i="${i}"`)}</div>`;
-  }).join('');
-  const kaynak = Y_ ? `<details class="kart" data-ac="yk-kaynak"${acik && acik.has('yk-kaynak') ? ' open' : ''}><summary>Yaklaşım ve kaynakları</summary><p class="not">${esc(Y_.aciklama)}</p>${kaynakListe(Y_)}</details>` : '';
-  return `${giris}<div class="yk-ozet"><b>${esc(y.ad)}</b><span>${esc(Y_ ? Y_.kisa : '')}</span></div>${kaynak}
+    return `${A.metin(VS.t('{n}. adım', {n: i + 1}), `${yol}.ad`, a.ad)}${A.sec('İzlenen', `${yol}.kosul.tur`, k.tur, tipler, 'data-yeniden')}
+      <div class="iki">${ref}</div>${kisi}${dugme('yk-adim-sil', 'Adımı sil', 'tehlike', `data-i="${i}"`)}`;
+  };
+  return Object.assign(B, {ozet: y.ad + ', ' + VS.t('{n} adım', {n: (y.adimlar || []).length}), bos: 'Adım tanımlanmamış.',
+    once: () => `<div class="yk-ozet"><b>${esc(y.ad)}</b><span>${esc(Y_ ? Y_.kisa : '')}</span></div>
     ${A.kutu('Adımlar oyunda öğrenciye gösterilsin', 'meta.yaklasim.goster', !!y.goster)}${A.kutu('Adımların sırası raporda değerlendirilsin', 'meta.yaklasim.sirali', !!y.sirali)}
     <p class="not" style="margin-top:-2px">Adımlar puanı etkilemez ve raporda ayrı bir bölümde gösterilir. Değerlendirme biçimi görev listesi olan olaylarda oyunda görev listesi görünür; yaklaşım adımları yalnızca raporda yer alır.</p>
-    <details class="kart" data-ac="yk-adimlar"${acik && acik.has('yk-adimlar') ? ' open' : ''}><summary>Adımlar (${(y.adimlar || []).length})</summary>
-      <p class="not">İletişim davranışları motorun kodladığı davranışlardır. İfadeler virgülle ayrılır; bir ifadedeki bütün sözcükler öğrencinin aynı cümlesinde geçerse adım sağlanır.</p>${adimlar}
-      <div class="dugme-sira" style="justify-content:flex-start">${dugme('yk-adim-ekle', 'Adım ekle')}</div></details>
+    <div class="baslik">Adımlar (${(y.adimlar || []).length})</div>`,
+    ogeler: () => (y.adimlar || []).map((a, i) => ({k: a.id || 'a' + i, ad: a.ad, baslikYol: `meta.yaklasim.adimlar.${i}.ad`, ozet: VS.t((tipler.find(x => x[0] === (a.kosul || {}).tur) || [, ''])[1] || ''), ic: () => adimIc(a, i)})),
+    son: () => `<p class="not">İletişim davranışları motorun kodladığı davranışlardır. İfadeler virgülle ayrılır; bir ifadedeki bütün sözcükler öğrencinin aynı cümlesinde geçerse adım sağlanır.</p>
+      <div class="dugme-sira" style="justify-content:flex-start">${dugme('yk-adim-ekle', 'Adım ekle')}</div>
     <label class="alan"><span>Çözümleme soruları (her satıra bir soru)</span><textarea data-yk-sorular rows="3">${esc((y.sorular || []).join('\n'))}</textarea></label>
-    <div class="dugme-sira" style="justify-content:flex-start">${dugme('yk-sihirbaz', 'Yaklaşımı değiştir')}${dugme('yk-kaldir', 'Yaklaşımı kaldır', 'tehlike')}</div>`;
+    ${Y_ ? diger('yk-kaynak', `<p class="not">${esc(Y_.aciklama)}</p>${kaynakListe(Y_)}`, 'Yaklaşım ve kaynakları') : ''}
+    <div class="dugme-sira" style="justify-content:flex-start">${dugme('yk-sihirbaz', 'Yaklaşımı değiştir')}${dugme('yk-kaldir', 'Yaklaşımı kaldır', 'tehlike')}</div>`});
 }
 /* Adımın izlenen türü değişince hedefi yeni türe göre ayarlanır */
 function adimTurDegisti(v, i) {
@@ -814,7 +815,7 @@ function rehberListe(numara) {
     kaynak: Y[id].kaynak.map(k => numara(KAYNAK[k]))}));
 }
 
-VS.pedagoji = {plan, uygula, kaldir, sihirbaz, panelHtml, adimTurDegisti, rehberListe, KAYNAK, SIRA, Y,
+VS.pedagoji = {plan, uygula, kaldir, sihirbaz, panelBolum, adimTurDegisti, rehberListe, KAYNAK, SIRA, Y,
   uygun: v => !!(v && v.meta && UYGUN_TUR.includes(v.meta.tur)),
   secenekler: () => SIRA.map(id => [id, Y[id].ad.tr, alanAd(Y[id].alan)]),
   /* Dil modeline verilecek açıklamalar: taslak ve etkileşim aşamaları */

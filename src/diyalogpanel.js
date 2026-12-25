@@ -2,7 +2,8 @@
    Tasarla bölümünün özellikler panelinde ve Hazırla bölümünün açık olay görünümünde aynı düzenleyiciler kullanılır. */
 {
 const VS = globalThis.VS, $ = VS.$, esc = VS.esc;
-const PA = VS.panelArac, {A, bolum, dugme, acikBolum, icTd} = PA;
+const PA = VS.panelArac, {A, dugme, icTd, diger} = PA;
+const kisalt = VS.ozellik.kisalt;
 const v = () => VS.st.vaka;
 const t = (m, p) => VS.t(m, p);
 const sayimi = x => x !== null && x !== undefined && x !== '' && Number.isFinite(Number(x));
@@ -12,52 +13,49 @@ const kisaKaynak = k => { const m = /^([^,(]+)[^(]*\((\d{4})/.exec((VS.KAYNAKLAR
 /* ---------- Karakter göstergeleri ---------- */
 const cip = g => `<span class="gs-cip" translate="no">${esc(g.ad)} <b>${g.bas}</b>${sayimi(g.hedef) ? `<i>${esc(hedefYaz(g))}</i>` : ''}</span>`;
 function gostergeCipleri(c) { return (c.gostergeler || []).map(cip).join(''); }
-function gostergeKarti(c, g, i) {
-  const y = `k:${c.id}.gostergeler.${i}`, ac = 'gs-' + c.id + '-' + g.id, V = v();
+function gostergeIc(c, g, i) {
+  const y = `k:${c.id}.gostergeler.${i}`, V = v();
   const etkiler = (g.etkiler || []).map((e, j) => {
     const se = PA.olcekOgeleri(V, e.tur);
     return `<div class="olcek-etki">${A.sec('Tür', `${y}.etkiler.${j}.tur`, e.tur, PA.OLCEK_TUR_AD, 'data-yeniden')}${A.sec('Öğe', `${y}.etkiler.${j}.ref`, e.ref, se.length ? se : [['', 'Uygun öğe yok']])}${A.sayi('Değer', `${y}.etkiler.${j}.deger`, e.deger, -60, 60)}
       <button type="button" class="d kucuk tehlike" data-islem="gs-etki-sil" data-k="${esc(c.id)}" data-i="${i}" data-j="${j}" aria-label="${esc(t('Etkiyi sil'))}" title="${esc(t('Etkiyi sil'))}">×</button></div>`;
   }).join('');
   const kay = (g.kaynak || []).map(k => (VS.KAYNAKLAR || {})[k]).filter(Boolean);
-  return `<details class="kart olcek-kart" data-ac="${esc(ac)}"${acikBolum.has(ac) ? ' open' : ''}><summary><span translate="no">${esc(g.ad || t('Adsız gösterge'))}</span> <small class="gs-ozet">${g.bas}${sayimi(g.hedef) ? ' → ' + esc(hedefYaz(g)) : ''}</small></summary>
-    ${A.metin('Gösterge adı', y + '.ad', g.ad)}${A.uzun('Açıklama', y + '.aciklama', g.aciklama || '', 2)}
+  return `${A.metin('Gösterge adı', y + '.ad', g.ad)}${A.uzun('Açıklama', y + '.aciklama', g.aciklama || '', 2)}
     ${A.kaydir('Başlangıç değeri', y + '.bas', g.bas, 0, 100, 1)}
     ${A.sec('İyi yön', y + '.iyi', g.iyi, [['dusuk', 'Azalması iyidir'], ['yuksek', 'Artması iyidir']], 'data-yeniden')}
     <label class="secim"><input type="checkbox" data-islem="gs-hedef" data-k="${esc(c.id)}" data-i="${i}"${sayimi(g.hedef) ? ' checked' : ''}> Hedef koy ve değerlendirmeye kat</label>
     ${sayimi(g.hedef) ? A.kaydir(g.iyi === 'dusuk' ? 'Hedef: En çok' : 'Hedef: En az', y + '.hedef', g.hedef, 0, 100, 1) : ''}
     ${A.kutu('Görüşme sırasında öğrenciye göster', y + '.goster', g.goster !== false)}
-    ${A.kutu('İyileşmesi gizli bilgilerin açılmasını kolaylaştırsın', y + '.acilma', !!g.acilma)}
-    ${A.sayi('Dakikadaki değişim', y + '.dakika', g.dakika || 0, -20, 20, 0.5)}
-    <div class="baslik">Etkiler (${(g.etkiler || []).length})</div>
-    <p class="not">Davranış kodları yalnızca bu karakterle konuşulurken etki eder. Göstergeyi iyi yöne götüren davranışın etkisi tekrarlandıkça azalır; gizli bilgi, konu, eylem ve ipucu etkisi bir kez uygulanır.</p>
+    ${diger('dg-gs-etki', `<p class="not">Davranış kodları yalnızca bu karakterle konuşulurken etki eder. Göstergeyi iyi yöne götüren davranışın etkisi tekrarlandıkça azalır; gizli bilgi, konu, eylem ve ipucu etkisi bir kez uygulanır.</p>
     ${etkiler}<div class="dugme-sira" style="justify-content:flex-start">${dugme('gs-etki-ekle', 'Etki ekle', '', `data-k="${esc(c.id)}" data-i="${i}"`)}</div>
-    <div class="baslik">Görülen davranış</div>
-    ${A.metin('Değer bir üst düzeye çıkınca', y + '.beden.artis', (g.beden || {}).artis || '')}${A.metin('Değer bir alt düzeye inince', y + '.beden.azalis', (g.beden || {}).azalis || '')}
-    ${A.metin('Olumsuz düzeyde karakterin adı altında görünen durum', y + '.etiket', g.etiket || '')}
-    <div class="baslik">Değerlendirme ölçütleri</div><p class="not">Göstergenin hangi yetkinliği görünür kıldığını belirtir; raporda ölçüt sonuçları bu eşlemeyle hesaplanır.</p>
+    ${A.sayi('Dakikadaki değişim', y + '.dakika', g.dakika || 0, -20, 20, 0.5)}${A.kutu('İyileşmesi gizli bilgilerin açılmasını kolaylaştırsın', y + '.acilma', !!g.acilma)}`, `Etkiler (${(g.etkiler || []).length})`)}
+    ${diger('dg-gs-beden', `${A.metin('Değer bir üst düzeye çıkınca', y + '.beden.artis', (g.beden || {}).artis || '')}${A.metin('Değer bir alt düzeye inince', y + '.beden.azalis', (g.beden || {}).azalis || '')}
+    ${A.metin('Olumsuz düzeyde karakterin adı altında görünen durum', y + '.etiket', g.etiket || '')}`, 'Görülen davranış')}
+    ${diger('dg-gs-olcut', `<p class="not">Göstergenin hangi yetkinliği görünür kıldığını belirtir; raporda ölçüt sonuçları bu eşlemeyle hesaplanır.</p>
     <div class="gs-olcut">${Object.entries(VS.OLCUT).map(([k, ad]) => `<label class="secim"><input type="checkbox" data-islem="gs-olcut" data-k="${esc(c.id)}" data-i="${i}" data-o="${k}"${(g.olcut || []).includes(k) ? ' checked' : ''}> ${esc(t(ad))}</label>`).join('')}</div>
-    ${kay.length ? `<div class="baslik">Kaynaklar</div><ol class="yk-kaynakca">${kay.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : '<p class="not">Bu göstergeye kaynak eklenmemiştir.</p>'}
-    <div class="dugme-sira" style="justify-content:flex-start">${dugme('gs-sil', 'Göstergeyi sil', 'tehlike', `data-k="${esc(c.id)}" data-i="${i}"`)}</div></details>`;
+    ${kay.length ? `<div class="baslik">Kaynaklar</div><ol class="yk-kaynakca">${kay.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : '<p class="not">Bu göstergeye kaynak eklenmemiştir.</p>'}`, 'Değerlendirme ölçütleri ve kaynaklar')}
+    <div class="dugme-sira" style="justify-content:flex-start">${dugme('gs-sil', 'Göstergeyi sil', 'tehlike', `data-k="${esc(c.id)}" data-i="${i}"`)}</div>`;
 }
 function gostergeBolumu(c) {
-  if (!VS.gostergeli(c)) return '';
+  if (!VS.gostergeli(c)) return null;
   c.gostergeler = VS.gostergeDuzelt(c.gostergeler);
   for (const g of c.gostergeler) g.etkiler = g.etkiler.map(e => Array.isArray(e) ? {tur: e[0], ref: e[1], deger: Number(e[2]) || 0} : e);
   const l = c.gostergeler;
-  return bolum('gostergeler', `Karakter göstergeleri (${l.length})`, `<p class="not">Güven ve gerginliğin yanında bu karaktere özgü durumlardır: kaygı, ağrı, umut, öz yeterlik ya da risk farkındalığı gibi. Öğrencinin tutumuyla değişir, görüşme panelinde ve raporda görünür; akışta tetik, koşul ve etki olarak kullanılabilir.</p>
-    ${l.map((g, i) => gostergeKarti(c, g, i)).join('')}
-    <div class="dugme-sira" style="justify-content:flex-start">${dugme('gs-kitaplik', 'Kitaplıktan seç', 'ana', `data-k="${esc(c.id)}"`)}${dugme('gs-ozel', 'Yeni gösterge tanımla', '', `data-k="${esc(c.id)}"`)}</div>`);
+  return {k: 'gostergeler', ad: 'Karakter göstergeleri', ozet: l.length ? VS.ozellik.say(l, g => g.ad + ' ' + g.bas, 4) : t('Yalnızca güven ve gerginlik'), bos: 'Bu karakterde yalnızca güven ve gerginlik izlenir.',
+    once: () => `<p class="not">Güven ve gerginliğin yanında bu karaktere özgü durumlardır: kaygı, ağrı, umut, öz yeterlik ya da risk farkındalığı gibi. Öğrencinin tutumuyla değişir, görüşme panelinde ve raporda görünür; akışta tetik, koşul ve etki olarak kullanılabilir.</p>`,
+    ogeler: () => l.map((g, i) => ({k: g.id || 'g' + i, ad: g.ad, baslikYol: `k:${c.id}.gostergeler.${i}.ad`, ozet: t('Başlangıç {n}', {n: g.bas}) + (sayimi(g.hedef) ? ', ' + t('hedef {h}', {h: hedefYaz(g)}) : ''), ic: () => gostergeIc(c, g, i)})),
+    son: () => `<div class="dugme-sira" style="justify-content:flex-start">${dugme('gs-kitaplik', 'Kitaplıktan seç', 'ana', `data-k="${esc(c.id)}"`)}${dugme('gs-ozel', 'Yeni gösterge tanımla', '', `data-k="${esc(c.id)}"`)}</div>`};
 }
 /* Olay sekmesindeki özet: hangi karakterde hangi göstergeler var */
 function olayOzeti() {
   const kar = v().karakterler.filter(c => VS.gostergeli(c));
-  if (!kar.length) return '';
+  if (!kar.length) return null;
   const m = v().meta, sec = m.olcutler || [];
-  return `<div class="baslik">Değerlendirme ölçütleri</div><p class="not" style="margin-top:-2px">Olayda öğrencinin hangi yetkinliklerinin izleneceğini belirler. Gösterge önerileri bu ölçütlere göre sıralanır, raporda ölçüt sonuçları gösterilir.</p>
+  return {k: 'olcut', ad: 'Ölçütler ve karakter göstergeleri', ozet: sec.length ? sec.map(k => t(VS.OLCUT[k])).join(', ') : t('Ölçüt seçilmedi'), ic: () => `<div class="baslik">Değerlendirme ölçütleri</div><p class="not" style="margin-top:-2px">Olayda öğrencinin hangi yetkinliklerinin izleneceğini belirler. Gösterge önerileri bu ölçütlere göre sıralanır, raporda ölçüt sonuçları gösterilir.</p>
     <div class="gs-olcut">${Object.entries(VS.OLCUT).map(([k, ad]) => `<label class="secim"><input type="checkbox" data-islem="olay-olcut" data-o="${k}"${sec.includes(k) ? ' checked' : ''}> ${esc(t(ad))}</label>`).join('')}</div>
     <div class="baslik">Karakter göstergeleri</div><p class="not" style="margin-top:-2px">Her karaktere, olayın öğrenme-öğretme yaklaşımına ve değerlendirme ölçütlerine uygun farklı göstergeler eklenebilir. Hedef konan göstergeler puana katılır.</p>
-    ${kar.map(c => `<div class="gs-kisi"><div><b translate="no">${esc(c.ad)}</b><div class="gs-cipler">${gostergeCipleri(c) || `<small>${esc(t('Yalnızca güven ve gerginlik'))}</small>`}</div></div>${dugme('gs-kitaplik', 'Seç', '', `data-k="${esc(c.id)}"`)}</div>`).join('')}`;
+    ${kar.map(c => `<div class="gs-kisi"><div><b translate="no">${esc(c.ad)}</b><div class="gs-cipler">${gostergeCipleri(c) || `<small>${esc(t('Yalnızca güven ve gerginlik'))}</small>`}</div></div>${dugme('gs-kitaplik', 'Seç', '', `data-k="${esc(c.id)}"`)}</div>`).join('')}`};
 }
 
 /* ---------- Gösterge kitaplığı ----------
@@ -114,7 +112,6 @@ function kitaplik(kid) {
     VS.kayitNoktasi();
     const dil = VS.olayDili(V);
     c.gostergeler = (c.gostergeler || []).concat([...D.sec].map(([k, s]) => VS.gostergeKur(k, dil, {bas: s.bas, hedef: s.hedef})));
-    acikBolum.add('gostergeler');
     VS.degisti('hepsi');
     VS.tost(t(D.sec.size > 1 ? '{ad} karakterine {n} gösterge eklendi.' : '{ad} karakterine gösterge eklendi.', {ad: c.ad, n: D.sec.size}), 3200);
   });
@@ -123,8 +120,9 @@ function yeniOzel(c) {
   VS.kayitNoktasi();
   const g = VS.gostergeBos(); g.ad = icTd('Yeni gösterge');
   c.gostergeler = (c.gostergeler || []).concat([g]);
-  acikBolum.add('gostergeler'); acikBolum.add('gs-' + c.id + '-' + g.id);
+  PA.acikBolum.add('oge:gostergeler:' + g.id);
   VS.degisti('hepsi');
+  if (VS.st.mod === 'tasarla') VS.ozellik.ac('k:' + c.id, 'gostergeler', g.id);
 }
 
 /* ---------- Karaktere özgü tepkiler ----------
@@ -143,13 +141,12 @@ function tepkiSira(kt) {
   return l;
 }
 function tepkiBolumu(c) {
-  if (VS.etmenTuru(c) !== 'muhatap') return '';
   const kt = c.tepkiler || {}, gr = tepkiSira(kt), n = gr.reduce((a, [, g]) => a + g.length, 0);
   const kalan = TG().map(([, ad, turler]) => [ad, turler.filter(a => kt[a] === undefined && kt[taban(a)] === undefined)]).filter(([, l]) => l.length);
   const kosul = (c.bilgiler || []).length ? `<p class="not">Satırın başına bir gizli bilginin kodu yazılırsa satır yalnızca o bilgi anlatıldıktan sonra, eksi işaretli kod yazılırsa anlatılmadan önce söylenir.</p><p class="not"><span>Kodlar:</span> ${(c.bilgiler || []).map(b => `<span class="gs-kod">[${esc(b.id)}]</span> ${esc(b.baslik)}`).join('; ')}</p>` : '';
-  return bolum('tepkiler', `Tepkiler (${n})`, `<p class="not">Karakterin empati, onaylama, yargı ya da erken öğüt gibi davranışlara verdiği kendine özgü sözlerdir. Her satır ayrı bir söyleyiştir; yazılmayan türlerde genel yanıtlar kullanılır.</p>${kosul}
+  return {k: 'tepkiler', ad: 'Tepkiler', ozet: n ? t('{n} tepki yazıldı', {n}) : t('Genel yanıtlar kullanılır'), ic: () => `<p class="not">Karakterin empati, onaylama, yargı ya da erken öğüt gibi davranışlara verdiği kendine özgü sözlerdir. Her satır ayrı bir söyleyiştir; yazılmayan türlerde genel yanıtlar kullanılır.</p>${kosul}
     ${gr.filter(([, g]) => g.length).map(([ad, g]) => `<div class="baslik">${esc(t(ad))}</div>${g.map(a => `<div class="tp-satir">${A.uzun(tepkiEtiket(a), `k:${c.id}.tepkiler.${a}`, metinOf(kt[a]), Math.min(6, Math.max(2, metinOf(kt[a]).split('\n').length)))}<button type="button" class="d kucuk tehlike" data-islem="tepki-sil" data-k="${esc(c.id)}" data-a="${a}" aria-label="${esc(t('Tepkiyi sil'))}" title="${esc(t('Tepkiyi sil'))}">×</button></div>`).join('')}`).join('')}
-    ${kalan.length ? `<div class="tp-ekle"><label class="alan"><span>Yazılmamış tepki türü</span><select data-tepki-sec="${esc(c.id)}">${kalan.map(([ad, l]) => `<optgroup label="${esc(t(ad))}">${l.map(a => `<option value="${a}">${esc(t(TA()[a] || a))}</option>`).join('')}</optgroup>`).join('')}</select></label>${dugme('tepki-ekle', 'Tepki ekle', '', `data-k="${esc(c.id)}"`)}</div>` : ''}`);
+    ${kalan.length ? `<div class="tp-ekle"><label class="alan"><span>Yazılmamış tepki türü</span><select data-tepki-sec="${esc(c.id)}">${kalan.map(([ad, l]) => `<optgroup label="${esc(t(ad))}">${l.map(a => `<option value="${a}">${esc(t(TA()[a] || a))}</option>`).join('')}</optgroup>`).join('')}</select></label>${dugme('tepki-ekle', 'Tepki ekle', '', `data-k="${esc(c.id)}"`)}</div>` : ''}`};
 }
 
 /* ---------- Hazır cümleler ----------
@@ -158,24 +155,25 @@ const CUMLE_TUR = [['selam', 'Selamlaşma'], ['gizlilik', 'Gizlilik ve güvence'
   ['ozet', 'Özetleme'], ['plan', 'Plan ve öneri'], ['aciklama', 'Açıklama'], ['kapanis', 'Kapanış']];
 const cumleTur = s => (s.bilgi ? 'bilgi' : s.konu ? 'konu' : s.tur || 'acik');
 function cumleBolumu(c) {
-  if (VS.etmenTuru(c) !== 'muhatap') return '';
   const l = c.cumleler || [], y = `k:${c.id}.cumleler`;
   const ipucu = (v().nesneler || []).filter(n => n.ipucu && n.ipucu.acik);
-  const satir = (s, i) => {
-    const tur = cumleTur(s), refs = tur === 'konu' ? (c.konular || []).map(k => [k.id, k.ad]) : tur === 'bilgi' ? (c.bilgiler || []).map(b => [b.id, b.baslik]) : [], ac = 'cm-' + c.id + '-' + i;
+  const ic = (s, i) => {
+    const tur = cumleTur(s), refs = tur === 'konu' ? (c.konular || []).map(k => [k.id, k.ad]) : tur === 'bilgi' ? (c.bilgiler || []).map(b => [b.id, b.baslik]) : [];
     const sonra = [].concat(s.sonra || [])[0] || '';
-    return `<div class="kart cm-kart">${A.uzun('Öğrencinin cümlesi', `${y}.${i}.metin`, s.metin, 2)}
+    return `${A.uzun('Öğrencinin cümlesi', `${y}.${i}.metin`, s.metin, 2)}
       <div class="iki"><label class="alan"><span>Amacı</span><select data-cumle="tur" data-k="${esc(c.id)}" data-i="${i}">${CUMLE_TUR.map(([k, a]) => `<option value="${k}"${k === tur ? ' selected' : ''}>${esc(t(a))}</option>`).join('')}</select></label>
       ${refs.length ? `<label class="alan"><span>${tur === 'konu' ? 'Konu' : 'Gizli bilgi'}</span><select data-cumle="ref" data-k="${esc(c.id)}" data-i="${i}">${refs.map(([k, a]) => `<option value="${esc(k)}"${k === (s.bilgi || s.konu) ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select></label>` : '<span></span>'}</div>
-      <details data-ac="${esc(ac)}"${acikBolum.has(ac) ? ' open' : ''}><summary class="cm-ayrinti">Ayrıntılar</summary>
-      <div class="iki"><label class="alan"><span>Şu bilgi açıldıktan sonra görünsün</span><select data-cumle="sonra" data-k="${esc(c.id)}" data-i="${i}"><option value="">${esc(t('Koşul yok'))}</option>${(c.bilgiler || []).map(b => `<option value="${esc(b.id)}"${b.id === sonra ? ' selected' : ''}>${esc(b.baslik)}</option>`).join('')}</select></label>
-      <label class="alan"><span>Şu ipucu bulununca görünsün</span><select data-cumle="ipucu" data-k="${esc(c.id)}" data-i="${i}"><option value="">${esc(t('Koşul yok'))}</option>${ipucu.map(n => `<option value="${esc(n.id)}"${n.id === s.ipucu ? ' selected' : ''}>${esc(n.ipucu.baslik || VS.akis.nesneAd(n))}</option>`).join('')}</select></label></div>
       ${A.uzun('Karakterin bu cümleye özel yanıtı (isteğe bağlı)', `${y}.${i}.yanit`, metinOf(s.yanit), 2)}
-      ${A.kutu('Kaçınılması gereken bir cümle (öğrenciye yanlış seçenek olarak sunulur)', `${y}.${i}.olumsuz`, !!s.olumsuz)}</details>
-      ${dugme('cumle-sil', 'Cümleyi sil', 'tehlike', `data-k="${esc(c.id)}" data-i="${i}"`)}</div>`;
+      ${diger('dg-cumle', `<div class="iki"><label class="alan"><span>Şu bilgi açıldıktan sonra görünsün</span><select data-cumle="sonra" data-k="${esc(c.id)}" data-i="${i}"><option value="">${esc(t('Koşul yok'))}</option>${(c.bilgiler || []).map(b => `<option value="${esc(b.id)}"${b.id === sonra ? ' selected' : ''}>${esc(b.baslik)}</option>`).join('')}</select></label>
+      <label class="alan"><span>Şu ipucu bulununca görünsün</span><select data-cumle="ipucu" data-k="${esc(c.id)}" data-i="${i}"><option value="">${esc(t('Koşul yok'))}</option>${ipucu.map(n => `<option value="${esc(n.id)}"${n.id === s.ipucu ? ' selected' : ''}>${esc(n.ipucu.baslik || VS.akis.nesneAd(n))}</option>`).join('')}</select></label></div>
+      ${A.kutu('Kaçınılması gereken bir cümle (öğrenciye yanlış seçenek olarak sunulur)', `${y}.${i}.olumsuz`, !!s.olumsuz)}`)}
+      ${dugme('cumle-sil', 'Cümleyi sil', 'tehlike', `data-k="${esc(c.id)}" data-i="${i}"`)}`;
   };
-  return bolum('cumleler', `Hazır cümleler (${l.length})`, `<p class="not">Öğrenciye önerilen, bu olaya özgü cümlelerdir. Yazılmış hazır cümle yoksa öneriler konulardan ve gizli bilgilerden kendiliğinden üretilir.</p>${l.map(satir).join('')}
-    <div class="dugme-sira" style="justify-content:flex-start">${dugme('cumle-ekle', 'Cümle ekle', '', `data-k="${esc(c.id)}"`)}</div>`);
+  const turAd = s => { const tur = cumleTur(s), k = tur === 'bilgi' ? (c.bilgiler || []).find(b => b.id === s.bilgi) : tur === 'konu' ? (c.konular || []).find(x => x.id === s.konu) : null; return t((CUMLE_TUR.find(x => x[0] === tur) || [, ''])[1]) + (k ? ': ' + (k.baslik || k.ad) : ''); };
+  return {k: 'cumleler', ad: 'Hazır cümleler', ozet: l.length ? t('{n} cümle', {n: l.length}) : t('Kendiliğinden üretilir'), bos: 'Yazılmış hazır cümle yok; öneriler konulardan ve gizli bilgilerden kendiliğinden üretilir.',
+    once: () => `<p class="not">Öğrenciye önerilen, bu olaya özgü cümlelerdir. Yazılmış hazır cümle yoksa öneriler konulardan ve gizli bilgilerden kendiliğinden üretilir.</p>`,
+    ogeler: () => l.map((s, i) => ({k: 'c' + i, ad: kisalt(s.metin, 90), ozet: s.olumsuz ? t('Kaçınılması gereken cümle') : turAd(s), ic: () => ic(s, i)})),
+    son: () => `<div class="dugme-sira" style="justify-content:flex-start">${dugme('cumle-ekle', 'Cümle ekle', '', `data-k="${esc(c.id)}"`)}</div>`};
 }
 
 /* ---------- Nesneye karakter tepkisi ----------
@@ -186,7 +184,7 @@ function nesneTepki(n) {
   const kar = v().karakterler.filter(c => ['muhatap', 'tanik', 'rehber'].includes(VS.etmenTuru(c)));
   if (!kar.length) return '';
   const ilgili = VS.akis.farkEden(v(), n.id), olc = VS.olcumler(v());
-  return `<div class="baslik">Karakter tepkisi</div><p class="not">Öğrenci bu nesneyle ilgilendiğinde bir karakterin söyleyeceği söz ve değişecek göstergesi burada tanımlanır; eklenen tepki akışta da görünür.</p>
+  return `<p class="not">Öğrenci bu nesneyle ilgilendiğinde bir karakterin söyleyeceği söz ve değişecek göstergesi burada tanımlanır; eklenen tepki akışta da görünür.</p>
     ${A.sec('Nesnenin sahibi ya da ilgilisi', `n:${n.id}.sahip`, n.sahip || '', [['', 'Seçilmedi']].concat(kar.filter(c => VS.etmenTuru(c) === 'muhatap').map(c => [c.id, c.ad])))}
     <p class="not" style="margin-top:-6px">${esc(ilgili ? t('{ad}, tepki tanımlanmamış olsa da bu nesnenin incelendiğini ya da alındığını fark eder.', {ad: (v().karakterler.find(c => c.id === ilgili.kid) || {}).ad}) : t('Sahibi seçilen ya da bir gizli bilginin ipucu olan nesne incelendiğinde ilgili karakter bunu fark eder.'))}</p>
     <div class="kart nt-form" data-n="${esc(n.id)}"><div class="iki"><label class="alan"><span>Ne zaman</span><select data-nt="tetik">${NESNE_TETIK.map(([k, a]) => `<option value="${k}">${esc(a)}</option>`).join('')}</select></label>
@@ -227,13 +225,13 @@ function tikla(i, b) {
   if (i === 'tepki-ekle') {
     const s = b.closest('.tp-ekle').querySelector('select');
     if (!s || !s.value) return true;
-    VS.kayitNoktasi(); c.tepkiler = c.tepkiler || {}; c.tepkiler[s.value] = ''; acikBolum.add('tepkiler'); VS.degisti('hepsi');
+    VS.kayitNoktasi(); c.tepkiler = c.tepkiler || {}; c.tepkiler[s.value] = ''; VS.degisti('hepsi');
     const kap = b.closest('#sag-ic, #hz-ic') || document, el = kap.querySelector(`[data-yol="k:${CSS.escape(c.id)}.tepkiler.${s.value}"]`) || document.querySelector(`[data-yol$=".tepkiler.${s.value}"]`);
     if (el) el.focus();
     return true;
   }
   if (i === 'tepki-sil') { VS.kayitNoktasi(); delete c.tepkiler[b.dataset.a]; VS.degisti('hepsi'); return true; }
-  if (i === 'cumle-ekle') { VS.kayitNoktasi(); (c.cumleler = c.cumleler || []).push({tur: 'acik', metin: ''}); acikBolum.add('cumleler'); VS.degisti('hepsi'); return true; }
+  if (i === 'cumle-ekle') { VS.kayitNoktasi(); (c.cumleler = c.cumleler || []).push({tur: 'acik', metin: ''}); PA.yeniOge(b, 'cumleler', 'c' + (c.cumleler.length - 1)); return true; }
   if (i === 'cumle-sil') { VS.kayitNoktasi(); c.cumleler.splice(idx, 1); VS.degisti('hepsi'); return true; }
   return false;
 }

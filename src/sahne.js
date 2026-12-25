@@ -394,7 +394,7 @@ const modelKaynak = () => (VS.hazirla && VS.hazirla.modelKaynak ? VS.hazirla.mod
 function goster() {
   VS.st.sol = 'nesne';
   if (VS.st.arac !== 'sec' && VS.aracSec) VS.aracSec('sec');
-  if (VS.darSekme && matchMedia('(max-width: 900px)').matches) VS.darSekme('nesne');
+  if (VS.darSekme && VS.ekran.tek()) VS.darSekme('nesne');
   VS.yenile(['plan', 'palet']);
   const k = $('#sol-ic'); if (k) k.scrollTop = 0;
 }

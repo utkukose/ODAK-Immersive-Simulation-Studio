@@ -60,11 +60,11 @@ function karakterOku(V, c, b) {
     case 'kisilik': return `<div class="gs-cipler"><span class="gs-cip">${esc(t('Güven'))} <b>${ks.guven}</b></span><span class="gs-cip">${esc(t('Gerginlik'))} <b>${ks.gerginlik}</b></span>${VS.etmenTuru(c) === 'muhatap' ? `<span class="gs-cip">${esc(t('Yargıya duyarlılık'))} <b>×${esc(VS.sayiYaz(ks.hassasiyet ?? 1, 1, 1))}</b></span><span class="gs-cip">${esc(t('Savunmacılık'))} <b>×${esc(VS.sayiYaz(ks.savunma ?? 1, 1, 1))}</b></span>` : ''}</div>`;
     case 'gostergeler': return (c.gostergeler || []).length ? `<div class="ay-gosterge">${c.gostergeler.map(g => `<div><div class="gs-cipler"><span class="gs-cip"><span translate="no">${esc(g.ad)}</span> <b>${g.bas}</b>${PE.hedefYaz(g) ? `<i>${esc(PE.hedefYaz(g))}</i>` : ''}</span></div><p>${esc(g.aciklama || '')}</p></div>`).join('')}</div>`
       : bos('Bu karakterde yalnızca güven ve gerginlik izlenir. Kitaplıktan olayın yaklaşımına ve değerlendirme ölçütlerine uygun göstergeler ekleyebilirsiniz.');
-    case 'konular': return (c.konular || []).map(k => oge(k.ad, '', alan('Anahtar sözcükler', k.anahtar) + liste('Örnek sorular', k.ornek) + liste('Güven düşükken', k.temkinli) + liste('Güven yeterliyken', k.acik))).join('') || bos('Konu tanımlanmamış.');
+    case 'konular': return (c.konular || []).map(k => oge(k.ad, '', alan('Anahtar sözcükler', k.anahtar) + liste('Örnek sorular', k.ornek) + liste('Güven düşükken', k.temkinli) + liste('Güven yeterliyken', k.acik) + liste('Yalnızca tanımada kullanılan cümleler', k.tanima))).join('') || bos('Konu tanımlanmamış.');
     case 'bilgiler': return (c.bilgiler || []).map(x => {
       const ip = (x.ipucu || []).map(id => (V.nesneler || []).find(n => n.id === id)).filter(Boolean).map(n => (n.ipucu && n.ipucu.baslik) || VS.akis.nesneAd(n));
-      return oge(x.baslik, t('Açılma eşiği {e}', {e: x.esik}), alan('Anahtar sözcükler', x.anahtar) + alan('İpucu nesnesi', ip.join(', ')) + liste('Bilgiyi açtığı cümle', x.acilis) + liste('Güven yetersizken kaçamak yanıtı', x.kacamak) + liste('İma', x.ima) + liste('Yeniden sorulunca eklediği', x.devam) + liste('Örnek sorular', x.ornek));
-    }).join('') || bos('Gizli bilgi tanımlanmamış.');
+      return oge(x.baslik, t('Açılma eşiği {e}', {e: x.esik}), alan('Anahtar sözcükler', x.anahtar) + alan('İpucu nesnesi', ip.join(', ')) + liste('Bilgiyi açtığı cümle', x.acilis) + liste('Güven yetersizken kaçamak yanıtı', x.kacamak) + liste('İma', x.ima) + liste('Yeniden sorulunca eklediği', x.devam) + liste('Örnek sorular', x.ornek) + liste('Yalnızca tanımada kullanılan cümleler', x.tanima));
+    }).join('') || bos(V.meta.konum === 'kendisi' ? 'Öğrenilecek bilgi tanımlanmamış.' : 'Gizli bilgi tanımlanmamış.');
     case 'tepkiler': { const kt = c.tepkiler || {}, gr = PE.tepkiSira(kt).filter(([, g]) => g.length);
       return gr.map(([ad, g]) => oge(t(ad), '', g.map(a => liste(PE.tepkiEtiket(a), kt[a], kosul)).join(''))).join('') || bos('Bu karaktere özgü iletişim tepkisi yazılmamış; karakter genel yanıtları kullanır. Dil modeliyle zenginleştirerek ekleyebilirsiniz.'); }
     case 'cumleler': { const l = c.cumleler || []; if (!l.length) return bos('Yazılmış hazır cümle yok; öneriler konulardan ve gizli bilgilerden kendiliğinden üretilir.');
@@ -83,7 +83,7 @@ function karakterBolumu(V, c, model) {
   const ek = {gostergeler: `<button type="button" class="d kucuk" data-islem="gs-kitaplik" data-k="${esc(c.id)}">${esc(t('Kitaplıktan seç'))}</button>`,
     tepkiler: model && tur === 'muhatap' ? `<button type="button" class="d kucuk" data-hz="acik-zengin" data-k="${esc(c.id)}">${esc(t('Dil modeliyle zenginleştir'))}</button>` : ''};
   return `<section class="hz-bolum ay-kisi" id="ay-k-${esc(c.id)}"><header><h2 translate="no">${esc(c.ad)}<small>${esc(c.rol || '')} <span class="rozet duz">${esc(t(VS.ETMEN[tur].uzun))}</span></small></h2><div class="dugme-sira"><button type="button" class="d kucuk" data-hz="acik-tasarla" data-k="${esc(c.id)}">${esc(t('Tasarla\'da aç'))}</button></div></header>
-    ${BOLUMLER[tur].map(b => blok(`k:${c.id}:${b}`, t(BOLUM_AD[b]) + (say[b] !== undefined ? ` (${say[b]})` : ''), () => karakterOku(V, c, b), () => VS.paneller.karakterBolum(c, b), ek[b] || '')).join('')}</section>`;
+    ${BOLUMLER[tur].map(b => blok(`k:${c.id}:${b}`, t(b === 'bilgiler' && V.meta.konum === 'kendisi' ? 'Öğrenilecek bilgiler' : BOLUM_AD[b]) + (say[b] !== undefined ? ` (${say[b]})` : ''), () => karakterOku(V, c, b), () => VS.paneller.karakterBolum(c, b), ek[b] || '')).join('')}</section>`;
 }
 
 /* ---------- Sahne ve nesneler ---------- */
@@ -150,7 +150,7 @@ async function tikla(e) {
   if (i === 'git') { const h = document.getElementById(b.dataset.b); if (h) h.scrollIntoView({behavior: VS.hareketAzalt() ? 'auto' : 'smooth', block: 'start'}); }
   else if (i === 'duzenle' || i === 'bitir') {
     const a = b.dataset.b;
-    if (i === 'duzenle') { acik.add(a); const p = a.split(':'); if (p[0] === 'k') VS.panelArac.acikBolum.add(p[2]); } else acik.delete(a);
+    if (i === 'duzenle') { acik.add(a); const p = a.split(':'); if (p[0] === 'k') { const c = V.karakterler.find(x => x.id === p[1]); if (c) VS.paneller.ogeAc(c, p[2]); } } else acik.delete(a);
     yenile();
     const s = document.querySelector(`#hz-ic [data-blok="${CSS.escape(a)}"]`);
     if (s) { const f = i === 'duzenle' ? s.querySelector('.ay-form input, .ay-form textarea, .ay-form select') : s.querySelector('header button[data-ay]'); if (f) f.focus({preventScroll: true}); const r = s.getBoundingClientRect(); if (r.top < 70 || r.top > innerHeight - 120) s.scrollIntoView({block: 'start'}); }

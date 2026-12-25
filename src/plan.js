@@ -2,7 +2,8 @@
 {
 const VS = globalThis.VS, $ = VS.$, $$ = VS.$$;
 const cv = $('#plan'), ctx = cv.getContext('2d');
-const P = {s: 30, ox: 0, oy: 0, dpr: 1, w: 0, h: 0, ilk: true};
+/* elle: kullanıcı planı kendisi yakınlaştırdı ya da kaydırdı */
+const P = {s: 30, ox: 0, oy: 0, dpr: 1, w: 0, h: 0, ilk: true, elle: false};
 const imlecler = new Map();
 let surukle = null, yerles = null, suruklenen = null, fare = null, pinc = null;
 const dokunmatik = matchMedia('(pointer: coarse)').matches;
@@ -18,9 +19,14 @@ function boyutla() {
   const r = cv.parentElement.getBoundingClientRect();
   if (!r.width || !r.height) return;
   P.dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  const w = P.w, h = P.h;
   P.w = r.width; P.h = r.height;
   cv.width = Math.round(r.width * P.dpr); cv.height = Math.round(r.height * P.dpr);
-  if (P.ilk && v()) { P.ilk = false; VS.planSigdir(); return; }
+  if (!v()) return;
+  /* Alan değiştiğinde (telefonun çevrilmesi, panelin açılması, pencerenin büyütülmesi) plan yeniden sığdırılır. Kullanıcı planı kendisi
+     yakınlaştırdıysa baktığı nokta ortada kalır; ekran çevrildiğinde plan yine bütünüyle görünür. */
+  if (P.ilk || !w || !h || !P.elle || (dokunmatik && (w > h) !== (P.w > P.h))) { P.ilk = false; VS.planSigdir(); return; }
+  P.ox += (P.w - w) / 2; P.oy += (P.h - h) / 2;
   ciz();
 }
 const planGozcu = new ResizeObserver(boyutla);
@@ -31,16 +37,17 @@ VS.planEkran = (x, y) => { const r = cv.getBoundingClientRect(); return {x: r.le
 VS.planSigdir = () => {
   const o = v() && v().oda;
   if (!o || !P.w) { P.ilk = true; return; }
-  const m = dokunmatik ? 14 : 28;
-  P.s = Math.max(6, Math.min((P.w - 2 * m) / o.w, (P.h - 2 * m - 30) / o.h, 64));
+  const m = dokunmatik ? 14 : 28, alt = P.h < 300 ? 0 : 30;
+  P.elle = false;
+  P.s = Math.max(6, Math.min((P.w - 2 * m) / o.w, (P.h - 2 * m - alt) / o.h, 64));
   P.ox = (P.w - o.w * P.s) / 2;
-  P.oy = (P.h - 30 - o.h * P.s) / 2;
+  P.oy = (P.h - alt - o.h * P.s) / 2;
   ciz();
 };
 function yakinlas(k, px = P.w / 2, py = P.h / 2) {
   const ns = Math.max(6, Math.min(140, P.s * k));
   const c = ekrandan(px, py);
-  P.s = ns;
+  P.s = ns; P.elle = true;
   P.ox = px - c.x * ns; P.oy = py - c.y * ns;
   ciz();
 }
@@ -222,7 +229,7 @@ function ciz() {
       ctx.fillStyle = '#ff4f00'; ctx.beginPath(); ctx.arc(r.x + r.w - 0.14, r.y + 0.14, Math.max(0.1, 4 * px), 0, 7); ctx.fill();
     }
     const ustunde = V.karakterler.some(c => c.x >= r.x && c.x < r.x + r.w && c.y >= r.y && c.y < r.y + r.h);
-    if (!ustunde && !kucukMu(n.tip) && !k.duvarda && n.tip !== 'hali' && r.w * s > 58 && r.h * s > 20) etiketler.push({x: r.x + r.w / 2, y: r.y + r.h / 2, t: n.ad || (VS.t ? VS.t(k.ad) : k.ad), renk: parlaklik(k.renk) > 0.55 ? '#111' : '#fff'});
+    if (!ustunde && !kucukMu(n.tip) && !k.duvarda && n.tip !== 'hali' && r.w * s > 58 && r.h * s > 20) etiketler.push({x: r.x + r.w / 2, y: r.y + r.h / 2, g: r.w, h: r.h, t: n.ad || (VS.t ? VS.t(k.ad) : k.ad), renk: parlaklik(k.renk) > 0.55 ? '#111' : '#fff'});
   }
   /* Onay bekleyen sahne önerileri: eşyanın yarı saydam plan görünüşü ve kesik çizgili çerçevesi */
   const vurgulu = VS.sahne ? VS.sahne.vurgu() : '';
@@ -262,7 +269,7 @@ function ciz() {
     ctx.stroke(); ctx.setLineDash([]);
     if (c.durus === 'oturuyor') { ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.4 * px; ctx.beginPath(); ctx.arc(cx, cy, rr * 0.62, 0, 7); ctx.stroke(); }
     etiketler.push({x: cx, y: cy, t: (c.ad || '?').trim().charAt(0).toLocaleUpperCase('tr-TR'), renk: '#fff', kalin: true});
-    etiketler.push({x: cx, y: c.y + 1.08, t: c.ad, hap: true});
+    etiketler.push({x: cx, y: c.y + 1.08, ust: c.y - 0.06, t: c.ad, hap: true});
   }
   /* seçim */
   const sec = VS.st.sec, so = VS.bul(sec);
@@ -288,31 +295,41 @@ function ciz() {
   /* yazılar ekran ölçeğinde */
   ctx.setTransform(P.dpr, 0, 0, P.dpr, 0, 0);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  /* Yan yana duran kişilerin adları üst üste binmez: altta yer yoksa işaretin üstüne, orada da yoksa bir satır aşağıya yazılır */
+  const kutular = [], dolu = (x, y, w) => kutular.some(b => x < b.x + b.w + 3 && x + w + 3 > b.x && y < b.y + 20 && y + 20 > b.y);
   for (const e of etiketler) {
     const sx = P.ox + e.x * s, sy = P.oy + e.y * s;
     if (e.hap) {
       if (s < 14) continue;
       ctx.font = '500 13px ' + VS.TUVAL_YAZI;
-      const w = ctx.measureText(e.t).width + 12;
+      const w = ctx.measureText(e.t).width + 12, yy = [sy, e.ust === undefined ? sy + 21 : P.oy + e.ust * s - 20, sy + 21, sy + 42].find(q => !dolu(sx - w / 2, q, w)) ?? sy;
+      kutular.push({x: sx - w / 2, y: yy, w});
       ctx.fillStyle = T.pn2; ctx.globalAlpha = 0.92;
-      yuvarlak(sx - w / 2, sy, w, 20, 10); ctx.fill(); ctx.globalAlpha = 1;
-      ctx.fillStyle = T.ink; ctx.fillText(e.t, sx, sy + 10.5);
+      yuvarlak(sx - w / 2, yy, w, 20, 10); ctx.fill(); ctx.globalAlpha = 1;
+      ctx.fillStyle = T.ink; ctx.fillText(e.t, sx, yy + 10.5);
     } else if (e.kalin) {
       if (s < 18) continue;
       ctx.font = '600 ' + Math.round(Math.min(18, s * 0.5)) + 'px ' + VS.TUVAL_YAZI;
       ctx.fillStyle = e.renk; ctx.fillText(e.t, sx, sy + 0.5);
     } else {
-      ctx.font = '500 13px ' + VS.TUVAL_YAZI;
-      ctx.fillStyle = e.renk; ctx.fillText(e.t, sx, sy);
+      const g = e.g * s - 6; ctx.fillStyle = e.renk; ctx.font = '500 13px ' + VS.TUVAL_YAZI;
+      if (ctx.measureText(e.t).width <= g) { ctx.fillText(e.t, sx, sy); continue; }
+      /* Eşyanın adı kendi çizimine sığmıyorsa satırlara bölünür; yine sığmıyorsa yazılmaz (ad, eşya seçildiğinde görünür) */
+      ctx.font = '500 11.5px ' + VS.TUVAL_YAZI;
+      const satir = [];
+      for (const k of e.t.split(' ')) { const y = satir.length ? satir[satir.length - 1] + ' ' + k : k; if (satir.length && ctx.measureText(y).width <= g) satir[satir.length - 1] = y; else satir.push(k); }
+      if (satir.length * 14 <= e.h * s && satir.every(x => ctx.measureText(x).width <= g + 8)) satir.forEach((x, i) => ctx.fillText(x, sx, sy + (i - (satir.length - 1) / 2) * 14));
     }
   }
-  /* Filigran: planın sol alt köşesinde silik işaret */
-  if (VS.filigran && VS.filigran.ciz) {
+  /* Filigran: planın sol alt köşesinde silik işaret; telefonda işaret gezinme çubuğunda ya da üst çubuktadır */
+  ipucuYaz();
+  if (VS.filigran && VS.filigran.ciz && !(VS.ekran && VS.ekran.telefon())) {
+    /* İpucu kutusu işaretin üstünü örtmez: İşaret kutunun hemen üstüne çizilir */
+    const ip = $('#plan-ipucu').offsetHeight;
     ctx.save(); ctx.globalAlpha = 0.42; ctx.textAlign = 'left';
-    VS.filigran.ciz(ctx, 12, P.h - 14, 11, VS.tema.koyu ? 'rgba(236,238,241,.9)' : 'rgba(20,22,26,.85)', null);
+    VS.filigran.ciz(ctx, 12, P.h - 14 - (ip ? ip + 10 : 0), 11, VS.tema.koyu ? 'rgba(236,238,241,.9)' : 'rgba(20,22,26,.85)', null);
     ctx.restore();
   }
-  ipucuYaz();
 }
 ciz.ok = (cx, cy, rot, renk, uz, arkada) => {
   const a = [[0, -1], [1, 0], [0, 1], [-1, 0]][rot || 0];
@@ -339,7 +356,17 @@ function yuvarlak(x, y, w, h, r) {
 }
 function ipucuYaz() {
   const el = $('#plan-ipucu'), o = v().oda;
-  const dok = dokunmatik ? 'dokununuz' : 'tıklayınız';
+  /* Dokunmatik ekranda seçili öğenin adı ve en sık kullanılan işlemleri gösterilir; klavye kısayolları bilgisayara özgüdür */
+  const secili = dokunmatik && !yerles && VS.st.arac === 'sec' && VS.st.sec ? VS.bul(VS.st.sec) : null;
+  if (secili) {
+    const ad = VS.st.sec.tur === 'b' ? VS.t('Giriş noktası') : secili.ad || VS.t(VS.tur(secili.tip).ad), im = VS.st.sec.tur + VS.st.sec.id + ad + VS.dilEtkin;
+    if (el.dataset.im !== im) {
+      el.dataset.im = im; el.className = 'plan-eylem';
+      el.innerHTML = `<b translate="no">${VS.esc(ad)}</b><button type="button" class="d kucuk koyu" data-pe="ayar">Özellikler</button>${VS.st.sec.tur === 'b' ? '' : '<button type="button" class="d kucuk" data-pe="dondur">Döndür</button><button type="button" class="d kucuk tehlike" data-pe="sil">Sil</button>'}`;
+    }
+    return;
+  }
+  if (el.dataset.im) { delete el.dataset.im; el.className = ''; el.textContent = ''; }
   let t;
   if (yerles) t = dokunmatik ? VS.t('Yerleştirmek için plana dokununuz. Vazgeçmek için Esc.') : VS.t('Yerleştirmek için plana tıklayınız. Vazgeçmek için Esc.');
   else if (VS.st.arac === 'duvar') t = 'Duvar çizmek için hücrelerin üzerinde sürükleyiniz.';
@@ -349,6 +376,13 @@ function ipucuYaz() {
   else t = VS.t('Oda {w} m × {h} m. Nesneleri sürükleyip bırakınız; turuncu ok giriş noktasıdır.', {w: (o.w * VS.HUC).toLocaleString(VS.yerel()), h: (o.h * VS.HUC).toLocaleString(VS.yerel())});
   if (el.textContent !== t) el.textContent = t;
 }
+$('#plan-ipucu').addEventListener('click', e => {
+  const b = e.target.closest('[data-pe]');
+  if (!b) return;
+  if (b.dataset.pe === 'ayar') { VS.sagSekme('secili'); if (VS.darSekme) VS.darSekme('ayar'); }
+  else if (b.dataset.pe === 'dondur') VS.secileniDondur(1);
+  else VS.secileniSil();
+});
 VS.kanca('plan', ciz);
 
 /* Yerleşim hesabı */
@@ -415,7 +449,8 @@ VS.yerlestirmeBaslat = (tip, ek = {}) => {
   if (yerles && yerles.tip === tip && yerles.varlik === ek.varlik) { VS.yerlestirmeBitir(); return; }
   yerles = Object.assign({tip}, ek);
   VS.st.arac = 'sec'; aracGoster();
-  if (VS.darSekme) VS.darSekme('plan');
+  /* Yatay telefonda katalog planın yanında açık kalır; dikey ekranda plana geçilir */
+  if (VS.darSekme && !VS.ekran.kisa()) VS.darSekme('plan');
   VS.yenile(['plan', 'palet']);
 };
 VS.yerlestirmeBitir = () => { yerles = null; VS.yenile(['plan', 'palet']); };
@@ -578,14 +613,14 @@ cv.addEventListener('pointermove', e => {
     const d = Math.hypot(a.px - b.px, a.py - b.py), mx = (a.px + b.px) / 2, my = (a.py + b.py) / 2;
     const ns = Math.max(6, Math.min(140, pinc.s * d / Math.max(1, pinc.d)));
     const c = {x: (pinc.mx - pinc.ox) / pinc.s, y: (pinc.my - pinc.oy) / pinc.s};
-    P.s = ns; P.ox = mx - c.x * ns; P.oy = my - c.y * ns;
+    P.s = ns; P.elle = true; P.ox = mx - c.x * ns; P.oy = my - c.y * ns;
     ciz();
     return;
   }
   const f = ekrandan(k.px, k.py);
   fare = f;
   if (!surukle) { if (yerles || VS.st.arac !== 'sec') ciz(); else cv.style.cursor = isabet(f.x, f.y) ? 'grab' : VS.sahne && VS.sahne.isabet(f.x, f.y) ? 'pointer' : 'default'; return; }
-  if (surukle.tur === 'pan') { P.ox = surukle.ox + k.px - surukle.px; P.oy = surukle.oy + k.py - surukle.py; ciz(); return; }
+  if (surukle.tur === 'pan') { if (Math.hypot(k.px - surukle.px, k.py - surukle.py) > 6) P.elle = true; P.ox = surukle.ox + k.px - surukle.px; P.oy = surukle.oy + k.py - surukle.py; ciz(); return; }
   if (surukle.tur === 'duvar') { if (duvarBoya(f.x, f.y, surukle.deger)) ciz(); else ciz(); return; }
   if (surukle.tur === 'kaplama') { kaplamaBoya(f.x, f.y, surukle.deger, surukle); ciz(); return; }
   if (surukle.tur === 'tasi') {
@@ -619,7 +654,7 @@ cv.addEventListener('wheel', e => {
   e.preventDefault();
   const k = konum(e);
   if (e.ctrlKey || Math.abs(e.deltaY) >= Math.abs(e.deltaX)) yakinlas(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0018)), k.px, k.py);
-  else { P.ox -= e.deltaX; ciz(); }
+  else { P.elle = true; P.ox -= e.deltaX; ciz(); }
 }, {passive: false});
 
 /* Kitaplıktan sürükle-bırak */

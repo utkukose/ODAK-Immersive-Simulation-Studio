@@ -281,6 +281,65 @@ function adlar(t) {
   return l;
 }
 
+/* Senaryoda öğrencinin öğreneceği yazılan maddeler: "Öğrenci A'yı, B'yi ve C'yi öğrenecektir" → [A, B, C]. Maddeler başlık biçiminde döner
+   ("geciken kitaplar için uygulanan cezayı" → "Geciken kitaplar için uygulanan ceza"). */
+const HEDEF_CUMLE = {tr: /^(.+?)\s+(?:öğren(?:ecek|meli|ir|iyor|mekte|mesi)[\p{L}]*|bilgi al(?:acak|malı|ır)[\p{L}]*)(?:\s+(?:gerek|bekle|iste)[\p{L}]*)?\s*[.;!]?$/iu,
+  en: /^(?:.*?\b(?:students?|they|newcomer|participant)\b\s+)?(?:will|should|must|needs?\s+to|has\s+to|have\s+to|is\s+to)\s+(?:learn|find\s+out)\s+(?:about\s+)?(.+?)\s*[.;!]?$/i};
+const yalinHal = x => {
+  const m = /^(.*?)([\p{L}]+)$/u.exec(x);
+  if (!m) return x;
+  let w = m[2];
+  if (/[^aeıioöuü][ıiuü]n[ıiuü]$/.test(w) || /[aeıioöuü]s[ıiuü]n[ıiuü]$/.test(w)) w = w.slice(0, -2);
+  else if (/[aeıioöuü]y[ıiuü]$/.test(w)) w = w.slice(0, -2);
+  else if (/ğ[ıiuü]$/.test(w)) w = w.slice(0, -2) + 'k';
+  else if (/^.{2,}[^aeıioöuü][ıiuü]$/.test(w)) w = w.slice(0, -1).replace(/b$/, 'p').replace(/c$/, 'ç');
+  return m[1] + w;
+};
+S.hedefler = (metin, dil = 'tr') => {
+  const re = HEDEF_CUMLE[dil];
+  if (!re) return [];
+  const tr = dil === 'tr', l = [];
+  for (const c of cumleler(metin)) {
+    const m = re.exec(c);
+    if (!m) continue;
+    let g = m[1].trim();
+    /* Özne ve görüşmeyi anlatan yan cümle maddelere girmez */
+    if (tr) g = g.replace(/^(?:[\p{L}\s]{0,40}?(?:öğrenci(?:ler|si|leri)?|personel|katılımcı(?:lar)?|çalışan(?:lar)?|aday(?:lar)?))\s*[;:,]?\s+/iu, '').replace(/^.*?(?:görüşerek|konuşarak|sorarak|inceleyerek)\s+/iu, '').replace(/^(?:burada|bu görüşmede|görüşmede|ofiste|sonunda)\s+/iu, '');
+    const son = tr ? /^(.*)\s+ve\s+(.+)$/iu : /^(.*?),?\s+and\s+(.+)$/i, belirtme = x => !tr || /[ıiuü]$/.test(x.trim());
+    let p = g.split(/\s*,\s*/).filter(Boolean);
+    const s = son.exec(p[p.length - 1] || '');
+    if (s && belirtme(s[1]) && belirtme(s[2]) && s[2].trim().split(/\s+/).length > 1) p = p.slice(0, -1).concat([s[1], s[2]]);
+    p = p.map(x => x.trim()).filter(x => x && belirtme(x) && x.split(/\s+/).length <= 14);
+    p = tr ? p.map(x => { const s2 = son.exec(x); return s2 && belirtme(s2[1]) ? yalinHal(s2[1]) + ' ve ' + yalinHal(s2[2]) : yalinHal(x); }) : p.map(x => x.replace(/^and\s+/i, ''));
+    for (const x of p) { const y = x[0].toLocaleUpperCase(tr ? 'tr-TR' : 'en-US') + x.slice(1); if (y.length > 5 && !l.includes(y)) l.push(y); }
+  }
+  return l.slice(0, 6);
+};
+/* Saklanan ya da ancak sorulunca anlatılan yan cümle: "Orhan Bey, belgelerini eksik verenlerin stajının sayılmadığını yalnızca doğru sorulursa söyler"
+   → {baslik: 'Belgelerini eksik verenlerin stajının sayılmadığı'}. Başlık, cümlenin öznesi ve bağlaçları ayıklanarak kurulur. */
+const YAN_CUMLE = /^(.*[\p{L}](?:[dt][ıiuü]ğ[ıiuü]|(?:ac|ec)ağ[ıi]|eceğ[ıi])n[ıiuü])\s+(.+)$/u;
+const KOSULLU = /(^|\s)(yalnızca|sadece|ancak)?\s*(\p{L}+\s+){0,2}(sorulursa|sorulunca|sorulduğunda|sorulmadıkça|sorulmadan)(\s|$)/u;
+function yanCumle(c, ad = '') {
+  const ck = kucuk(c), m = YAN_CUMLE.exec(ck);
+  if (!m) return '';
+  let x = c.slice(0, m[1].length);
+  const i = ad ? ck.lastIndexOf(kucuk(ad.split(' ')[0]), m[1].length) : -1;
+  if (i >= 0) x = c.slice(i, m[1].length).replace(/^[^\s,]+(\s+(Bey|Hanım|Usta|Hoca)[\p{L}'’]*)?\s*,?\s*/u, '');
+  x = x.replace(/^.*?,\s+(?=\S+\s+\S+\s+\S)/u, y => (/[dt][ıiuü]\s*,/u.test(y) ? '' : y)).replace(/^(ayrıca|ancak|fakat|ama|aslında|üstelik|ve|ise|da|de)\s+/iu, '').trim();
+  const b = yalinHal(x);
+  return b.split(/\s+/).length >= 2 && b.length <= 90 ? b[0].toLocaleUpperCase('tr-TR') + b.slice(1) : '';
+}
+/* Bir cümlede sıralanan bilgiler ayrı ayrı döner: "peşin ödeme yaptığını, parayı geç aldığını ve kira artışını sakladığını anlatmaktan çekinir" */
+const YAN_AYIR = /((?:[dt][ıiuü]ğ[ıiuü]|(?:ac|ec)ağ[ıi]|eceğ[ıi])n[ıiuü])(?:\s*,\s*(?:ve\s+)?|\s+ve\s+)/u;
+S.cumleler = cumleler;
+S.sakliYan = metin => cumleler(metin).map(c => {
+  const m = YAN_CUMLE.exec(kucuk(c));
+  if (!m || !(KOSULLU.test(m[2]) || kelime(GIZLI).test(m[2]))) return null;
+  const l = []; let x = c.slice(0, m[1].length), y;
+  while ((y = YAN_AYIR.exec(x))) { l.push(x.slice(0, y.index + y[1].length)); x = x.slice(y.index + y[0].length); }
+  l.push(x);
+  return {cumle: c, basliklar: ad => l.map(z => yanCumle(z + ' .', ad)).filter(Boolean)};
+}).filter(Boolean);
 S.ayristir = metin => {
   const ham = String(metin || '').trim();
   const t = kucuk(ham);
@@ -423,7 +482,7 @@ S.ayristir = metin => {
         const sozcukler = icerik.split(/[^a-zçğıöşüâîû]+/).filter(w => w.length >= 4 && !/^(ancak|fakat|ama|çünkü|bunu|şunu|onun|onunla|kendi|daha|olan|olarak|gibi|için|kadar|sonra|önce|hasta|hastanın|annesi|babası|eşi|kızı|oğlu|biliyor)$/.test(w) && !adSoz.has(w));
         if (sozcukler.length < 2) return;
         sahip.sahne = true;
-        bilgiler.push({tur: 'diger', sahip, baslik: ilkBuyuk(sozcukler.slice(0, 5).join(' ')), acilis: '', devam: '', anahtar: [...new Set(sozcukler.map(w => w.slice(0, 6)))].slice(0, 6).join(', '), esik: derin ? 65 : 55, ipucuTip: null, kaynak: cs[ci], eksik: true});
+        bilgiler.push({tur: 'diger', sahip, baslik: yanCumle(cs[ci], sahip.ad) || ilkBuyuk(sozcukler.slice(0, 5).join(' ')), acilis: '', devam: '', anahtar: [...new Set(sozcukler.map(w => w.slice(0, 6)))].slice(0, 6).join(', '), esik: derin ? 65 : 55, ipucuTip: null, kaynak: cs[ci], eksik: true});
       }
     });
   });

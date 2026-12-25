@@ -246,6 +246,24 @@ const GENEL_KOK = {
 /* Bütün dillerin genel fiil kökleri (en az dört harfli): yazım hatası toleransı bu köklerle başlayan sözcüklere uygulanmaz */
 const GENEL_TUM = [...new Set(Object.values(GENEL_KOK).flatMap(x => [...x]).filter(x => x.length >= 4))];
 D.genelMi = t => { const s = D.sade(t); return GENEL_TUM.some(k => s.startsWith(k)); };
+/* Soru kalıbının konu bildirmeyen sözcükleri ("... konusunu anlatır mısınız?", "Could you tell me about ...?"): yazılan sorunun konulara uygunluğu
+   bu sözcükler çıkarılarak ölçülür; yoksa aynı kalıpla yazılmış başka bir hazır cümle konunun adından ağır basar */
+const KALIP_SOZ = {
+  tr: /^(konu(su|sunu|sunda|sundan|suna|yu|da|dan|ya|nun|yla|lar|larda)?|hakkin(da|daki)|ilgili|bilgi|m[iu]s[iu]n([iu]z)?|m[iu]y[iu][mz]|acaba|lutfen|r[iu]ca|isterim|istiyorum|isterdim|anlatir|anlatin|anlatsana|bahseder|bahsedin|bahset|soyler|soyleyin|verir|alabilir|verebilir|ogrenebilir|konusabilir|sorabilir)$/,
+  en: /^(could|would|can|please|about|tell|talk|speak|say|let|know|information|info|like|want|wondering|explain|this)$/,
+  es: /^(puede|puedes|podria|podrias|hablar|hablarme|contar|contarme|cuenteme|cuentame|decir|decirme|informacion|sobre|acerca|favor|gustaria|quisiera|quiero|saber|explicar|explicarme|esto)$/,
+  fr: /^(pouvez|pourriez|peux|parler|parlez|parle|dire|dites|informations?|propos|savoir|voudrais|aimerais|expliquer|expliquez|sujet|ceci|cela|plait)$/,
+  de: /^(konnen|konnten|kannst|konntest|sagen|erzahlen|erzahl|dazu|daruber|etwas|mochte|wissen|uber|informationen|bitte|erklaren|mehr)$/,
+  it: /^(puo|puoi|potrebbe|potresti|parlare|parlarmi|dirmi|dire|informazioni|vorrei|sapere|questo|spiegare|spiegarmi|riguardo|proposito|favore)$/,
+  ru: /^(можете|можешь|могли|расскажите|расскажи|рассказать|скажите|скажи|пожалуйста|хочу|хотел|хотела|узнать|информаци.|информацию|этом|об|про|объясните)$/,
+  hi: /^(बारे|बताइए|बताइये|बताएं|बताओ|बता|सकते|सकती|सकता|जानकारी|कृपया|चाहता|चाहती|जानना|दीजिए)$/
+};
+const KALIP_CJK = {zh: /请问|能不能|可以|能|告诉我|跟我说说|说说|介绍一下|讲讲|一下|是怎么回事|怎么回事|关于|想知道|想了解|了解|吗|呢/g, ja: /について|に関して|教えていただけますか|教えてください|教えて|聞かせてください|話していただけますか|知りたいです|お聞きしたい|のですが|ですか|ますか|でしょうか/g};
+D.kalipsiz = (metin, dil = 'tr') => {
+  if (KALIP_CJK[dil]) { const y = String(metin).replace(KALIP_CJK[dil], ''); return y.replace(/[\s?？。、，]/g, '').length > 1 ? y : metin; }
+  const re = KALIP_SOZ[dil], l = String(metin).split(/\s+/).filter(Boolean), y = re ? l.filter(w => !re.test(D.sade(w).replace(/[^\p{L}\p{M}]/gu, ''))) : l;
+  return y.length ? y.join(' ') : metin;
+};
 D.vektor = (metin, dil = 'tr') => {
   const dolgu = DOLGU[dil] || DOLGU.tr, genel = GENEL_KOK[dil] || GENEL_KOK.tr;
   /* Çincede ve Japoncada sözcük sınırı yoktur: dolgu karakterleri atılır, karakter ikilileri hem kök hem benzerlik birimi olur */

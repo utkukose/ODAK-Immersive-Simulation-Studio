@@ -53,7 +53,8 @@ VS.modSec = (mod, hareketli = true) => {
   $$('.modlar button, #alt-nav button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.mod === mod)));
   for (const m of MODLAR) $('#v-' + m).hidden = m !== mod;
   $('#b-geri').hidden = !!VS.st.ogrenci || mod !== 'tasarla' || VS.misafir();
-  $('#b-geri-oyun').hidden = !!VS.st.ogrenci || VS.misafir();
+  $('#b-geri-oyun').hidden = !!VS.st.ogrenci || (VS.misafir() && !VS.ekran.kisa());
+  { const g = $('#b-geri-oyun'), ad = VS.t(VS.misafir() ? 'Başlangıca dön' : 'Tasarıma dön'); g.title = ad; g.setAttribute('aria-label', ad); }
   if (onceki === 'oyna' && mod !== 'oyna') VS.oyun.kapat();
   if (mod === 'ana') { VS.ana.ciz(); $('#v-ana').scrollTop = 0; }
   if (mod === 'hazirla') { if (VS.hazirla.giris) VS.hazirla.giris(onceki); else VS.hazirla.ciz(); }
@@ -140,7 +141,9 @@ $('.modlar').addEventListener('click', modTik);
 $('#alt-nav').addEventListener('click', modTik);
 $('#b-oyna2').onclick = () => VS.modGec('oyna');
 $('#b-geri').onclick = () => VS.geriAl();
-$('#b-geri-oyun').onclick = () => VS.modGec('tasarla');
+$('#b-geri-oyun').onclick = () => VS.modGec(VS.misafir() ? 'ana' : 'tasarla');
+/* Telefon çevrildiğinde: misafirin oynatmadan çıkış düğmesi yalnızca üst çubuğun bulunmadığı yatay ekranda gereklidir */
+addEventListener('odak-ekran', () => { if (VS.st.mod === 'oyna' && VS.misafir()) $('#b-geri-oyun').hidden = !VS.ekran.kisa(); });
 
 /* Dar ekranda tasarım bölümleri */
 VS.darSekme = ad => {
@@ -148,6 +151,8 @@ VS.darSekme = ad => {
   $$('#dar-sekme button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.dar === ad)));
 };
 $('#dar-sekme').addEventListener('click', e => { const b = e.target.closest('button[data-dar]'); if (b) VS.darSekme(b.dataset.dar); });
+/* Yatay telefonda plan araçları, bölüm düğmelerinin solunda kalan alanı kullanır; düğmelerin genişliği arayüz diline göre değişir */
+if (window.ResizeObserver) new ResizeObserver(() => { const k = $('#dar-sekme'); if (k.offsetWidth) $('#v-tasarla').style.setProperty('--dar-en', k.offsetWidth + 14 + 'px'); }).observe($('#dar-sekme'));
 
 /* Dosya menüsü */
 const menu = $('#dosya-menu'), mb = $('#b-dosya');
@@ -158,8 +163,9 @@ mb.onclick = e => {
   const r = mb.getBoundingClientRect();
   menu.style.top = (r.bottom + 6) + 'px';
   menu.style.right = Math.max(8, window.innerWidth - r.right) + 'px';
+  menu.querySelector('[data-dosya=ac-rehber]').hidden = $('#b-rehber').hidden;
   menu.hidden = false; mb.setAttribute('aria-expanded', 'true');
-  menu.querySelector('button').focus();
+  const ilk = [...menu.querySelectorAll('button')].find(b => b.offsetParent); if (ilk) ilk.focus();
 };
 document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target)) menuKapat(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { menuKapat(); mb.focus(); } });
@@ -173,16 +179,13 @@ menu.addEventListener('click', async e => {
   else if (k === 'ac') { $('#vaka-dosya').value = ''; $('#vaka-dosya').click(); }
   else if (k === 'disari') VS.disariAc();
   else if (k === 'sunucu-baglanti') { if (VS.paylasimAc) VS.paylasimAc(); }
+  else if (k === 'ac-dil') setTimeout(() => $('#b-dil').click(), 0);
+  else if (k === 'ac-rehber') $('#b-rehber').click();
+  else if (k === 'ac-bilgi') $('#b-bilgi').click();
   else if (k === 'ogrenci') VS.disariYap('tek');
   else if (k === 'studyo') VS.disariYap('studyo');
   else if (k === 'senaryo') VS.hazirla.yeniAc();
-  else if (k === 'yeni') {
-    if (await VS.onay('Yeni boş olay açılsın mı?', 'Üzerinde çalıştığınız olayı korumak için önce kaydediniz.', 'Yeni olay')) {
-      VS.vakaKur(VS.bosVaka('bos'));
-      VS.st.sol = 'sablon'; VS.st.sag = 'vaka';
-      VS.modSec('tasarla');
-    }
-  }
+  else if (k === 'yeni') VS.bosOlayAc();
 });
 $('#vaka-dosya').addEventListener('change', async () => {
   const f = $('#vaka-dosya').files[0];
@@ -232,7 +235,7 @@ const basla = d => {
   }
   /* Eski sürümlerdeki okul düzeyi örnek olaylar yeni üniversite örnekleriyle değiştirilir */
   if (v && v.meta && v.meta.ornek && ['Ev ziyareti: okula devamsızlık', 'Derse katılmayan öğrenci'].includes(v.meta.ad)) v = null;
-  if (!v) v = VS.ORNEKLER.laboratuvar.kur();
+  if (!v) v = VS.ilkOrnek ? VS.ilkOrnek() : VS.ORNEKLER.laboratuvar.kur();
   const calismaIsareti = VS.depo.oku('vs-calisma') === '1';
   VS.vakaKur(v, false);
   if (calismaIsareti && !gomulu) { VS.st.calisma = true; VS.depo.yaz('vs-calisma', '1'); }

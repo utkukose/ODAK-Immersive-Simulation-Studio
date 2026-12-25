@@ -20,6 +20,7 @@ const sigma = x => 1 / (1 + Math.exp(-x));
 /* ---------- Resimli kısa tur ---------- */
 const TUR = [
   ['ana', T('Başlangıç ekranı'), T('Başlangıç ekranında ODAK kısaca tanıtılır. Oturum açmadan örnek olayların temel tanımlarına bakabilir ve onları oynayabilirsiniz. Olay hazırlama ve tasarım araçları oturum açıldıktan sonra kullanılır.')],
+  ['yeni', T('Yeni olaya başlama'), T('Oturum açtığınızda Başlangıç ekranı yeni bir olay için iki yol sunar: Yapay zekâ desteğiyle senaryodan hazırlama ve yapay zekâ kullanmadan boş olaydan başlama. İki yolda da olayı Tasarla görünümünde düzenlemeyi sürdürürsünüz.')],
   ['hazirla', T('Senaryodan olay'), T('Hazırla görünümünde olayı birkaç cümleyle anlatırsınız. Dil modeli ortamı, karakterleri, karakter göstergelerini, gizli bilgileri ve diyalogları içeren bir taslak çıkarır; olaya yalnızca onayladığınız öğeler girer.')],
   ['acik', T('Açık olayın ayrıntıları'), T('Bir olay açıkken Hazırla görünümü, örnek olaylar dâhil, olaya tanımlanmış bütün ayrıntıları gösterir. Diyaloglar, göstergeler, gizli bilgiler ve etkileşimler bölüm bölüm yerinde düzenlenir.')],
   ['tasarla', T('Ortamın tasarlanması'), T('Tasarla görünümünde nesneleri katalogdan plana sürükler, karakterleri yerleştirir ve sağdaki panelden ayarlarını düzenlersiniz.')],
@@ -35,7 +36,11 @@ const turBasliklari = dil => ({
 });
 const gorselYolu = (dil, ad) => {
   const y = 'assets/rehber/' + dil + '/' + ad + '.webp';
-  return VS.gomuluUrl && VS.gomuluUrl(y) || (VS.varlikAdresi ? VS.varlikAdresi(y) : y);
+  const g = VS.gomuluUrl && VS.gomuluUrl(y);
+  if (g) return g;
+  const u = VS.varlikAdresi ? VS.varlikAdresi(y) : y;
+  /* Sunucudaki görseller tarayıcıda bir hafta saklanır; adresteki sürüm, güncellemeden sonra yeni görsellerin gelmesini sağlar */
+  return u === y && VS.sunucu && VS.sunucu.var ? u + '?s=' + encodeURIComponent(VS.SURUM) : u;
 };
 function kisaTur(dil) {
   const B = turBasliklari(dil);

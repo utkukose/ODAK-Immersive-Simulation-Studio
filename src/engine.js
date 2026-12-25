@@ -680,9 +680,18 @@ VS.olcekTon = (o, deger) => {
 /* Serbest cümlenin hazır cümleyle eşleşme eşikleri (paraphrase sınamalarıyla ayarlandı: /tmp/t23/kalibre.js, test/serbest_cumle_test.js):
    anahtar sözcük hiçbir konu ya da bilgiyle eşleşmediğinde düşük, eşleştiğinde yüksek eşik; olumsuz cümle benzerliği yalnızca kod ekler */
 const HAZIR_ESIK = {dusuk: 0.34, yuksek: 0.5, olumsuz: 0.55};
+/* Uygunluk sıralamasında bir hedefin öne geçmesi için gereken fark ve iki hedefin birbirine yakın sayıldığı aralık (test/hedef_test.js).
+   UYGUN_OZEL: cümledeki sözcüklerin hepsi birçok hedefte ortaksa ("Erasmus ile staj yapabilir miyim?") eşleşme kesin sayılmaz */
+const UYGUN_FARK = 0.3, UYGUN_OZEL = 0.45, UYGUN_YAKIN = 0.4, YAKIN_EN_AZ = 1.2, YAKIN_FARK = 0.5, YAKIN_KAPSAM = 0.6;
+/* Karakterin kendi sözlerinin kanıt sayılması için eşikler: [eşleşen sözcüklerin ağırlık toplamı, sorunun sözcükleri içindeki payı, ikinci
+   hedefle puan farkı]. yok: örnek sorusu ve hazır cümlesi olmayan hedef; az: bir ya da iki örneği olan hedef */
+const YANIT_KANIT = {yok: [0.8, 0.2, 0.3], az: [1.5, 0.5, 1.2]};
+const TR_YAPIM = /^(lik|luk|lig|lug|ci|cu|li|lu|siz|suz)/;
 /* Benzeyen hazır cümleden devralınan iletişim kodları ve olumsuz kodlar */
 const HAZIR_KOD = new Set(['selam', 'izin', 'gizlilik', 'acik_soru', 'empati', 'onay', 'ozet', 'isbirligi', 'destek', 'kapanis']);
 const KOTU_KOD = new Set(['yargi', 'suclayici_soru', 'erken_tavsiye']);
+/* Bir konuyu ya da bilgiyi soran cümleler: öğrenciye de önerilebilen örnek sorular ve yalnızca tanımada kullanılan söyleyişler */
+const tanimaMetni = x => [x.ornek, x.tanima].map(y => String(Array.isArray(y) ? y.join('\n') : y || '')).filter(Boolean).join('\n');
 class Motor {
   constructor(s, o = {}) {
     this.s = s;
@@ -725,8 +734,8 @@ class Motor {
       this.tur[kar.id] = VS.etmenTuru ? VS.etmenTuru(kar) : 'muhatap';
       this.k[kar.id] = {
         ref: kar, eylemler: kar.eylemler || [], etkilenme: kar.etkilenme || [], rehber: kar.rehber || {},
-        konu: (kar.konular || []).map(c => Object.assign({}, c, {_k: anahtarlar(c.anahtar, dil), _o: VS.dil ? VS.dil.ornekler(c.ornek, dil) : []})),
-        bilgi: (kar.bilgiler || []).map(b => Object.assign({}, b, {_kar: kar.id, _k: anahtarlar(b.anahtar, dil), _o: VS.dil ? VS.dil.ornekler(b.ornek, dil) : []})),
+        konu: (kar.konular || []).map(c => Object.assign({}, c, {_k: anahtarlar(c.anahtar, dil), _o: VS.dil ? VS.dil.ornekler(tanimaMetni(c), dil) : []})),
+        bilgi: (kar.bilgiler || []).map(b => Object.assign({}, b, {_kar: kar.id, _k: anahtarlar(b.anahtar, dil), _o: VS.dil ? VS.dil.ornekler(tanimaMetni(b), dil) : []})),
         araya: (kar.araya || []).map(a => Object.assign({}, a, {_k: anahtarlar(a.anahtar, dil)}))
       };
     }
@@ -1176,18 +1185,71 @@ class Motor {
     const D = this.d[id];
     return this.k[id].bilgi.find(b => b.ima && !D.acilan[b.id] && !D.ima[b.id] && D.guven >= this.esik(b, atif) - 20);
   }
+  /* Karakterin hazır cümleleri: benzerlik vektörleri ve iletişim kodları bir kez hesaplanır */
+  hazirlar(id) {
+    const K = this.k[id];
+    if (!K.hazir) K.hazir = (Array.isArray(K.ref.cumleler) ? K.ref.cumleler : []).filter(s => s && String(s.metin || '').trim()).map(s => {
+      const kd = kodla(s.metin, this.ctx).kod;
+      return {s, v: VS.dil.vektor(s.metin, this.dil), kod: kd.filter(k => HAZIR_KOD.has(k)), kotu: kd.filter(k => KOTU_KOD.has(k))};
+    });
+    return K.hazir;
+  }
+  /* Karakterin her konusunun ve bilgisinin sözcük profili. a: anahtar sözcükler; b: o hedefi soran hazır ve örnek cümleler, bilginin başlığı,
+     hedefe bağlı görevler ve çözüm odakları; c: karakterin o konudaki sözleri. Sözcük birimi köktür, boşluksuz yazılan dillerde karakter ikilisidir. */
+  profil(id) {
+    const K = this.k[id];
+    if (K.profil) return K.profil;
+    const m = this.s.meta || {}, kok = l => new Set(l.filter(Boolean).flatMap(x => [...VS.dil.vektor(x, this.dil).kok]));
+    const bagli = (l, x) => [].concat(l || []).some(r => { const p = String(r).split(':'); return p.length > 1 ? p[0] === id && p[1] === x : p[0] === x; });
+    const hedef = (x, tur) => {
+      const H = this.hazirlar(id).filter(h => !h.s.olumsuz && h.s[tur] === x.id);
+      const gorev = (Array.isArray(m.gorevler) ? m.gorevler : []).filter(g => g && g.kosul && g.kosul.tur === tur && bagli(g.kosul.ref, x.id)).map(g => g.ad);
+      const odak = (m.cozum && Array.isArray(m.cozum.odaklar) ? m.cozum.odaklar : []).filter(o => o && bagli(o[tur], x.id)).flatMap(o => [o.ad, o.yol]);
+      return {tur, id: x.id, x, ad: kok([VS.dil.kalipsiz(String((tur === 'bilgi' ? x.baslik : x.ad) || ''), this.dil)]), k: x._k.flatMap(ifade => ifade.map(v => [v])), v: H.map(h => h.v).concat(x._o), a: kok(Array.isArray(x.anahtar) ? x.anahtar : String(x.anahtar || '').split(',')),
+        b: kok([x.baslik, x.ad].concat(H.map(h => h.s.metin), tanimaMetni(x).split('\n'), gorev, odak)), c: kok(tur === 'bilgi' ? [x.acilis, x.devam] : x.tekrarli ? [] : [x.acik, x.temkinli])};
+    };
+    return (K.profil = K.bilgi.map(b => hedef(b, 'bilgi')).concat(K.konu.map(k => hedef(k, 'konu'))));
+  }
+  /* Konu ve bilgilerin yazılan cümleye uygunluğa göre sıralanması. Birçok konuda geçen sözcük ("ders", "kayıt") az, yalnızca bir konuda ya da
+     bilgide geçen sözcük ("kesinleş") çok ağırlık taşır. Hedefi soran en yakın hazır ya da örnek cümlenin benzerliği ve anahtar ifadenin
+     cümlede geçmesi (birden çok sözcüklü ifadede biraz daha fazla) puana eklenir. soru: karakterin kendi sözleri dışındaki kaynakların puanı */
+  uygunluk(id, tk) {
+    const P = VS.dil ? this.profil(id) : [], N = P.length;
+    if (!N) return [];
+    tk = VS.dil.kalipsiz(tk.join(' '), this.dil).split(' ').filter(Boolean);
+    const V = VS.dil.vektor(tk.join(' '), this.dil);
+    const L = P.map(p => { const b = p.v.reduce((e, v) => Math.max(e, VS.dil.cumleBenzerlik(V, v)), 0); return {tur: p.tur, id: p.id, x: p.x, puan: b, soru: b, say: p.v.length, kapsam: 0, ic: 0, ag: 0, benzer: b, ozel: 0}; });
+    /* Türkçede çekimin kökte yaptığı değişiklikler: ünsüz yumuşaması ("kitap", "kitabı"), sonu çözülemeyen ekler ("getirilen", "getirirsem")
+       ve kısa köke gelen yapım eki ("üye", "üyelik") aynı sözcük sayılır */
+    const tr = this.dil === 'tr', sert = x => (tr && x.length >= 4 ? x.replace(/b$/, 'p').replace(/d$/, 't').replace(/g$/, 'k') : x);
+    const ortak = (a, b) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; return i; };
+    const ayni = (k, m) => { const a = sert(k), b = sert(m); if (a.startsWith(b) || b.startsWith(a)) return true; const n = tr ? ortak(k, m) : 0; return n >= 6 && n >= 0.6 * Math.min(k.length, m.length); };
+    const var_ = (k, s) => { if (s.has(k)) return true; for (const m of s) if (k.length >= 4 ? m.length >= 4 && ayni(k, m) : tr && k.length === 3 && m.startsWith(k) && TR_YAPIM.test(m.slice(3))) return true; return false; };
+    /* Türkçede kök bulma bir sözcüğü anahtar sözcükten kısa bir biçime indirebilir ("onayı" → "ona"); sözcüğün kendisi de karşılaştırılır.
+       İki harfli anahtar sözcükler ("aç", "iş", "ev") kök kümesine girmez; cümlede geçiyorlarsa ayrıca eklenir. */
+    const birim = new Map([...V.kok].map(k => [k, [k]]));
+    for (const s of tk.map(sade)) {
+      if (CJK.test(s) || VS.dil.dolguTum.has(s)) continue;
+      const k = VS.dil.kok(s, this.dil), b = birim.get(k);
+      if (b) { if (this.dil === 'tr') b.push(s); } else if (s.length === 2 && P.some(p => eslestir([s], p.k).n)) birim.set(s, [s]);
+    }
+    for (const [k, s] of birim) {
+      const w = P.map(p => (var_(k, p.a) || eslestir(s, p.k).n ? 1 : var_(k, p.b) ? 0.8 : var_(k, p.c) ? 0.5 : 0)), df = w.reduce((x, y) => x + y, 0);
+      if (df) { const idf = Math.log(1 + (N - df + 0.5) / (df + 0.5)); w.forEach((x, i) => { L[i].puan += x * idf; if (x) { L[i].ic += 1 / birim.size; L[i].ag += x; } if (x > 0.5) { L[i].soru += x * idf; L[i].kapsam += 1 / birim.size; L[i].ozel = Math.max(L[i].ozel, x / df); } }); }
+    }
+    /* Adın içerik köklerinin hepsi (boşluksuz yazılan dillerde büyük bölümü) cümlede geçiyorsa hedef adıyla anılmıştır */
+    P.forEach((p, i) => { const l = [...p.ad]; if (l.length && l.some(k => CJK.test(k) || k.length > 3)) { const n = l.filter(k => var_(k, V.kok)).length; L[i].adli = CJK.test(l[0]) ? n >= Math.max(1, l.length * 0.7) : n === l.length; } });
+    P.forEach((p, i) => { const u = p.x._k.reduce((e, ifade) => (ifade.length > e && eslestir(tk, [ifade]).n ? ifade.length : e), 0); if (u) { const ek = 0.8 + 0.6 * (u - 1); L[i].puan += ek; L[i].soru += ek; } });
+    return L.sort((x, y) => y.puan - x.puan);
+  }
   /* Serbest yazılan cümleye en çok benzeyen hazır cümle: koşulu sağlanmamış cümleler (henüz açılmamış bilgiye dayanan özet ve
      planlar, selamlaşmadan sonra selam) aday olmaz. Olumsuz hazır cümleler ayrıca aranır; yalnızca davranış kodları için kullanılır. */
   hazirBul(id, metin) {
     const K = this.k[id], D = this.d[id], kar = K && K.ref, sonuc = {en: null, olumsuz: null};
     if (!VS.dil || !kar || !Array.isArray(kar.cumleler) || !kar.cumleler.length) return sonuc;
-    if (!K.hazir) K.hazir = kar.cumleler.filter(s => s && String(s.metin || '').trim()).map(s => {
-      const kd = kodla(s.metin, this.ctx).kod;
-      return {s, v: VS.dil.vektor(s.metin, this.dil), kod: kd.filter(k => HAZIR_KOD.has(k)), kotu: kd.filter(k => KOTU_KOD.has(k))};
-    });
     const v = VS.dil.vektor(metin, this.dil);
     if (!v.kok.size && !v.uc.size) return sonuc;
-    for (const h of K.hazir) {
+    for (const h of this.hazirlar(id)) {
       const s = h.s;
       if (s.olumsuz) {
         if (!h.kotu.length) continue;
@@ -1241,6 +1303,30 @@ class Motor {
        (ör. "verstehe" ile "versuch") yok sayılır */
     const kisa = !!(dn && adUygun && !niyet && !atif.length && !gelis && c.kod.every(k => k === 'kapali_soru') && (!dn.kalan.length || (!bilgi && !konu)));
     if (kisa) { kod.delete('kapali_soru'); bilgi = null; konu = null; }
+    /* Hedef, eşleşen anahtar sözcüklerin sayısıyla değil cümlenin konulara ve bilgilere uygunluğuyla seçilir: "Ders kaydı nasıl kesinleşiyor?"
+       sorusu genel "ders kaydı" konusuna değil, kaydın kesinleşmesiyle ilgili bilgiye bağlanır. Anahtar sözcüğü cümlede geçmeyen bir hedef
+       yalnızca soru kaynaklarına göre belirgin biçimde daha uygunsa seçilir; karakterin kendi sözlerinin yinelenmesi hedefi değiştirmez. */
+    const uygun = niyet || kisa ? [] : this.uygunluk(id, tkE), aday = u => adaylar.some(a => a.tur === u.tur && a.id === u.id);
+    const hedefle = e => {
+      const k = e.tur === 'konu' ? e : uygun.find(u => u.tur === 'konu' && aday(u));
+      konu = k ? k.x : null; kp = k ? Math.min(k.puan, e.puan) : 0;
+      bilgi = e.tur === 'bilgi' ? e.x : null; bp = bilgi ? e.puan : 0;
+    };
+    if (uygun.length && !kisa) {
+      /* Görüş, duygu ya da kaygı sorusu, karakterin açık uçlu yanıtına bırakılır; yalnızca anahtar sözcüğü geçen hedefe bağlanır */
+      const acikUclu = !!(c.gorus || c.duyguSor || c.kaygi || c.baska);
+      const a = uygun.find(aday), adli = acikUclu ? null : uygun.find(u => u.adli);
+      if (a && a.puan > 0) hedefle(uygun.find(u => u === a || u.soru >= a.puan + UYGUN_FARK));
+      /* Konunun ya da bilginin adı cümlede geçiyorsa, adı anahtar sözcükleri arasında bulunmasa da hedef odur ("Alışkanlıklarınız nasıl?") */
+      else if (adli) { const h = uygun.find(u => u === adli || u.soru >= adli.soru + UYGUN_FARK); hedefle(h); yol = h === adli ? 'anahtar' : 'yakin'; }
+      /* Anahtar sözcük ve ad geçmediğinde sorunun sözcükleri tek bir hedefe belirgin biçimde uyuyorsa o hedef seçilir; bu eşleşme kesin sayılmaz */
+      else if (!adaylar.length && !gelis && !acikUclu && c.soru !== false && uygun[0].soru >= YAKIN_EN_AZ && uygun[0].kapsam >= YAKIN_KAPSAM && uygun[0].soru - (uygun[1] ? Math.max(...uygun.slice(1).map(u => u.soru)) : 0) >= YAKIN_FARK) { hedefle(uygun[0]); yol = 'yakin'; }
+      /* Örnek sorusu bulunmayan ya da az olan hedefte (yalnızca başlığı ve yanıtı yazılmış konu) karakterin o konudaki sözleri de kanıt sayılır */
+      else if (!adaylar.length && !gelis && !acikUclu && c.soru !== false) {
+        const u = uygun[0], S = u.say < 1 ? YANIT_KANIT.yok : u.say < 3 ? YANIT_KANIT.az : null;
+        if (S && u.ag >= S[0] && u.ic >= S[1] && u.puan - (uygun[1] ? uygun[1].puan : 0) >= S[2]) { hedefle(u); yol = 'yakin'; }
+      }
+    }
     let hazir = null;
     if (!niyet && !kisa) {
       const a = this.hazirBul(id, metin);
@@ -1256,6 +1342,9 @@ class Motor {
         const kalip = ['selam', 'gizlilik', 'kapanis'].includes(a.en.s.tur) && !a.en.s.bilgi && !a.en.s.konu && !a.en.s.ipucu;
         /* Hazır cümlenin neredeyse aynısı yazıldıysa cümlenin amacı korunur */
         if (!(kalip && yeniHedef) || a.en.puan >= 0.8) niyet = VS.cumleNiyeti(a.en.s);
+        /* Benzeyen hazır cümlenin hedefinden belirgin biçimde daha uygun bir hedef varsa cümle o hedefe bağlanır */
+        const hz = niyet && a.en.puan < 0.8 && (niyet.bilgi || niyet.konu) ? uygun.find(u => u.tur === (niyet.bilgi ? 'bilgi' : 'konu') && u.id === (niyet.bilgi || niyet.konu)) : null;
+        if (hz && uygun[0].puan >= hz.puan + UYGUN_FARK) { hazir = null; niyet = null; hedefle(uygun[0]); yol = 'anahtar'; }
       }
       /* Olumsuz bir hazır cümleye çok benzeyen ifade, o cümlenin olumsuz davranış kodunu taşır */
       /* Tek ya da iki sözcüklük ifade ("Pourquoi ?") ortak sözcüğü yüzünden olumsuz bir hazır cümleye benzemiş sayılmaz */
@@ -1283,7 +1372,7 @@ class Motor {
        Yalnızca modelin eklediği kodlar ayrıca tutulur; bunların güven ve gerginlik etkisi yarıya iner. */
     const modelKod = new Set();
     if (yorum && Array.isArray(yorum.kod)) for (const k of yorum.kod) if (VS.ETKI[k] && !kod.has(k)) { kod.add(k); modelKod.add(k); }
-    return {c, kod, atif, bilgi, konu, bp, kp, hazir, kisa, niyet, yol, adaylar, modelKod, gelis: !!gelis};
+    return {c, kod, atif, bilgi, konu, bp, kp, hazir, kisa, niyet, yol, adaylar, uygun, modelKod, gelis: !!gelis};
   }
   /* Cümlenin içerik taşıyan sözcükleri: soru, dinleme, rıza, dolgu ve hitap sözcükleri ile karakterin adı çıkarıldıktan sonra kalanlar */
   icerik(id, c) {
@@ -1358,13 +1447,12 @@ class Motor {
   }
   /* Motorun yazılan cümleyi ne ölçüde tanıdığı (yan etkisiz). Dil modeli desteği "motor emin olmadığında" kipinde yalnızca emin olunmayan
      cümlelerde istenir. neden: 'eslesmedi' (konu, bilgi ya da iletişim türü bulunamadı), 'hedefsiz_soru' (soru bir konuya ya da bilgiye
-     bağlanamadı), 'zayif' (yalnızca düşük benzerlikle eşleşti), 'belirsiz' (iki aday aynı ölçüde eşleşti), 'bildirim' (soru olmayan
+     bağlanamadı), 'zayif' (yalnızca düşük benzerlikle eşleşti), 'belirsiz' (iki hedef birbirine yakın ölçüde uygun), 'bildirim' (soru olmayan
      cümle yalnızca anahtar sözcükle bir konuya ya da bilgiye bağlandı) */
   tani(id, metin) {
     if (!this.k[id] || this.tur[id] !== 'muhatap') return {emin: true, neden: '', kod: [], hedef: '', kesin: false};
     const z = this.cozumle(id, metin, null, null), {c, kod} = z, D = this.d[id], hn = z.bilgi || z.konu;
     this._atif = z.atif;
-    const l = z.adaylar.slice().sort((a, b) => b.puan - a.puan);
     /* kesin: ifade öğretim elemanının yazdığı bir hazır cümleye çok benziyor; bu eşleşme dil modelinin yorumundan önce gelir */
     const kesin = !!z.hazir && z.hazir.puan >= 0.5;
     const S = (emin, neden) => ({emin, neden, kod: [...kod], hedef: hn ? hn.id : '', kesin});
@@ -1381,12 +1469,13 @@ class Motor {
     if ((ds.gorus || ds.duygu || ds.destek || ds.oneri || ds.kaygi) && !hedef && ds.ic.length <= 1) return S(true, 'eylem');
     if (ds.razi && !ds.ic.length && !c.soru && !kod.size && !hedef) return S(true, 'kisa');
     if (z.yol === 'hazir' || z.yol === 'niyet') return z.hazir && z.hazir.puan < 0.45 ? S(false, 'zayif') : S(true, 'hazir');
+    if (z.yol === 'yakin') return S(false, 'zayif');
     if (z.yol === 'benzerlik') return (c.benzerlik || 0) >= 0.62 ? S(true, 'benzerlik') : S(false, 'zayif');
     /* Soru olmayan bir cümlenin (öneri, plan, yansıtma, değerlendirme) anahtar sözcükle bir konuya ya da bilgiye bağlanması çoğu zaman
        cümlenin amacını karşılamaz */
     if (z.gelis && z.yol === 'anahtar') return S(true, 'gelis');
     if (z.yol === 'anahtar' && !soru) return S(false, 'bildirim');
-    if (z.yol === 'anahtar') return l.length > 1 && l[0].puan === l[1].puan ? S(false, 'belirsiz') : S(true, 'anahtar');
+    if (z.yol === 'anahtar') { const [u, u2] = z.uygun; return u2 && (u.puan - u2.puan < UYGUN_YAKIN || (u.ozel < UYGUN_OZEL && u.benzer < 0.62 && !u.adli)) ? S(false, 'belirsiz') : S(true, 'anahtar'); }
     if (soru) return S(false, 'hedefsiz_soru');
     if (['selam', 'gizlilik', 'izin', 'empati', 'onay', 'ozet', 'tavsiye', 'jargon', 'kapanis'].some(k => kod.has(k))) return S(true, 'iletisim');
     return c.tk.filter(x => x.length >= 2).length >= 2 ? S(false, 'eslesmedi') : S(true, 'kisa_ifade');
@@ -2003,9 +2092,9 @@ VS.sentetikTest = function (s) {
       const kt = kar.tepkiler || {}, ozel = k => Object.keys(kt).some(a => a === k || a.startsWith(k + '_'));
       const eksik = ['gorus', 'duygu', 'destek', 'cekince', 'acik_son'].filter(k => !ozel(k));
       akis.push({id: kar.id, ad: kar.ad, tur: n, yineleme, yanitsiz, eksik});
-      if (yineleme) akisUyari.push(`${kar.ad} aynı cümleyi kısa aralıkla ${yineleme} kez yineledi. Karakter panelindeki "Öneri al" düğmesiyle diyalogları zenginleştirebilirsiniz.`);
+      if (yineleme) akisUyari.push(`${kar.ad} aynı cümleyi kısa aralıkla ${yineleme} kez yineledi. Karakter sayfasındaki "Dil modelinden öneri al" düğmesiyle diyalogları zenginleştirebilirsiniz.`);
       if (yanitsiz) akisUyari.push(`${kar.ad} ${yanitsiz} ifadeye anlamadığını söyleyerek yanıt verdi. Konuların ve gizli bilgilerin anahtar sözcüklerini genişletiniz.`);
-      if (eksik.length) akisUyari.push(`${kar.ad} için konuşmanın akışına kendine özgü tepkiler yazılmamış; genel yanıtlar kullanılır. Karakter panelindeki "Öneri al" düğmesiyle ekleyebilirsiniz.`);
+      if (eksik.length) akisUyari.push(`${kar.ad} için konuşmanın akışına kendine özgü tepkiler yazılmamış; genel yanıtlar kullanılır. Karakter sayfasındaki "Dil modelinden öneri al" düğmesiyle ekleyebilirsiniz.`);
     }
   }
   return {sonuc, uyari, toplam: tum.length, akis, akisUyari};

@@ -69,7 +69,7 @@ A.ac = async id => {
   N = A.etkilesimDuzelt(var_ ? kopya(var_) : bos());
   N._yeni = !var_;
   sec = -1; gecmis.geri = []; gecmis.ileri = []; bekleyen = null;
-  $('#atolye').hidden = false;
+  $('#atolye').hidden = false; $('#atolye').scrollTop = 0;
   ciz(); aracGuncelle(); A.kutuphaneDugme();
   $('#at-onizle-durum').textContent = '3B önizleme hazırlanmaktadır.';
   try {

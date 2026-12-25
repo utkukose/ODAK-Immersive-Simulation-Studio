@@ -30,7 +30,7 @@ const KAYNAK = {ornek: 'Örnek olay', kural: 'Öneri', yz: 'Dil modeli önerisi'
 const GORUNUMLER = ['plan', 'akis', 'matris'];
 function gorunumSec(g, hareketli = true) {
   const onceki = VS.st.orta || 'plan';
-  if (hareketli && onceki !== g && VS.st.mod === 'tasarla' && innerWidth > 900) {
+  if (hareketli && onceki !== g && VS.st.mod === 'tasarla' && !VS.ekran.tek()) {
     VS.gecis($('#orta'), 'orta', GORUNUMLER.indexOf(g) > GORUNUMLER.indexOf(onceki) ? 'ileri' : 'geri', () => gorunumSec(g, false));
     return;
   }
@@ -221,9 +221,6 @@ function cekmeceCiz() {
     <div class="ak-cek-ic">
       <p class="ak-onizle" id="ak-onizle">${esc(A.ozet(k, V))}</p>
       ${k.durum === 'oneri' ? `<div class="uyari" style="margin:0 0 12px">Bu etkileşim bir öneridir; onaylanana kadar öğrencinin oturumunda çalışmaz.<div class="dugme-sira" style="justify-content:flex-start;margin:8px 0 0"><button type="button" class="d kucuk ana" data-ad="onayla" data-id="${esc(k.id)}">Onayla</button></div></div>` : ''}
-      <label class="alan"><span>Ad</span><input type="text" data-k="ad" value="${esc(k.ad || '')}" placeholder="Kanıt gösterme"></label>
-      <div class="iki"><label class="alan"><span>Tekrar</span>${secim('tekrar', k.tekrar || 'bir', [['bir', 'Bir kez çalışır'], ['her', 'Her seferinde çalışır']])}</label>
-        <label class="alan"><span>Olasılık (%)</span><input type="number" data-k="sans" data-tip="sayi" min="1" max="100" value="${esc(k.sans ?? 100)}"></label></div>
       <h4>Ne zaman</h4>
       <div class="ak-satir">${turSecim('tetik.tur', (k.tetik || {}).tur, A.TETIK, true)}${(A.TETIK[(k.tetik || {}).tur] || {alan: []}).alan.map(f => alanHtml(f, k.tetik, 'tetik')).join('')}</div>
       <h4>Eğer <small>isteğe bağlı</small></h4>
@@ -232,9 +229,14 @@ function cekmeceCiz() {
       <h4>O zaman</h4>
       ${etk || '<p class="not">En az bir etki ekleyiniz. Etkiler yukarıdan aşağıya sırayla uygulanır; araya bekleme koyabilirsiniz.</p>'}
       <div class="ak-ekle"><select data-ad="etki-ekle"><option value="">Etki ekle</option>${(() => { const gr = {}; for (const [a, x] of Object.entries(A.ETKI)) (gr[x.grup] = gr[x.grup] || []).push([a, x]); return Object.entries(gr).map(([g, l]) => `<optgroup label="${esc(g)}">${l.map(([a, x]) => `<option value="${a}">${esc(x.ad)}</option>`).join('')}</optgroup>`).join(''); })()}</select></div>
+      <details class="oz-diger" id="ak-diger"${D.digerAcik ? ' open' : ''}><summary>Ad, tekrar ve olasılık</summary><div>
+      <label class="alan"><span>Ad</span><input type="text" data-k="ad" value="${esc(k.ad || '')}" placeholder="Kanıt gösterme"></label>
+      <div class="iki"><label class="alan"><span>Tekrar</span>${secim('tekrar', k.tekrar || 'bir', [['bir', 'Bir kez çalışır'], ['her', 'Her seferinde çalışır']])}</label>
+        <label class="alan"><span>Olasılık (%)</span><input type="number" data-k="sans" data-tip="sayi" min="1" max="100" value="${esc(k.sans ?? 100)}"></label></div></div></details>
     </div>
     <footer><button type="button" class="d kucuk" data-ad="cogalt" data-id="${esc(k.id)}">Çoğalt</button><button type="button" class="d kucuk tehlike" data-ad="sil" data-id="${esc(k.id)}">Sil</button><span style="flex:1"></span><button type="button" class="d kucuk ana" data-ad="kapat">Tamam</button></footer>`;
   kap.hidden = false;
+  const dg = $('#ak-diger'); if (dg) dg.addEventListener('toggle', () => { D.digerAcik = dg.open; });
 }
 function yolYaz(k, yol, deger) {
   const p = yol.split('.');
@@ -331,10 +333,7 @@ function ortakEylem(b) {
     case 'yeni': ekle(A.bos(V, 'incele')); break;
     /* Tanımdan gelen davranış, karakterin özelliklerindeki ilgili bölümde düzenlenir */
     case 'tanim-ac': {
-      VS.panelArac.acikBolum.add(b.dataset.b); VS.st.sec = {tur: 'k', id: b.dataset.k}; VS.sagSekme('secili');
-      if (VS.darSekme && matchMedia('(max-width: 900px)').matches) VS.darSekme('ayar');
-      const e = document.querySelector(`#sag-ic details[data-ac="${CSS.escape(b.dataset.b)}"]`);
-      if (e) e.scrollIntoView({block: 'start'});
+      VS.ozellik.ac('k:' + b.dataset.k, b.dataset.b);
       break;
     }
     case 'duzenle': D.secili = id; if (VS.st.orta === 'akis') ciz(); else cekmeceCiz(); break;
